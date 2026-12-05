@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vyoma: Hydrothermal Vent Abiogenesis</title>
+  <style>
+    :root {
+      --bg: #040812;
+      --panel: #0e1628;
+      --border: #1e2d4a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warm: #f97316;
+      --good: #22c55e;
+      --gold: #facc15;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sidebar {
+      width: 325px;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      overflow-y: auto;
+    }
+    h1 { font-size: 1.08rem; font-weight: 700; color: var(--accent); }
+    .subtitle { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .section {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+    }
+    .section-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+      margin-bottom: 7px;
+      font-weight: 600;
+    }
+    .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    button {
+      background: #1a253d;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: #263659; border-color: var(--accent); }
+    button.active { background: rgba(56, 189, 248, 0.22); border-color: var(--accent); color: #fff; }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .stat-box { background: rgba(0, 0, 0, 0.3); padding: 6px 8px; border-radius: 6px; }
+    .stat-label { font-size: 0.68rem; color: var(--muted); }
+    .stat-val { font-size: 0.95rem; font-weight: 700; margin-top: 1px; }
+    .slider-row { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; font-size: 0.76rem; }
+    .slider-row label { display: flex; justify-content: space-between; color: var(--muted); }
+    input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .legend { font-size: 0.74rem; color: var(--muted); line-height: 1.55; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    #main {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at bottom, #0b192c 0%, #02040a 100%);
+    }
+    #ventCanvas {
+      border-radius: 10px;
+      box-shadow: 0 0 45px rgba(0, 0, 0, 0.85);
+      max-width: 96%;
+      max-height: 94%;
+    }
+    #hud {
+      position: absolute;
+      top: 14px;
+      right: 18px;
+      background: rgba(14, 22, 40, 0.88);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    #hud strong { color: var(--text); }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div>
+      <h1>Vyoma: Hydrothermal Vent Abiogenesis</h1>
+      <div class="subtitle">4 km deep: H₂ + minerals + cold seawater → protocells</div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Simulation Controls</div>
+      <div class="btn-grid">
+        <button id="btnPause">Pause</button>
+        <button id="btn1x" class="active">1x Speed</button>
+        <button id="btn3x">3x Speed</button>
+        <button id="btnReset">Reset Vent</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Vent Chemistry</div>
+      <div class="slider-row">
+        <label><span>H₂ &amp; Mineral Flow</span><span id="flowVal">High</span></label>
+        <input id="flowSlider" type="range" min="1" max="5" value="4" />
+      </div>
+      <div class="slider-row">
+        <label><span>Replicator Chance</span><span id="repVal">18%</span></label>
+        <input id="repSlider" type="range" min="0" max="50" value="18" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Prebiotic Telemetry</div>
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Carbon Monomers</div>
+          <div class="stat-val" id="statMono">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Fatty Acids</div>
+          <div class="stat-val" id="statFat">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Empty Bubbles</div>
+          <div class="stat-val" id="statEmpty">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Living Protocells</div>
+          <div class="stat-val" id="statAlive" style="color:var(--good)">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Bubbles Popped</div>
+          <div class="stat-val" id="statPopped">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Cell Divisions</div>
+          <div class="stat-val" id="statDiv" style="color:var(--gold)">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">How It Works</div>
+      <div class="legend">
+        <div><span class="dot" style="background:#f97316"></span>Hot H₂ + mineral plume rising from seafloor cracks</div>
+        <div><span class="dot" style="background:#38bdf8"></span>Small carbon molecules &amp; fatty acids forming in chimney pores</div>
+        <div><span class="dot" style="background:rgba(148,163,184,0.8)"></span>Empty lipid bubbles (drift out &amp; pop)</div>
+        <div><span class="dot" style="background:#22c55e"></span>Protocells with self-replicating RNA (grow &amp; divide!)</div>
+      </div>
+    </div>
+  </aside>
+
+  <main id="main">
+    <canvas id="ventCanvas" width="900" height="620"></canvas>
+    <div id="hud">Depth: <strong>4,000 m</strong> | Temp Gradient: <strong>350°C → 2°C</strong></div>
+  </main>
+
+  <script>
+    const canvas = document.getElementById('ventCanvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+
+    let molecules = []; // {x, y, vx, vy, type: 'h2'|'monomer'|'fatty', life}
+    let bubbles = [];   // {x, y, vx, vy, r, monomers, hasReplicator, stability, gen}
+    let chambers = [];  // porous rock chambers inside the chimney
+
+    let paused = false;
+    let speedMult = 1;
+    let flowRate = 4;
+    let replicatorChance = 0.18;
+    let poppedCount = 0;
+    let divisionCount = 0;
+
+    function initVent() {
+      molecules = [];
+      bubbles = [];
+      poppedCount = 0;
+      divisionCount = 0;
+
+      // Porous rock chambers inside 3 hydrothermal chimneys
+      chambers = [
+        { x: 250, y: 460, r: 34 }, { x: 265, y: 380, r: 30 }, { x: 245, y: 310, r: 26 },
+        { x: 450, y: 470, r: 38 }, { x: 440, y: 385, r: 34 }, { x: 460, y: 300, r: 28 }, { x: 448, y: 230, r: 24 },
+        { x: 650, y: 465, r: 34 }, { x: 638, y: 385, r: 29 }, { x: 655, y: 315, r: 25 }
+      ];
+    }
+
+    function step() {
+      // 1. Vent emits hot H2 + dissolved mineral particles at the base of chimneys
+      const vents = [250, 450, 650];
+      for (const vx of vents) {
+        for (let i = 0; i < flowRate; i++) {
+          if (molecules.length < 700) {
+            molecules.push({
+              x: vx + (Math.random() - 0.5) * 32,
+              y: H - 35,
+              vx: (Math.random() - 0.5) * 0.6,
+              vy: -1.1 - Math.random() * 1.1,
+              type: 'h2',
+              life: 380
+            });
+          }
+        }
+      }
+
+      // 2. Move molecules & react inside porous chimney chambers
+      for (let i = molecules.length - 1; i >= 0; i--) {
+        const m = molecules[i];
+        m.x += m.vx + (Math.random() - 0.5) * 0.5;
+        m.y += m.vy;
+        m.life--;
+
+        // Check if inside a porous rock chamber (where hot H2 meets cold seawater)
+        for (const ch of chambers) {
+          const d = Math.hypot(m.x - ch.x, m.y - ch.y);
+          if (d < ch.r) {
+            // Slow down inside rock pores so concentration builds up
+            m.vx *= 0.85;
+            m.vy *= 0.85;
+            if (m.type === 'h2' && Math.random() < 0.08) {
+              m.type = Math.random() < 0.45 ? 'fatty' : 'monomer';
+            }
+            break;
+          }
+        }
+
+        if (m.life <= 0 || m.y < 10) {
+          molecules.splice(i, 1);
+        }
+      }
+
+      // 3. Fatty acids self-assemble into hollow lipid bubbles inside chambers
+      for (const ch of chambers) {
+        const fatsInChamber = [];
+        const monosInChamber = [];
+        for (let i = 0; i < molecules.length; i++) {
+          const m = molecules[i];
+          if (Math.hypot(m.x - ch.x, m.y - ch.y) < ch.r) {
+            if (m.type === 'fatty') fatsInChamber.push(i);
+            else if (m.type === 'monomer') monosInChamber.push(i);
+          }
+        }
+
+        if (fatsInChamber.length >= 6 && bubbles.length < 160) {
+          // Consume 6 fatty acids to form 1 hollow lipid bubble
+          const toRemove = new Set(fatsInChamber.slice(0, 6));
+          const trappedMonos = Math.min(4, monosInChamber.length);
+          for (let k = 0; k < trappedMonos; k++) toRemove.add(monosInChamber[k]);
+
+          molecules = molecules.filter((_, idx) => !toRemove.has(idx));
+
+          const hasRep = trappedMonos >= 2 && Math.random() < replicatorChance;
+          bubbles.push({
+            x: ch.x + (Math.random() - 0.5) * 14,
+            y: ch.y + (Math.random() - 0.5) * 14,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: -0.45 - Math.random() * 0.4,
+            r: 7 + trappedMonos * 0.8,
+            monomers: trappedMonos,
+            hasReplicator: hasRep,
+            stability: hasRep ? 480 : 130 + Math.random() * 120,
+            gen: 1
+          });
+        }
+      }
+
+      // 4. Bubbles drift out into open ocean: empty ones pop, living protocells absorb & divide
+      for (let i = bubbles.length - 1; i >= 0; i--) {
+        const b = bubbles[i];
+        b.x += b.vx + (Math.random() - 0.5) * 0.35;
+        b.y += b.vy;
+        b.stability--;
+
+        if (b.hasReplicator) {
+          // Living protocell absorbs nearby fatty acids / monomers to grow
+          for (let j = molecules.length - 1; j >= 0; j--) {
+            const m = molecules[j];
+            if (m.type !== 'h2' && Math.hypot(m.x - b.x, m.y - b.y) < b.r + 8) {
+              b.r += 0.55;
+              b.stability = Math.min(600, b.stability + 28);
+              molecules.splice(j, 1);
+              if (b.r >= 15 && bubbles.length < 180) {
+                // Protocell divides!
+                b.r = 8.5;
+                divisionCount++;
+                bubbles.push({
+                  x: b.x + (Math.random() - 0.5) * 12,
+                  y: b.y + (Math.random() - 0.5) * 12,
+                  vx: (Math.random() - 0.5) * 0.7,
+                  vy: -0.35 - Math.random() * 0.4,
+                  r: 8.5,
+                  monomers: b.monomers,
+                  hasReplicator: true,
+                  stability: 420,
+                  gen: b.gen + 1
+                });
+                break;
+              }
+            }
+          }
+        }
+
+        if (b.stability <= 0 || b.y < 12 || b.x < 10 || b.x > W - 10) {
+          if (!b.hasReplicator) poppedCount++;
+          bubbles.splice(i, 1);
+        }
+      }
+    }
+
+    function draw() {
+      // Deep ocean gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#020712');
+      grad.addColorStop(1, '#08182e');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Seafloor & hydrothermal chimneys
+      ctx.fillStyle = '#18181b';
+      ctx.fillRect(0, H - 35, W, 35);
+
+      const towers = [
+        [210, H - 35, 230, 270, 275, 270, 295, H - 35],
+        [400, H - 35, 425, 195, 475, 195, 505, H - 35],
+        [610, H - 35, 630, 280, 675, 280, 695, H - 35]
+      ];
+      ctx.fillStyle = '#27272a';
+      for (const t of towers) {
+        ctx.beginPath();
+        ctx.moveTo(t[0], t[1]);
+        ctx.lineTo(t[2], t[3]);
+        ctx.lineTo(t[4], t[5]);
+        ctx.lineTo(t[6], t[7]);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Draw porous rock chambers
+      for (const ch of chambers) {
+        ctx.beginPath();
+        ctx.arc(ch.x, ch.y, ch.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 35, 60, 0.75)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(249, 115, 22, 0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      // Draw molecules
+      for (const m of molecules) {
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.type === 'h2' ? 2.2 : 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = m.type === 'h2' ? 'rgba(249, 115, 22, 0.75)'
+          : (m.type === 'fatty' ? '#facc15' : '#38bdf8');
+        ctx.fill();
+      }
+
+      // Draw lipid bubbles & living protocells
+      for (const b of bubbles) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        if (b.hasReplicator) {
+          ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+          ctx.fill();
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          // Inner RNA/replicator coil
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r * 0.42, 0, Math.PI * 1.4);
+          ctx.strokeStyle = '#facc15';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.1)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+      }
+    }
+
+    function updateStats() {
+      let monos = 0, fats = 0, empty = 0, alive = 0;
+      for (const m of molecules) {
+        if (m.type === 'monomer') monos++;
+        else if (m.type === 'fatty') fats++;
+      }
+      for (const b of bubbles) {
+        if (b.hasReplicator) alive++;
+        else empty++;
+      }
+      document.getElementById('statMono').textContent = monos;
+      document.getElementById('statFat').textContent = fats;
+      document.getElementById('statEmpty').textContent = empty;
+      document.getElementById('statAlive').textContent = alive;
+      document.getElementById('statPopped').textContent = poppedCount;
+      document.getElementById('statDiv').textContent = divisionCount;
+    }
+
+    function loop() {
+      if (!paused) {
+        for (let i = 0; i < speedMult; i++) step();
+      }
+      draw();
+      updateStats();
+      requestAnimationFrame(loop);
+    }
+
+    const setSpeed = (p, m, id) => {
+      paused = p; speedMult = m;
+      ['btnPause', 'btn1x', 'btn3x'].forEach(b => document.getElementById(b).classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    };
+    document.getElementById('btnPause').onclick = () => setSpeed(true, 1, 'btnPause');
+    document.getElementById('btn1x').onclick = () => setSpeed(false, 1, 'btn1x');
+    document.getElementById('btn3x').onclick = () => setSpeed(false, 3, 'btn3x');
+    document.getElementById('btnReset').onclick = initVent;
+
+    document.getElementById('flowSlider').oninput = (e) => {
+      flowRate = Number(e.target.value);
+      const labels = ['Trickle', 'Low', 'Medium', 'High', 'Volcanic'];
+      document.getElementById('flowVal').textContent = labels[flowRate - 1];
+    };
+    document.getElementById('repSlider').oninput = (e) => {
+      replicatorChance = Number(e.target.value) / 100;
+      document.getElementById('repVal').textContent = e.target.value + '%';
+    };
+
+    initVent();
+    loop();
+  </script>
+</body>
+</html>
