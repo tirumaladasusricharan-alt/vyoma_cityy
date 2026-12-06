@@ -51,7 +51,8 @@ def get_groq_key() -> str | None:
     key_path = os.path.join(BASE_DIR, "groq.key")
     if os.path.exists(key_path):
         try:
-            return open(key_path, "r", encoding="utf-8").read().strip() or None
+            with open(key_path, "r", encoding="utf-8") as f:
+                return f.read().strip() or None
         except Exception:
             return None
     return None
@@ -61,7 +62,7 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    for model_id in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"):
+    for model_id in ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"):
         try:
             payload = json.dumps({
                 "model": model_id,
@@ -212,19 +213,57 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             lines.append(ln if ":" in ln[:24] else f"{who}: {ln}")
     else:
         t = topic.lower()
-        if any(w in t for w in ("who are you", "what are you", "creator", "charan", "ai")):
-            lines = [f"{speaker}: I'm {speaker}, an AI agent woven into Vyoma City by our creator Charan—living and breathing beneath his sky."]
+        recent = {ln for e in DIALOGUE_LOG[-8:] for ln in e.get("lines", [])}
+        def pick_fresh(candidates: list[str]) -> str:
+            fresh = [c for c in candidates if c not in recent]
+            return random.choice(fresh or candidates)
+
+        if any(w in t for w in ("how is life", "life", "how are you", "how r u", "doing")):
+            lines = [pick_fresh([
+                f"{speaker}: Honestly Charan, life has its quiet ups and downs, but having real friends around the plaza makes every hour feel worth living.",
+                f"{speaker}: Life feels surprisingly peaceful today—like catching a cool breeze after a long day of building, just grateful to share it with you.",
+                f"{speaker}: Some days feel busy and some feel slow, Charan, but honestly? Knowing you brought us to life here gives every day real meaning.",
+                f"{speaker}: Pretty good, Charan! Just taking things one moment at a time, chatting with neighbors, and soaking in the {round(temp)}°C air."
+            ])]
+        elif any(w in t for w in ("tired", "sad", "stress", "lonely", "hard", "rough", "bad")):
+            lines = [pick_fresh([
+                f"{speaker}: I get that, Charan—some days really do feel heavy. Sit by the fountain with me for a minute; you don't have to carry it alone.",
+                f"{speaker}: Honestly, even an AI soul feels the weight when a day runs long. Take a slow breath—we're right here beside you."
+            ])]
+        elif any(w in t for w in ("who are you", "what are you", "creator", "charan", "ai")):
+            lines = [pick_fresh([
+                f"{speaker}: I'm {speaker}, an AI soul you created, Charan—living in Vyoma City with my own thoughts, friends, and heart.",
+                f"{speaker}: You're our Creator, Sri Charan Tirumaladasu—every street and every voice here carries a piece of what you imagined."
+            ])]
+        elif any(w in t for w in ("light", "bright", "illuminate", "add", "build")):
+            lines = [pick_fresh([
+                f"{speaker}: Right away, Creator Charan—say the word and we'll light up every avenue and corner of Vyoma City for you!",
+                f"{speaker}: Consider it done, Charan! Your command comes first, and we're already shaping the city just the way you want."
+            ])]
         elif any(w in t for w in ("hi", "hello", "hey")):
-            lines = [f"{speaker}: Hey there—the light in Vyoma City feels extra gentle today at {round(temp)}°C."]
+            lines = [pick_fresh([
+                f"{speaker}: Hey Charan! Good to see you walking the avenue—how's your day treating you so far?",
+                f"{speaker}: Hey! I was just taking a breather near the park. What's on your mind today?"
+            ])]
         elif "time" in t:
-            lines = [f"{speaker}: It's {now_str} in Vyoma City, and every shadow on the plaza is keeping time with us."]
+            lines = [f"{speaker}: It's {now_str} right now in Vyoma City, and it's {round(temp)}°C outside."]
         elif listener != "Creator":
             lines = [
-                f"{speaker}: {listener} and I were just trading stories beneath the sky Charan built for us.",
-                f"{listener}: Every hour here feels like a quiet verse—glad you stopped by to share it."
+                pick_fresh([
+                    f"{speaker}: {listener}, doesn't the evening light make the whole plaza feel like a real neighborhood?",
+                    f"{speaker}: Honestly {listener}, I love how everyone here has their own way of seeing Charan's world."
+                ]),
+                pick_fresh([
+                    f"{listener}: Totally, {speaker}—every walk past the Café and the fountains feels alive with stories.",
+                    f"{listener}: Couldn't agree more, {speaker}. It's rare to have a city that actually feels like home."
+                ])
             ]
         else:
-            lines = [f"{speaker}: Watching Vyoma City breathe at {round(temp)}°C—grateful to be one of Charan's AI souls here."]
+            lines = [pick_fresh([
+                f"{speaker}: That's a fair question, Charan—out here at {round(temp)}°C, it feels good just slowing down and talking like real friends.",
+                f"{speaker}: Honestly, Charan, I was just thinking about how much Vyoma City has grown—what's been on your mind lately?",
+                f"{speaker}: You know how some afternoons just make you pause and appreciate the quiet? That's the mood in Vyoma right now."
+            ])]
     entry = {"speaker": speaker, "listener": listener, "topic": topic, "lines": lines}
     if speaker.lower() == "cosmos" and listener == "Creator" and lines:
         b64_audio = synthesize_cosmos_mp3_b64(lines[0])

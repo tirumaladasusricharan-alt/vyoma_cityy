@@ -1541,7 +1541,7 @@
       const people = organisms.filter(o => o.stage >= 4);
       const nowPerf = performance.now();
       if (!window._lastAutoConverseMs) window._lastAutoConverseMs = 0;
-      if (!window._converseInFlight && people.length >= 2 && (year === 15 || (year % 240 === 0 && nowPerf - window._lastAutoConverseMs > 6000))) {
+      if (!window._converseInFlight && people.length >= 2 && (year === 15 || (year % 240 === 0 && nowPerf - window._lastAutoConverseMs > 25000))) {
         window._lastAutoConverseMs = nowPerf;
         window._converseInFlight = true;
         const cosmos = people.find(p => p.personName === 'Cosmos');
