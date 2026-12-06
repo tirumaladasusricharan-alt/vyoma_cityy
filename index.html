@@ -2808,6 +2808,7 @@
       { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.68, h: 0.42, d: 0.26 },
       { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.32, h: 0.24, d: 0.19 },
       { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.72, h: 0.54, d: 0.34 },
+      { kind: 'Ostrich', zone: 'wild', col: 0x0f172a, accent: 0xf8fafc, w: 0.92, h: 1.85, d: 0.56 },
       { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.98, h: 0.64, d: 0.36 },
       { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 1.48, h: 1.08, d: 0.74 },
       { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 1.42, h: 0.86, d: 0.50 },
@@ -2984,12 +2985,13 @@
       }
 
       const isGiraffe = def.kind === 'Giraffe';
+      const isOstrich = def.kind === 'Ostrich';
       const isRhino = def.kind === 'Rhinoceros';
       const isRabbit = def.kind === 'Rabbit';
-      const isGroundBird = (def.kind === 'Duck' || def.kind === 'Peacock');
+      const isGroundBird = (def.kind === 'Duck' || def.kind === 'Peacock' || isOstrich);
       const isAnyBird = def.isBird || isGroundBird;
-      const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : def.h * 0.48);
-      const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : def.h * 0.55));
+      const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : (isOstrich ? def.d * 0.85 : def.h * 0.48));
+      const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : (isOstrich ? def.h * 0.54 : def.h * 0.55)));
 
       const isSleek = /Lion|Tiger|Cheetah|Snow Leopard|Wolf|Fox|Deer|Mountain Goat|Dog|Cat|Zebra|Giraffe/.test(def.kind);
       // Sleek Athletic Torso for Felines/Canines/Ungulates vs Heavy Torso for Bears/Rhinos/Elephants!
@@ -3009,16 +3011,17 @@
         ag.add(hump);
       }
 
-      const neckH = isGiraffe ? def.h * 0.58 : (isAnyBird ? def.h * 0.34 : (isRhino ? def.d * 0.42 : def.d * 0.58));
-      const neck = new THREE.Mesh(uTaperCyl, coatMat);
-      neck.scale.set(def.d * (isRhino ? 0.68 : 0.36), neckH, def.d * (isRhino ? 0.68 : 0.36));
-      neck.rotation.x = isGiraffe ? 0.20 : (isRhino ? 0.85 : 0.52);
+      const neckH = (isGiraffe || isOstrich) ? def.h * 0.54 : (isAnyBird ? def.h * 0.34 : (isRhino ? def.d * 0.42 : def.d * 0.58));
+      const neckMat = isOstrich ? (window._ostrichSkinMat || (window._ostrichSkinMat = new THREE.MeshStandardMaterial({ color: 0xf4b6a4, roughness: 0.65 }))) : coatMat;
+      const neck = new THREE.Mesh(uTaperCyl, neckMat);
+      neck.scale.set(def.d * (isRhino ? 0.68 : (isOstrich ? 0.22 : 0.36)), neckH, def.d * (isRhino ? 0.68 : (isOstrich ? 0.22 : 0.36)));
+      neck.rotation.x = (isGiraffe || isOstrich) ? 0.16 : (isRhino ? 0.85 : 0.52);
       neck.position.set(0, bodyY + (isRhino ? neckH * 0.10 : neckH * 0.42), def.w * (isRhino ? 0.42 : 0.35));
 
-      const headScale = def.d * (isRhino ? 0.36 : 0.32);
-      const headY = bodyY + (isGiraffe ? neckH * 0.92 : (isAnyBird ? neckH * 0.85 : (isRhino ? def.d * 0.14 : def.d * 0.56)));
-      const headZ = def.w * (isGiraffe ? 0.46 : (isRabbit ? 0.40 : (isRhino ? 0.54 : 0.48)));
-      const head = new THREE.Mesh(uSph, coatMat);
+      const headScale = def.d * (isRhino ? 0.36 : (isOstrich ? 0.24 : 0.32));
+      const headY = bodyY + ((isGiraffe || isOstrich) ? neckH * 0.92 : (isAnyBird ? neckH * 0.85 : (isRhino ? def.d * 0.14 : def.d * 0.56)));
+      const headZ = def.w * ((isGiraffe || isOstrich) ? 0.44 : (isRabbit ? 0.40 : (isRhino ? 0.54 : 0.48)));
+      const head = new THREE.Mesh(uSph, neckMat);
       head.scale.set(headScale * 1.8, headScale * 1.65, headScale * 2.15);
       head.position.set(0, headY, headZ);
 
@@ -3144,7 +3147,7 @@
           ? [[-def.d * 0.22, 0], [def.d * 0.22, 0]]
           : [[-def.d * 0.28, def.w * 0.28], [def.d * 0.28, def.w * 0.28], [-def.d * 0.28, -def.w * 0.28], [def.d * 0.28, -def.w * 0.28]];
         const legH = bodyY * 0.96;
-        const legMat = isGroundBird ? beakMat : coatMat;
+        const legMat = isOstrich ? neckMat : (isGroundBird ? beakMat : coatMat);
         for (const [lx, lz] of legCoords) {
           if (!isGroundBird) {
             const haunch = new THREE.Mesh(uSph, coatMat); haunch.scale.set(def.d * 0.22, legH * 0.34, def.d * 0.26);
@@ -3255,6 +3258,7 @@
       { kind: 'Elephant', count: 3, spread: 6.2 },
       { kind: 'Giraffe', count: 3, spread: 5.0 },
       { kind: 'Rabbit', count: 4, spread: 2.6 },
+      { kind: 'Ostrich', count: 3, spread: 4.5 },
       { kind: 'Deer', count: 4, spread: 4.8 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
@@ -3295,6 +3299,7 @@
       { kind: 'Cow', count: 4, spread: 5.0, groups: 2 },
       { kind: 'Sheep', count: 4, spread: 4.0, groups: 2 },
       { kind: 'Rabbit', count: 4, spread: 3.0, groups: 2 },
+      { kind: 'Ostrich', count: 3, spread: 5.5, groups: 3 },
       { kind: 'Peacock', count: 1, spread: 0, groups: 3 },
       { kind: 'Bear', count: 1, spread: 0, groups: 3 },
       { kind: 'Fox', count: 1, spread: 0, groups: 3 }
