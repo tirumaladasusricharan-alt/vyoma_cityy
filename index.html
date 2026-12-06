@@ -2858,9 +2858,10 @@
       const uTaperCyl = window._uTaperCylGeo || (window._uTaperCylGeo = new THREE.CylinderGeometry(0.54, 0.32, 1, 8));
       if (!window._bioTorsoGeo) {
         window._bioTorsoGeo = new THREE.LatheGeometry([
-          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.36, -0.38),
-          new THREE.Vector2(0.43, -0.15), new THREE.Vector2(0.43, 0.08),
-          new THREE.Vector2(0.44, 0.28), new THREE.Vector2(0.38, 0.42),
+          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.22, -0.46),
+          new THREE.Vector2(0.36, -0.38), new THREE.Vector2(0.43, -0.15),
+          new THREE.Vector2(0.43, 0.08), new THREE.Vector2(0.44, 0.28),
+          new THREE.Vector2(0.38, 0.42), new THREE.Vector2(0.24, 0.47),
           new THREE.Vector2(0.0, 0.50)
         ], 14);
       }
@@ -2940,16 +2941,17 @@
       }
 
       const isGiraffe = def.kind === 'Giraffe';
+      const isRhino = def.kind === 'Rhinoceros';
       const isRabbit = def.kind === 'Rabbit';
       const isGroundBird = (def.kind === 'Duck' || def.kind === 'Peacock');
       const isAnyBird = def.isBird || isGroundBird;
-      const torsoH = isGiraffe ? def.d * 1.15 : def.h * 0.48;
-      const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : def.h * 0.55);
+      const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : def.h * 0.48);
+      const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : def.h * 0.55));
 
       // Smooth Organic Vertebrate Torso
       const body = new THREE.Mesh(window._bioTorsoGeo, coatMat);
       body.rotation.x = Math.PI / 2;
-      body.scale.set(def.d * 0.92, def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : 1.15));
+      body.scale.set(def.d * (isRhino ? 1.04 : 0.92), def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : 1.15));
       body.position.y = bodyY;
       ag.add(body);
 
@@ -2957,17 +2959,21 @@
         const wool = new THREE.Mesh(uSph, whiteMat);
         wool.scale.set(def.d * 1.12, torsoH * 1.15, def.w * 0.82); wool.position.y = bodyY + 0.01;
         ag.add(wool);
+      } else if (isRhino) {
+        const hump = new THREE.Mesh(uSph, coatMat);
+        hump.scale.set(def.d * 0.88, torsoH * 0.82, def.w * 0.42); hump.position.set(0, bodyY + torsoH * 0.24, def.w * 0.20);
+        ag.add(hump);
       }
 
-      const neckH = isGiraffe ? def.h * 0.58 : (isAnyBird ? def.h * 0.34 : def.d * 0.58);
+      const neckH = isGiraffe ? def.h * 0.58 : (isAnyBird ? def.h * 0.34 : (isRhino ? def.d * 0.42 : def.d * 0.58));
       const neck = new THREE.Mesh(uTaperCyl, coatMat);
-      neck.scale.set(def.d * 0.36, neckH, def.d * 0.36);
-      neck.rotation.x = isGiraffe ? 0.20 : 0.52;
-      neck.position.set(0, bodyY + neckH * 0.42, def.w * 0.35);
+      neck.scale.set(def.d * (isRhino ? 0.68 : 0.36), neckH, def.d * (isRhino ? 0.68 : 0.36));
+      neck.rotation.x = isGiraffe ? 0.20 : (isRhino ? 0.85 : 0.52);
+      neck.position.set(0, bodyY + (isRhino ? neckH * 0.10 : neckH * 0.42), def.w * (isRhino ? 0.42 : 0.35));
 
-      const headScale = def.d * 0.32;
-      const headY = bodyY + (isGiraffe ? neckH * 0.92 : (isAnyBird ? neckH * 0.85 : def.d * 0.56));
-      const headZ = def.w * (isGiraffe ? 0.46 : (isRabbit ? 0.40 : 0.48));
+      const headScale = def.d * (isRhino ? 0.36 : 0.32);
+      const headY = bodyY + (isGiraffe ? neckH * 0.92 : (isAnyBird ? neckH * 0.85 : (isRhino ? def.d * 0.14 : def.d * 0.56)));
+      const headZ = def.w * (isGiraffe ? 0.46 : (isRabbit ? 0.40 : (isRhino ? 0.54 : 0.48)));
       const head = new THREE.Mesh(uSph, coatMat);
       head.scale.set(headScale * 1.8, headScale * 1.65, headScale * 2.15);
       head.position.set(0, headY, headZ);
@@ -2985,11 +2991,11 @@
       }
       for (const side of [-1, 1]) {
         const sclera = new THREE.Mesh(uSph, whiteMat);
-        sclera.scale.set(Math.max(0.022, headScale * 0.26), Math.max(0.020, headScale * 0.22), Math.max(0.016, headScale * 0.18));
-        sclera.position.set(side * headScale * 0.54, headY + headScale * 0.16, headZ + headScale * 0.54);
+        sclera.scale.set(Math.max(0.024, headScale * 0.26), Math.max(0.022, headScale * 0.24), Math.max(0.018, headScale * 0.20));
+        sclera.position.set(side * headScale * 0.72, headY + headScale * 0.20, headZ + headScale * 0.72);
         const pupil = new THREE.Mesh(uSph, darkMat);
-        pupil.scale.setScalar(Math.max(0.014, headScale * 0.16));
-        pupil.position.set(side * headScale * 0.58, headY + headScale * 0.16, headZ + headScale * 0.60);
+        pupil.scale.setScalar(Math.max(0.015, headScale * 0.16));
+        pupil.position.set(side * headScale * 0.78, headY + headScale * 0.20, headZ + headScale * 0.78);
         ag.add(sclera, pupil);
       }
 
@@ -3033,9 +3039,11 @@
         trunk2.rotation.x = -0.18; trunk2.position.set(0, headY - def.h * 0.42, headZ + headScale * 1.46);
         ag.add(trunk1, trunk2);
       } else if (def.kind === 'Rhinoceros') {
-        const horn = new THREE.Mesh(uCone, whiteMat); horn.scale.set(0.12, 0.42, 0.12);
-        horn.rotation.x = 0.22; horn.position.set(0, headY + headScale * 0.45, headZ + headScale * 1.45);
-        ag.add(horn);
+        const horn = new THREE.Mesh(uCone, whiteMat); horn.scale.set(0.11, 0.34, 0.11);
+        horn.rotation.x = 0.28; horn.position.set(0, headY + headScale * 0.16, headZ + headScale * 1.28);
+        const horn2 = new THREE.Mesh(uCone, whiteMat); horn2.scale.set(0.07, 0.18, 0.07);
+        horn2.rotation.x = 0.15; horn2.position.set(0, headY + headScale * 0.22, headZ + headScale * 0.98);
+        ag.add(horn, horn2);
       } else if (def.kind === 'Deer' || def.kind === 'Mountain Goat') {
         const hornMat = new THREE.MeshStandardMaterial({ color: def.kind === 'Deer' ? 0x78350f : 0xcbd5e1 });
         for (const side of [-1, 1]) {
@@ -3067,7 +3075,7 @@
       }
       if (!def.isBird) {
         // Sculpted Species-Accurate Ears for EVERY Mammal (never earless!)
-        if (!isGroundBird && def.kind !== 'Elephant' && def.kind !== 'Rhinoceros') {
+        if (!isGroundBird && def.kind !== 'Elephant') {
           const isFloppy = (def.kind === 'Dog');
           const isBovine = (def.kind === 'Cow' || def.kind === 'Sheep' || def.kind === 'Zebra' || def.kind === 'Giraffe');
           const earH = isRabbit ? 1.55 : (isFloppy ? 0.95 : (def.hasLongEars ? 0.92 : (isBovine ? 0.62 : 0.52)));
