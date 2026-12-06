@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: vyoma-city
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python vyoma_server.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: GROQ_API_KEY
+        sync: false

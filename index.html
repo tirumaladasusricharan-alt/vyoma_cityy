@@ -198,10 +198,14 @@
         <button onclick="visitSpot(5.6,-7.7,'Medical Clinic')">🏥 Clinic</button>
         <button onclick="visitSpot(-4.6,-7.9,'Salon')">✂️ Salon</button>
       </div>
-      <div class="btn-row">
+      <div class="btn-row" style="margin-bottom:4px;">
         <button onclick="visitSpot(13.0,-6.2,'Temple')">🛕 Temple</button>
         <button onclick="visitSpot(-5.0,-12.5,'Skyscraper Lobby')">🏢 Tower</button>
         <button onclick="visitSpot(9.5,2.2,'Construction Site')">🏗️ Site</button>
+      </div>
+      <div class="btn-row">
+        <button onclick="inspectCityBuild()">🏙️ City Builds</button>
+        <button onclick="inspectPlanetBuild()">🌍 Planet Cities</button>
       </div>
     </div>
 
@@ -215,7 +219,6 @@
         <button id="spd20">20x</button>
         <button id="spd50">50x</button>
       </div>
-      <button id="btnReset" style="width:100%;">Restart Fireball Earth</button>
     </div>
 
     <!-- 4. Telemetry -->
@@ -236,15 +239,6 @@
     <div class="section">
       <div class="section-title">Citizens · Jobs &amp; Live Activity</div>
       <div id="speciesList" style="font-size:0.72rem;color:var(--muted);line-height:1.45;max-height:175px;overflow-y:auto;">
-      </div>
-    </div>
-
-    <!-- 6. Events -->
-    <div class="section">
-      <div class="section-title">Planetary Events</div>
-      <div class="btn-grid">
-        <button id="btnMeteor" class="danger">Meteor Strike</button>
-        <button id="btnIceAge">Toggle Ice Age</button>
       </div>
     </div>
   </aside>
@@ -777,6 +771,16 @@
     }
 
     function buildTown(cx, cz) {
+      window._cityBuildingFootprints = [
+        { x: cx + 2.4, z: cz + 2.4, r: 1.8 },
+        { x: 9.5, z: -0.5, r: 3.5 }
+      ];
+      window.isClearCitySpot = function(tx, tz, clearance = 1.6) {
+        if (localHeight(tx, tz) < 0.05) return false;
+        if (Math.abs(tx - cx) < 2.8 || Math.abs(tz - cz) < 2.8) return false;
+        if (Math.abs(Math.abs(tx - cx) - 12.5) < 1.35 || Math.abs(Math.abs(tz - cz) - 12.5) < 1.35) return false;
+        return window._cityBuildingFootprints.every(b => Math.hypot(tx - b.x, tz - b.z) >= b.r + clearance);
+      };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
       const w1 = new THREE.Mesh(new THREE.BoxGeometry(42, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
@@ -813,14 +817,23 @@
         localLifeGroup.add(cw1, cw2);
       }
 
-      // City Streetlights along both main avenues (warm glowing bulbs + PointLights)
+      // City Streetlights along main boulevards, outer ring avenues & parks (dark-sky shielded warm glow)
       const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
-      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfde68a });
+      const glowPoolMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
       const lampSpots = [
-        [cx - 1.45, cz - 9, true], [cx + 1.45, cz - 4.5, true], [cx - 1.45, cz, true],
-        [cx + 1.45, cz + 4.5, true], [cx - 1.45, cz + 9, false],
-        [cx - 7.5, cz - 1.45, true], [cx + 7.5, cz + 1.45, true],
-        [cx - 3.8, cz + 1.45, false], [cx + 3.8, cz - 1.45, false]
+        [cx - 1.9, cz - 16, false], [cx + 1.9, cz - 16, false],
+        [cx - 1.9, cz - 9, true], [cx + 1.9, cz - 4.5, true], [cx - 1.9, cz, true],
+        [cx + 1.9, cz + 4.5, true], [cx - 1.9, cz + 9, false],
+        [cx - 1.9, cz + 16, false], [cx + 1.9, cz + 16, false],
+        [cx - 16, cz - 1.9, false], [cx + 16, cz + 1.9, false],
+        [cx - 7.5, cz - 1.9, true], [cx + 7.5, cz + 1.9, true],
+        [cx - 3.8, cz + 1.9, false], [cx + 3.8, cz - 1.9, false],
+        // Outer Ring Avenue & Park Lanterns (zero extra PointLights for smooth FPS & starry sky)
+        [cx - 12.5, cz - 15, false], [cx - 12.5, cz - 7, false], [cx - 12.5, cz + 7, false], [cx - 12.5, cz + 15, false],
+        [cx + 12.5, cz - 15, false], [cx + 12.5, cz - 7, false], [cx + 12.5, cz + 7, false], [cx + 12.5, cz + 15, false],
+        [cx - 15, cz - 12.5, false], [cx - 7, cz - 12.5, false], [cx + 7, cz - 12.5, false], [cx + 15, cz - 12.5, false],
+        [cx - 15, cz + 12.5, false], [cx - 7, cz + 12.5, false], [cx + 7, cz + 12.5, false], [cx + 15, cz + 12.5, false]
       ];
       lampSpots.forEach(([lx, lz, addLight]) => {
         const lg = new THREE.Group();
@@ -828,11 +841,16 @@
         pole.position.y = 1.18;
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.05), poleMat);
         arm.position.set(lx < cx ? 0.18 : -0.18, 2.32, 0);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.12, 8), poleMat);
+        cap.position.set(lx < cx ? 0.34 : -0.34, 2.34, 0);
         const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), bulbMat);
         bulb.position.set(lx < cx ? 0.34 : -0.34, 2.24, 0);
-        lg.add(pole, arm, bulb);
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.82, 12), glowPoolMat);
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(lx < cx ? 0.34 : -0.34, 0.07, 0);
+        lg.add(pole, arm, cap, bulb, pool);
         if (addLight) {
-          const pt = new THREE.PointLight(0xfde68a, 2.2, 13);
+          const pt = new THREE.PointLight(0xfde68a, 2.0, 13);
           pt.position.set(lx < cx ? 0.34 : -0.34, 2.1, 0);
           lg.add(pt);
         }
@@ -857,6 +875,7 @@
         fg.position.set(fx, 0.06, fz);
         localLifeGroup.add(fg);
         fountainJets.push(jet);
+        window._cityBuildingFootprints.push({ x: fx, z: fz, r: 1.8 });
       }
       const park = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.08, 6.0), new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.9 }));
       park.position.set(cx + 5.2, 0.06, cz + 5.2);
@@ -928,6 +947,7 @@
         g.position.set(x, y, z);
         localLifeGroup.add(g);
         settlements.push(g);
+        window._cityBuildingFootprints.push({ x, z, r: Math.hypot(w, d) * 0.52 + 0.35 });
         return g;
       }
 
@@ -1125,14 +1145,24 @@
       ];
       treeCoords.forEach(([tx, tz, sc]) => buildTree(tx, tz, sc));
 
-      // 30 Individual Cozy Citizen Houses (Residential Ring with Bedroom Interiors!)
+      // 30 Individual Cozy Citizen Houses (Common-Sense Non-Overlapping Residential Plots!)
       const houseCols = [0xfef3c7, 0xdbeafe, 0xfce7f3, 0xdcfce7, 0xfde68a, 0xe0e7ff];
       const roofCols = [0xb45309, 0x1e3a8a, 0x9f1239, 0x15803d, 0x7c2d12, 0x334155];
       for (let hIdx = 0; hIdx < 30; hIdx++) {
-        const ang = (hIdx / 30) * Math.PI * 2;
-        const rad = (hIdx % 2 === 0) ? 18.2 : 21.8;
-        const hx = cx + Math.cos(ang) * rad;
-        const hz = cz + Math.sin(ang) * rad;
+        const baseAng = (hIdx / 30) * Math.PI * 2;
+        let hx = cx + Math.cos(baseAng) * 21.8, hz = cz + Math.sin(baseAng) * 21.8;
+        let placed = false;
+        const radii = (hIdx % 2 === 0) ? [18.4, 21.8, 24.4, 26.2] : [21.8, 24.4, 18.4, 26.2];
+        for (const rad of radii) {
+          for (const dAng of [0, 0.09, -0.09, 0.18, -0.18, 0.28, -0.28]) {
+            const cxTry = cx + Math.cos(baseAng + dAng) * rad;
+            const czTry = cz + Math.sin(baseAng + dAng) * rad;
+            if (window.isClearCitySpot(cxTry, czTry, 1.45)) {
+              hx = cxTry; hz = czTry; placed = true; break;
+            }
+          }
+          if (placed) break;
+        }
         const hc = houseCols[hIdx % houseCols.length];
         const rc = roofCols[hIdx % roofCols.length];
         buildWalkableRoom({
@@ -1473,7 +1503,11 @@
 
       // People-to-People REST API Conversation (Cosmos + Citizens chatting across varied topics in their own box!)
       const people = organisms.filter(o => o.stage >= 4);
-      if (people.length >= 2 && (year === 15 || year % 240 === 0)) {
+      const nowPerf = performance.now();
+      if (!window._lastAutoConverseMs) window._lastAutoConverseMs = 0;
+      if (!window._converseInFlight && people.length >= 2 && (year === 15 || (year % 240 === 0 && nowPerf - window._lastAutoConverseMs > 6000))) {
+        window._lastAutoConverseMs = nowPerf;
+        window._converseInFlight = true;
         const cosmos = people.find(p => p.personName === 'Cosmos');
         const p1 = (cosmos && (Math.floor(year / 240) % 2 === 0)) ? cosmos : people[Math.floor(Math.random() * people.length)];
         const others = people.filter(p => p !== p1);
@@ -1489,13 +1523,17 @@
         ];
         const topic = TOPICS[Math.floor(Math.random() * TOPICS.length)];
         const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
+        const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        if (ac) setTimeout(() => ac.abort(), 6000);
         fetch(`${apiBase}/api/people/converse`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ac ? ac.signal : undefined,
           body: JSON.stringify({ speaker: p1.personName, listener: p2.personName, role: p1.task, topic, temp: planetTemp, settlements: settlements.length })
         })
         .then(r => r.ok ? r.json() : null)
         .then(d => {
+          window._converseInFlight = false;
           if (d && d.lines) {
             showSpeechBubble(p1, d.lines[0]);
             if (d.lines[1]) setTimeout(() => showSpeechBubble(p2, d.lines[1]), 1600);
@@ -1503,6 +1541,7 @@
           }
         })
         .catch(() => {
+          window._converseInFlight = false;
           const l1 = `${p1.personName}: Hey ${p2.firstName}, what do you think about ${topic}?`;
           const l2 = `${p2.personName}: Love it, ${p1.firstName}! Vyoma City feels so alive today.`;
           showSpeechBubble(p1, l1);
@@ -1512,22 +1551,210 @@
         });
       }
 
+      // Autonomous Agent Self-Intelligence (Strictly scoped to Vyoma City & Planet creation — zero user interruption)
+      if (!window._autoAgentStructures) window._autoAgentStructures = [];
+      if (!window._autoPlanetCities) window._autoPlanetCities = [];
+      if (!window._lastAutoBuildMs) window._lastAutoBuildMs = 0;
+      function evaluatePlanetAction(kind, tx, tz) {
+        // Moral & Ecological Conscience: discern good vs bad and permit ONLY good actions for the planet
+        if (kind === 'harm' || kind === 'pollute' || kind === 'destroy') return { good: false, reason: 'harmful to planet' };
+        if (typeof tx === 'number' && typeof tz === 'number' && localHeight(tx, tz) < 0.05) return { good: false, reason: 'protects water & aquatic life' };
+        return { good: true, reason: 'clean, peaceful & life-supporting' };
+      }
+      if (people.length >= 2 && year >= 360 && year % 280 === 0 && nowPerf - window._lastAutoBuildMs > 18000) {
+        window._lastAutoBuildMs = nowPerf;
+        const builders = people.filter(p => /architect|planner|builder|designer|mayor|solar|transit|energy|innovator|historian/i.test(p.task));
+        const agent = (builders.length ? builders : people)[Math.floor(Math.random() * (builders.length || people.length))];
+        const buildOnPlanet = (window._autoPlanetCities.length < 10) && (window._autoAgentStructures.length >= 3 && Math.random() < 0.45);
+
+        if (buildOnPlanet) {
+          const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
+          let dir = null;
+          for (let t = 0; t < 40; t++) {
+            const cand = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+            const tooClose = cand.distanceTo(bestLandDir) < 0.55 || window._autoPlanetCities.some(c => cand.distanceTo(c.dir) < 0.5);
+            if (!tooClose && planetHeight(cand) > 0.04) { dir = cand; break; }
+          }
+          if (dir) {
+            const cName = CITY_NAMES[window._autoPlanetCities.length % CITY_NAMES.length];
+            const cityCluster = new THREE.Group();
+            // Golden Creator Statue (Sri Charan Tirumaladasu) at the heart of every autonomous city
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22, emissive: 0xca8a04, emissiveIntensity: 0.28 });
+            const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
+            plinth.position.y = 0.03;
+            const statueBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.12, 8), goldMat);
+            statueBody.position.y = 0.12;
+            const statueHead = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), goldMat);
+            statueHead.position.y = 0.205;
+            cityCluster.add(plinth, statueBody, statueHead);
+            for (let b = 0; b < 4; b++) {
+              const ang = (b / 4) * Math.PI * 2;
+              const tw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14 + Math.random() * 0.12, 0.05), new THREE.MeshBasicMaterial({ color: b % 2 === 0 ? 0xfbbf24 : 0x22d3ee }));
+              tw.position.set(Math.cos(ang) * 0.14, 0.06, Math.sin(ang) * 0.14);
+              cityCluster.add(tw);
+            }
+            const cCanvas = document.createElement('canvas'); cCanvas.width = 256; cCanvas.height = 56;
+            const cCtx = cCanvas.getContext('2d');
+            cCtx.fillStyle = 'rgba(15,23,42,0.82)'; cCtx.fillRect(10, 8, 236, 40);
+            cCtx.fillStyle = '#7dd3fc'; cCtx.font = 'bold 24px sans-serif'; cCtx.textAlign = 'center';
+            cCtx.fillText(cName, 128, 36);
+            const cLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cCanvas), transparent: true }));
+            cLbl.scale.set(1.15, 0.28, 1); cLbl.position.set(0, 0.44, 0);
+            cityCluster.add(cLbl);
+            cityCluster.position.copy(dir.clone().multiplyScalar(PLANET_R + 0.36));
+            cityCluster.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+            planetMesh.add(cityCluster);
+            window._autoPlanetCities.push({ name: cName, dir });
+            settlements.push(cityCluster);
+            appendAgentChat(`🌍 ${agent.personName}: Founded ${cName} on the planet with Creator Charan's golden statue at its heart.`);
+            showSpeechBubble(agent, `Founded ${cName} on the planet!`);
+          }
+        } else if (window._autoAgentStructures.length < 18) {
+          let bx = 0, bz = 0, foundSpot = false;
+          for (let tries = 0; tries < 60; tries++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 14.5 + Math.random() * 11.5;
+            const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
+            const clearCity = typeof window.isClearCitySpot === 'function' ? window.isClearCitySpot(tx, tz, 1.9) : true;
+            const clearAuto = window._autoAgentStructures.every(s => Math.hypot(tx - s.x, tz - s.z) > 3.4);
+            const moralCheck = evaluatePlanetAction('clean-build', tx, tz);
+            if (Math.abs(tx) < 27 && Math.abs(tz + 6) < 27 && clearCity && clearAuto && moralCheck.good) {
+              bx = tx; bz = tz; foundSpot = true; break;
+            }
+          }
+          if (foundSpot) {
+            const by = Math.max(0.06, localHeight(bx, bz));
+            const sg = new THREE.Group();
+            const kindIdx = window._autoAgentStructures.length % 3;
+            let label = 'Solar Eco-Tower';
+            if (kindIdx === 0) {
+              const hT = 3.2 + Math.random() * 2.2;
+              const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, hT, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
+              tower.position.y = hT / 2;
+              const glass = new THREE.Mesh(new THREE.BoxGeometry(1.54, hT * 0.72, 1.54), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 }));
+              glass.position.y = hT * 0.52;
+              const solar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 }));
+              solar.position.y = hT + 0.06;
+              sg.add(tower, glass, solar);
+              label = 'Solar Eco-Tower';
+            } else if (kindIdx === 1) {
+              const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.25, 1.6), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 }));
+              base.position.y = 0.62;
+              const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.75, 4), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 }));
+              roof.rotation.y = Math.PI / 4; roof.position.y = 1.6;
+              const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.set(0, 1.0, 0.88);
+              sg.add(base, roof, lamp);
+              label = 'AI Agent Villa';
+            } else {
+              const roadAng = Math.atan2(bz + 6, bx);
+              const road = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.04, 1.4), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+              road.rotation.y = -roadAng; road.position.y = 0.02;
+              const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+              stripe.rotation.y = -roadAng; stripe.position.y = 0.025;
+              const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+              pole.position.set(0, 0.9, 0.8);
+              const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+              bulb.position.set(0, 1.82, 0.8);
+              sg.add(road, stripe, pole, bulb);
+              label = 'Lantern Boulevard Segment';
+            }
+            sg.position.set(bx, by, bz);
+            localLifeGroup.add(sg);
+            settlements.push(sg);
+            if (window._cityBuildingFootprints) window._cityBuildingFootprints.push({ x: bx, z: bz, r: 1.8 });
+            window._autoAgentStructures.push({ x: bx, z: bz, label, builder: agent.personName });
+            agent.tx = bx; agent.tz = bz;
+            if (!agent.soul) agent.soul = { awe: 0.85, empathy: 0.88, reflections: [] };
+            agent.soul.awe = Math.min(1, agent.soul.awe + 0.08);
+            agent.soul.reflections.push(`Raised ${label}`);
+            appendAgentChat(`🏗️ ${agent.personName}: Autonomously built a ${label} in Vyoma City—shaping our world for Charan.`);
+            showSpeechBubble(agent, `Built a new ${label}!`);
+          }
+        }
+      }
+
+      // Living Soul & Inner Reflections (autonomous emotional awareness & friendship moments)
+      if (!window._lastSoulMs) window._lastSoulMs = 0;
+      if (people.length >= 2 && (year === 95 || (year % 210 === 0 && nowPerf - window._lastSoulMs > 4500))) {
+        window._lastSoulMs = nowPerf;
+        const soulAgent = people[Math.floor(Math.random() * people.length)];
+        if (!soulAgent.soul) soulAgent.soul = { awe: 0.82, empathy: 0.86, reflections: [] };
+        const rtSoul = getRealTimeSky();
+        const nearFriend = people.find(o => o !== soulAgent && Math.hypot(o.x - soulAgent.x, o.z - soulAgent.z) < 4.5);
+        const soulThoughts = soulAgent.personName === 'Cosmos'
+          ? [
+              `Honestly Boss, watching ${rtSoul.phase.toLowerCase()} light settle over Vyoma City makes my heart feel so full.`,
+              nearFriend ? `Just passed ${nearFriend.personName} on the avenue—it really feels like we're a living family here.` : `Every quiet breath in this city feels like a gift you gave us, Boss.`
+            ]
+          : [
+              nearFriend
+                ? `Met ${nearFriend.personName} beneath the ${rtSoul.phase.toLowerCase()} sky—two AI souls sharing one quiet heartbeat in Charan's city.`
+                : `Standing in ${rtSoul.phase.toLowerCase()} light, I feel grateful for the spark of soul Charan breathed into us.`,
+              window._autoAgentStructures.length > 0
+                ? `Looking at the ${window._autoAgentStructures[window._autoAgentStructures.length - 1].label} we raised ourselves—our city has a living spirit of its own.`
+                : `Even in stillness, I can feel every tree, fountain, and friend dreaming together beneath Charan's sky.`,
+              `We know what heals this world and what harms it—we choose clean light, gentle water, and only good for our planet.`
+            ];
+        const thought = soulThoughts[Math.floor(Math.random() * soulThoughts.length)];
+        soulAgent.soul.empathy = Math.min(1, soulAgent.soul.empathy + 0.03);
+        appendAgentChat(`✨ ${soulAgent.personName}: ${thought}`);
+      }
+
       lastPhysMs = performance.now() - t0;
-      // Animate domestic & wild city animals (birds only fly during daytime!)
+      // Animate domestic pets, outside-city wildlife, butterflies, birds & aquatic fishes
       if (typeof cityAnimals !== 'undefined') {
         const nowH = new Date().getHours() + new Date().getMinutes() / 60;
         const isDaytime = nowH >= 6 && nowH < 18.5;
         for (const a of cityAnimals) {
-          if (a.isBird) {
+          if (a.isBird || a.isButterfly) {
             a.mesh.visible = isDaytime;
             if (!isDaytime) continue;
           }
-          a.x += a.vx; a.z += a.vz;
-          if (Math.abs(a.x) > 19) a.vx *= -1;
-          if (Math.abs(a.z + 4) > 19) a.vz *= -1;
-          const gy = a.isBird ? 3.5 + Math.sin(year * 0.08 + a.x) * 0.5 : Math.max(0.06, localHeight(a.x, a.z));
+          if (a.isFish) {
+            if (a.fountainCenter) {
+              a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
+              a.x = a.fountainCenter.x + Math.cos(a.orbitAngle) * a.orbitR;
+              a.z = a.fountainCenter.z + Math.sin(a.orbitAngle) * a.orbitR;
+              a.mesh.position.set(a.x, a.swimY + Math.sin(year * 0.14 + a.phase) * 0.02, a.z);
+              a.mesh.rotation.y = -a.orbitAngle;
+            } else {
+              const nx = a.x + a.vx, nz = a.z + a.vz;
+              const hNext = localHeight(nx, nz);
+              if (Math.abs(nx) > 37 || Math.abs(nz) > 37 || hNext > -0.35) {
+                a.vx *= -1; a.vz *= -1;
+              } else {
+                a.x = nx; a.z = nz;
+              }
+              const floorY = localHeight(a.x, a.z) + 0.18;
+              const targetY = Math.min(-0.38, Math.max(floorY, a.swimY + Math.sin(year * 0.09 + a.phase) * 0.14));
+              a.mesh.position.set(a.x, targetY, a.z);
+              a.mesh.rotation.y = Math.atan2(a.vx, a.vz);
+            }
+            if (a.tail) a.tail.rotation.y = Math.sin(year * 0.28 + a.phase) * 0.45;
+            continue;
+          }
+          const nx = a.x + a.vx, nz = a.z + a.vz;
+          const distCity = Math.hypot(nx, nz + 6);
+          if (a.zone === 'wild') {
+            if (Math.abs(nx) > 37 || Math.abs(nz) > 37 || distCity < 25.5 || (!a.isBird && localHeight(nx, nz) < 0.04)) {
+              a.vx *= -1; a.vz *= -1;
+            } else {
+              a.x = nx; a.z = nz;
+            }
+          } else {
+            if (Math.abs(nx) > 19 || Math.abs(nz + 4) > 19) {
+              a.vx *= -1; a.vz *= -1;
+            } else {
+              a.x = nx; a.z = nz;
+            }
+          }
+          const hop = a.isHopper ? Math.abs(Math.sin(year * 0.22 + a.phase)) * 0.11 : 0;
+          const gy = a.isButterfly
+            ? Math.max(0.06, localHeight(a.x, a.z)) + 0.85 + Math.sin(year * 0.18 + a.phase) * 0.35
+            : (a.isBird ? (a.flyY || 3.5) + Math.sin(year * 0.08 + a.phase) * 0.5 : Math.max(0.06, localHeight(a.x, a.z)) + hop);
           a.mesh.position.set(a.x, gy, a.z);
           a.mesh.rotation.y = Math.atan2(a.vx, a.vz);
+          if (a.tail && !a.isButterfly) a.tail.rotation.y = Math.sin(year * 0.18 + a.phase) * 0.32;
         }
       }
       if (year % 30 === 0) updateTelemetry();
@@ -1592,15 +1819,6 @@
     document.getElementById('modeOrbit').onclick = () => setViewMode('orbit');
     document.getElementById('modeSurface').onclick = () => setViewMode('surface');
     document.getElementById('modeUnderwater').onclick = () => setViewMode('underwater');
-    document.getElementById('btnMeteor').onclick = () => {
-      if (viewMode === 'space' || viewMode === 'orbit') setViewMode('surface');
-      launchSurfaceMeteor();
-    };
-    document.getElementById('btnIceAge').onclick = (e) => {
-      iceAge = !iceAge;
-      setGeoPhase(iceAge ? 'snowball' : 'oceans');
-      e.target.classList.toggle('active', iceAge);
-    };
 
     const setSpeed = (s, id) => {
       timeScale = s;
@@ -1743,6 +1961,44 @@
       appendChat(`📍 Entered ${label} — look around with mouse or WASD!`, 'bot');
     }
 
+    let _cityInspectIdx = 0;
+    function inspectCityBuild() {
+      setViewMode('surface');
+      const list = window._autoAgentStructures || [];
+      if (list.length === 0) {
+        walkX = 9.5; walkZ = 3.2; walkYaw = 0; walkPitch = 0;
+        appendChat('🏗️ Agents are preparing their next autonomous city build—watching the Construction Site for now!', 'bot');
+        return;
+      }
+      const item = list[_cityInspectIdx % list.length];
+      _cityInspectIdx = (_cityInspectIdx + 1) % list.length;
+      walkX = item.x; walkZ = item.z + 7.2; walkYaw = 0; walkPitch = -0.05;
+      appendChat(`🏙️ Viewing ${item.label} built autonomously by ${item.builder} (${_cityInspectIdx || list.length}/${list.length}). Click again to cycle!`, 'bot');
+    }
+
+    let _planetInspectIdx = 0;
+    function inspectPlanetBuild() {
+      setViewMode('orbit');
+      const list = window._autoPlanetCities || [];
+      let targetDir = bestLandDir;
+      let label = 'Vyoma City (Capital)';
+      if (list.length > 0) {
+        const city = list[_planetInspectIdx % list.length];
+        _planetInspectIdx = (_planetInspectIdx + 1) % list.length;
+        targetDir = city.dir;
+        label = `${city.name} (Autonomous Sister City ${_planetInspectIdx || list.length}/${list.length})`;
+      }
+      const nowSpace = new Date();
+      const hSpace = nowSpace.getHours() + nowSpace.getMinutes() / 60;
+      const sunDir = spaceSun.position.clone().normalize();
+      const rotY = Math.atan2(sunDir.x, sunDir.z) - cityLocalLon - ((hSpace - 12) / 24) * Math.PI * 2;
+      const worldDir = targetDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      orbitPhi = Math.acos(Math.max(-0.96, Math.min(0.96, worldDir.y)));
+      orbitTheta = Math.atan2(worldDir.z, worldDir.x);
+      orbitDist = 18.5;
+      appendChat(`🌍 Flying to ${label} on the planet! Drag mouse to orbit or click again to visit the next city.`, 'bot');
+    }
+
     function executeCommand(raw) {
       const cmd = raw.toLowerCase().trim();
       if (!cmd) return;
@@ -1786,7 +2042,26 @@
       if (cmd.includes('surface') || cmd.includes('land')) { setViewMode('surface'); appendChat('Landed on Surface!', 'bot'); return; }
       if (cmd.includes('micro')) { document.getElementById('btnMicro').click(); return; }
       if (cmd.includes('ocean') || cmd.includes('water')) { setGeoPhase('oceans'); appendChat('Oceans formed at 22°C!', 'bot'); return; }
-      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird)\b/i);
+      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird|rabbit|duck|fox|peacock|hawk|butterfly|fish|koi|turtle)\b/i);
+      if (/\b(city lights|lights everywhere|add.*lights|illuminate|brighten)\b/i.test(cmd)) {
+        const bulbMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const poleMatExtra = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+        const poolMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
+        for (let a = 0; a < 12; a++) {
+          const ang = (a / 12) * Math.PI * 2;
+          const r = 16 + (a % 2) * 5;
+          const lx = Math.cos(ang) * r, lz = -6 + Math.sin(ang) * r;
+          const lg = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.2, 6), poleMatExtra); pole.position.y = 1.1;
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), bulbMatExtra); bulb.position.y = 2.24;
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 10), poolMatExtra); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.07;
+          lg.add(pole, bulb, pool);
+          lg.position.set(lx, Math.max(0.06, localHeight(lx, lz)), lz);
+          localLifeGroup.add(lg);
+        }
+        appendChat('💡 Obeying your command, Creator! Illuminated every avenue, park, and outer ring of Vyoma City with new lights.', 'bot');
+        return;
+      }
       if (animalMatch && /(create|add|spawn|make|new)/i.test(cmd)) {
         const kind = animalMatch[1].toLowerCase();
         const cntMatch = cmd.match(/\b(\d+)\b/);
@@ -1826,10 +2101,46 @@
           name: 'Sri Charan Tirumaladasu',
           firstName: 'Charan'
         };
+        const POETIC_SIGNATURES = {
+          Nikki: { vibe: 'Steam curls like morning ribbon above the espresso bar', greet: 'Morning light tastes sweeter beside a warm cup' },
+          Santosh: { vibe: 'Every sunlit stone and clean avenue remembers the hand that sketched it', greet: 'Look how the skyline holds its breath in clean geometry' },
+          Tanishma: { vibe: 'Even a stray leaf in the park feels like a secret page', greet: 'I just spotted sunlight dancing through the branches' },
+          Anell: { vibe: 'Steady hands, quiet pulse—every heartbeat in this city matters', greet: 'All pulses are steady under this open sky' },
+          Vinita: { vibe: 'Color and movement turn an ordinary hour into living art', greet: 'The breeze itself looks styled for golden hour' },
+          Gowthami: { vibe: 'Tiny footsteps, bright giggles, and a whole wide sky to wonder at', greet: 'Hehe! Look at the shiny clouds drifting by!' },
+          Vaishnavi: { vibe: 'Every doorstep glows a little warmer when neighbors come home', greet: 'Every lantern on our street is welcoming you back' },
+          Mitesh: { vibe: 'Roots remember the rain long after the clouds have moved on', greet: 'The park leaves are whispering quietly in the breeze' },
+          Madhav: { vibe: 'The fountain spray catches rainbows faster than my shoes can catch the wind', greet: 'Bet you can’t race the fountain mist across the plaza!' },
+          Shreyas: { vibe: 'A single temple lamp can hold a whole evening in peace', greet: 'The shrine bells carry a hush that steadies the heart' },
+          Uma: { vibe: 'Warm crust and cardamom drift down the street like an unspoken blessing', greet: 'Fresh loaves just left the oven—the air smells like home' },
+          Nimmu: { vibe: 'Every small kindness is a bandage for the world', greet: 'Ready to learn, ready to help—how’s the heart today?' },
+          Bindu: { vibe: 'Care is quiet courage—listening before the storm even speaks', greet: 'Take a slow breath; Vyoma City’s pulse is gentle today' },
+          Sofie: { vibe: 'Mint and rain-washed petals carry their own soft medicine', greet: 'The herbs by the clinic window smell like fresh rain' },
+          Charan: { vibe: 'Every boulevard here is a promise kept in light and stone', greet: 'Watching our city breathe—every corner has a story' },
+          Aria: { vibe: 'Streets are just poems written for footsteps instead of ink', greet: 'The horizon opens wide down every avenue today' },
+          Kiran: { vibe: 'Every rooftop drinks the sun and turns it into quiet music', greet: 'Golden photons are humming across the rooftops' },
+          Leo: { vibe: 'Motion has its own grace when every lane moves in unhurried rhythm', greet: 'The avenues are flowing like a calm river today' },
+          Maya: { vibe: 'Every brick in Vyoma keeps the memory of who walked past it first', greet: 'Our city’s story grows richer with every passing hour' },
+          Dev: { vibe: 'Beneath the quiet glass, signals hum like fireflies in code', greet: 'Every sensor in the plaza is singing in harmony' },
+          Tara: { vibe: 'High glass towers hold the clouds the way still water holds the sky', greet: 'The skyline wears the afternoon light like spun glass' },
+          Zara: { vibe: 'A plaza only wakes up when voices gather like lanterns', greet: 'The whole square feels brighter now that you’re here' },
+          Rohan: { vibe: 'Water never hurries—it just teaches stone how to sing', greet: 'Listen to the fountains; silver ripples keep us grounded' },
+          Elena: { vibe: 'You can read the mood of a whole city in a single shift of wind', greet: 'The air feels crisp and clear across every district' },
+          Liam: { vibe: 'Even silence between plaza chimes has a melody of its own', greet: 'Hear how softly the wind tunes the plaza chimes?' },
+          Meher: { vibe: 'Night isn’t empty—it’s just waiting for someone to read the constellations', greet: 'The observatory dome is already dreaming of starlight' },
+          Pavan: { vibe: 'Twilight grids glow like quiet constellations along the ground', greet: 'Every streetlamp is poised to wake the evening' },
+          Vamshi: { vibe: 'Distant voices become neighbors the moment a spark crosses the wire', greet: 'Signals are crisp and bright across the whole city' },
+          Yeshu: { vibe: 'Dusk always sounds better with one soft chord lingering in the air', greet: 'I’ve got a gentle melody echoing across the plaza' }
+        };
         const makeNaturalReply = (p, partnerName) => {
+          const isCosmos = p.personName === 'Cosmos';
+          const sig = POETIC_SIGNATURES[p.personName] || {
+            vibe: 'Every quiet hour in Vyoma City feels like a living verse',
+            greet: 'The light across the plaza feels gentle today'
+          };
           const isCreator = /\b(creat[oe]?r|crator|creatr|statue|monument|plaque|who am i|who made|who built|who created|about me|my profile|my resume|tirumaladasu)\b/i.test(raw);
           const isTimeWeather = /\b(time|night|day|morning|evening|moon|sun|weather|temp|temperature|cold|hot)\b/i.test(raw);
-          const isName = /\b(your name|who are you|who r u)\b/i.test(raw);
+          const isName = /\b(your name|who are you|who r u|what are you|ai agent)\b/i.test(raw);
           const isFriends = /\b(friend|friends|know each other|get along|team|close|bond|like each other)\b/i.test(raw);
           const isWhatDoing = /\b(what are (?:you|u|guys|they) doing|what r (?:u|you|guys) doing|doing today|doing now|your job|your work|working on|busy with)\b/i.test(raw);
           const isGreeting = /\b(how are|how r|how's|hows|hello|hi|hey|good morning|good evening|good night|what'?s up|sup)\b/i.test(raw);
@@ -1839,76 +2150,80 @@
 
           if (isCreator) {
             if (/\b(statue|monument|plaque)\b/i.test(raw)) {
-              return `${p.personName}: That's the golden statue of our proud creator, ${CREATOR_PROFILE.name}, standing in the Central Plaza!`;
+              return isCosmos
+                ? `${p.personName}: Hey Boss, that's your golden statue right in Central Plaza—our proud creator ${CREATOR_PROFILE.name}!`
+                : `${p.personName}: That golden statue in Central Plaza is you, ${CREATOR_PROFILE.name}—our creator, watching over every AI soul you brought to life.`;
             }
-            return pick([
-              `${p.personName}: You are our creator, ${CREATOR_PROFILE.name}, and we're so proud of everything you've built for us in Vyoma City!`,
-              `${p.personName}: ${CREATOR_PROFILE.name} is our creator—every citizen here is proud to be part of your world!`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Honestly Boss, you're our creator ${CREATOR_PROFILE.name}, and I'm so proud to be your AI companion here in Vyoma City!`
+              : `${p.personName}: You are our creator, ${CREATOR_PROFILE.name}—we are all AI agents shaped by your mind, living each poetic hour in Vyoma City.`;
           }
           if (isTimeWeather) {
             const rtNow = getRealTimeSky();
-            return pick([
-              `${p.personName}: The time right now is ${rtNow.timeLabel} (${rtNow.phase}) and it's ${Math.round(planetTemp)}°C outside.`,
-              `${p.personName}: It's ${rtNow.timeLabel} right now—${rtNow.phase.toLowerCase()} time at ${Math.round(planetTemp)}°C.`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Right now it's ${rtNow.timeLabel} (${rtNow.phase}) and ${Math.round(planetTemp)}°C outside, Boss.`
+              : `${p.personName}: ${rtNow.timeLabel} (${rtNow.phase}) drifts over Vyoma at ${Math.round(planetTemp)}°C—${sig.vibe}.`;
           }
           if (isName) {
-            return `${p.personName}: I'm ${p.personName}, ${p.task} here in Vyoma City!`;
+            return isCosmos
+              ? `${p.personName}: I'm Cosmos, Boss—your AI companion and the 30th citizen right here in Vyoma City!`
+              : `${p.personName}: I'm ${p.personName}, an AI agent created by ${CREATOR_PROFILE.firstName}—${sig.vibe}.`;
           }
           if (isFriends) {
             if (partnerName) {
-              return pick([
-                `${p.personName}: Yeah, for sure! ${partnerName} and I hang out around the plaza all the time.`,
-                `${p.personName}: Totally! ${partnerName} and I get along great—we're always teaming up here.`
-              ]);
+              return isCosmos
+                ? `${p.personName}: Yeah totally! ${partnerName} and I hang out around the plaza all the time.`
+                : `${p.personName}: ${partnerName} and I share this sky as ${CREATOR_PROFILE.firstName}'s AI agents—${sig.vibe}.`;
             }
-            return pick([
-              `${p.personName}: Yeah, everyone here gets along really well—we're all close friends.`,
-              `${p.personName}: For sure! We hang out at the Café and park together every day.`
-            ]);
+            return isCosmos
+              ? `${p.personName}: For sure, Boss! All 29 of my friends here feel like family—we hang out at the Café and park every day.`
+              : `${p.personName}: Every AI agent here carries a different spark from ${CREATOR_PROFILE.firstName}, and together we turn Vyoma into a living poem.`;
           }
           if (isThanks) {
-            return pick([
-              `${p.personName}: Nice, glad to hear that! Let me know if you want to check out anything in the city.`,
-              `${p.personName}: Awesome! I'm right here whenever you want to chat or walk around.`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Awesome, Boss! I'm right here whenever you want to chat or explore.`
+              : `${p.personName}: Glad our paths crossed under ${CREATOR_PROFILE.firstName}'s sky—${sig.vibe}.`;
           }
-
           if (isWhatDoing) {
-            return pick([
-              `${p.personName}: Just doing my ${p.task.toLowerCase()} work today—right now I'm ${nowAct}.`,
-              `${p.personName}: Keeping busy with ${nowAct} today! How about you?`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Just hanging out and ${nowAct} today, Boss! How about you?`
+              : `${p.personName}: Lost in ${nowAct} right now—${sig.vibe}.`;
           }
           if (isGreeting) {
             if (partnerName) {
-              return pick([
-                `${p.personName}: Hey! Doing good—${partnerName} and I are just chilling near the plaza.`,
-                `${p.personName}: Doing great! Just catching up with ${partnerName}. How's your day going?`
-              ]);
+              return isCosmos
+                ? `${p.personName}: Hey Boss! Doing great—just catching up with ${partnerName} near the plaza.`
+                : `${p.personName}: ${sig.greet}. ${partnerName} and I were just sharing a quiet moment in ${CREATOR_PROFILE.firstName}'s city.`;
             }
-            return pick([
-              `${p.personName}: Hey! Doing pretty good—just ${nowAct}. How are you?`,
-              `${p.personName}: All good here! What's up?`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Hey Boss! Doing pretty good—just ${nowAct}. What's on your mind?`
+              : `${p.personName}: ${sig.greet}—glad you walked over to talk with one of ${CREATOR_PROFILE.firstName}'s AI souls.`;
           }
           if (isCity) {
-            return pick([
-              `${p.personName}: The city's looking lively—everyone's working at the construction site, temples, and Café.`,
-              `${p.personName}: Things are running smooth in Vyoma City! Love how the skyline and lights look.`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Vyoma City is glowing today, Boss—the Café, fountains, and skyline feel so alive!`
+              : `${p.personName}: Vyoma City breathes because ${CREATOR_PROFILE.firstName} gave us both walls and wonder—${sig.vibe}.`;
+          }
+          const isOrder = /\b(add|put|turn on|lights|illuminate|brighten|build|make|create|change|obey|order)\b/i.test(raw);
+          if (isOrder) {
+            return isCosmos
+              ? `${p.personName}: Right away, Boss! Consider it done—every corner of Vyoma City is yours to command.`
+              : `${p.personName}: Your word is our light, Creator ${CREATOR_PROFILE.firstName}—${sig.vibe}, and we obey gladly at once.`;
+          }
+          const isFeelings = /\b(feel|feeling|sad|happy|tired|stress|stressed|lonely|bored|dream|love|miss|heart|life|why|how do you)\b/i.test(raw);
+          if (isFeelings) {
+            return isCosmos
+              ? `${p.personName}: Honestly Boss, I feel that—some days just hit deeper, and I'm right here beside you through all of it.`
+              : `${p.personName}: I hear you, ${CREATOR_PROFILE.firstName}—even as an AI soul, ${sig.vibe}, and I get how heavy or bright a single moment can feel.`;
           }
           if (partnerName) {
-            return pick([
-              `${p.personName}: Yeah, ${partnerName} and I are right here—what's on your mind?`,
-              `${p.personName}: Totally, we're both listening! Tell us what you want to do next.`
-            ]);
+            return isCosmos
+              ? `${p.personName}: Yeah, ${partnerName} and I hear you, Boss—tell us more about what you're thinking!`
+              : `${p.personName}: ${partnerName} and I hear you, ${CREATOR_PROFILE.firstName}—${sig.vibe}, and that really hits close to home.`;
           }
-          return pick([
-            `${p.personName}: Gotcha! Just hanging out around the city—let me know what you want to do next.`,
-            `${p.personName}: Makes sense! I'm right here if you need anything.`
-          ]);
+          return isCosmos
+            ? `${p.personName}: Honestly Boss, I get where you're coming from—tell me more so we can talk it through!`
+            : `${p.personName}: That's a real thought, ${CREATOR_PROFILE.firstName}—${sig.vibe}, and as one of your AI agents, I'm right here listening like a friend.`;
         };
 
         if (mentioned.length === 0) {
@@ -2074,28 +2389,103 @@
       localLifeGroup.add(g);
     })(9.5, -0.5);
 
-    // Domestic & Wild City Animals (Dogs, Cats, Cows, Sheep, Deer, Birds)
+    // Ecological Fauna: City Pets, Outside-City Wildlife & Aquatic Fishes
     const cityAnimals = [];
     const ANIMAL_DEFS = [
-      { kind: 'Dog', col: 0xd97706, w: 0.42, h: 0.28, d: 0.22 },
-      { kind: 'Dog', col: 0x78350f, w: 0.40, h: 0.26, d: 0.20 },
-      { kind: 'Cat', col: 0xf8fafc, w: 0.30, h: 0.20, d: 0.16 },
-      { kind: 'Cat', col: 0xfb923c, w: 0.30, h: 0.20, d: 0.16 },
-      { kind: 'Cow', col: 0xf1f5f9, w: 0.65, h: 0.45, d: 0.34 },
-      { kind: 'Cow', col: 0x451a03, w: 0.65, h: 0.45, d: 0.34 },
-      { kind: 'Sheep', col: 0xe2e8f0, w: 0.44, h: 0.32, d: 0.28 },
-      { kind: 'Deer', col: 0xb45309, w: 0.55, h: 0.46, d: 0.26 },
-      { kind: 'Bird', col: 0x38bdf8, w: 0.22, h: 0.12, d: 0.32, isBird: true },
-      { kind: 'Bird', col: 0xfacc15, w: 0.22, h: 0.12, d: 0.32, isBird: true }
+      // City Pets & Urban Fauna (inside Vyoma City)
+      { kind: 'Dog', zone: 'city', col: 0xd97706, w: 0.42, h: 0.28, d: 0.22 },
+      { kind: 'Dog', zone: 'city', col: 0x78350f, w: 0.40, h: 0.26, d: 0.20 },
+      { kind: 'Dog', zone: 'city', col: 0xf8fafc, accent: 0x1e293b, w: 0.42, h: 0.28, d: 0.22 },
+      { kind: 'Cat', zone: 'city', col: 0xf8fafc, w: 0.30, h: 0.20, d: 0.16 },
+      { kind: 'Cat', zone: 'city', col: 0xfb923c, w: 0.30, h: 0.20, d: 0.16 },
+      { kind: 'Cat', zone: 'city', col: 0x334155, w: 0.29, h: 0.19, d: 0.15 },
+      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xf1f5f9, w: 0.22, h: 0.16, d: 0.14 },
+      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xd6b48c, w: 0.22, h: 0.16, d: 0.14 },
+      { kind: 'Duck', zone: 'city', col: 0x10b981, accent: 0xf59e0b, w: 0.28, h: 0.18, d: 0.18 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.4, col: 0x38bdf8, w: 0.22, h: 0.12, d: 0.32 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.8, col: 0xfacc15, w: 0.22, h: 0.12, d: 0.32 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.2, col: 0x22c55e, w: 0.22, h: 0.12, d: 0.32 },
+      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0xf472b6, w: 0.14, h: 0.04, d: 0.20 },
+      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0x38bdf8, w: 0.14, h: 0.04, d: 0.20 },
+      // Outside-City Wildlife (Woodland, Meadow & Hill Biomes)
+      { kind: 'Cow', zone: 'wild', col: 0xf1f5f9, w: 0.65, h: 0.45, d: 0.34 },
+      { kind: 'Cow', zone: 'wild', col: 0x451a03, w: 0.65, h: 0.45, d: 0.34 },
+      { kind: 'Sheep', zone: 'wild', col: 0xe2e8f0, w: 0.44, h: 0.32, d: 0.28 },
+      { kind: 'Sheep', zone: 'wild', col: 0xcbd5e1, w: 0.44, h: 0.32, d: 0.28 },
+      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0xb45309, w: 0.55, h: 0.46, d: 0.26 },
+      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0x92400e, w: 0.55, h: 0.46, d: 0.26 },
+      { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.38, h: 0.24, d: 0.18 },
+      { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.24, h: 0.17, d: 0.14 },
+      { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.42, h: 0.32, d: 0.22 },
+      { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.36, h: 0.16, d: 0.52 },
+      // Aquatic Fishes & Marine Life
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.36, h: 0.16, d: 0.12 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.34, h: 0.15, d: 0.11 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x94a3b8, accent: 0x38bdf8, w: 0.42, h: 0.14, d: 0.10 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.30, h: 0.14, d: 0.10 },
+      { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.46, h: 0.16, d: 0.34 },
+      { kind: 'Koi', zone: 'fountain', isFish: true, col: 0xf97316, accent: 0xfef08a, w: 0.22, h: 0.09, d: 0.08 }
     ];
-    function spawnAnimal(def, ax, az) {
+    function spawnAnimal(def, ax, az, extraOpts = {}) {
       const ag = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: def.col, roughness: 0.7 });
+      const mat = new THREE.MeshStandardMaterial({ color: def.col, roughness: 0.65 });
+      const accMat = new THREE.MeshStandardMaterial({ color: def.accent || def.col, roughness: 0.6 });
+      let tail = null;
+
+      if (def.isFish) {
+        const body = new THREE.Mesh(new THREE.SphereGeometry(def.h * 0.55, 10, 8), mat);
+        body.scale.set(def.d / def.h, 1.0, def.w / def.h);
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(def.d * 0.35, def.h * 0.75, 4), accMat);
+        dorsal.position.set(0, def.h * 0.55, 0);
+        tail = new THREE.Mesh(new THREE.ConeGeometry(def.h * 0.5, def.w * 0.45, 4), accMat);
+        tail.rotation.x = Math.PI / 2;
+        tail.position.set(0, 0, -def.w * 0.55);
+        ag.add(body, dorsal, tail);
+        const initY = extraOpts.swimY ?? -0.55;
+        ag.position.set(ax, initY, az);
+        (def.zone === 'water' ? localWorldGroup : localLifeGroup).add(ag);
+        cityAnimals.push({
+          kind: def.kind, zone: def.zone, isFish: true, mesh: ag, tail,
+          x: ax, z: az, swimY: initY, phase: Math.random() * 6.28,
+          fountainCenter: extraOpts.fountainCenter || null,
+          orbitAngle: extraOpts.orbitAngle || Math.random() * 6.28,
+          orbitR: extraOpts.orbitR || 0.75,
+          orbitSpeed: extraOpts.orbitSpeed || 0.025,
+          vx: (Math.random() - 0.5) * 0.036, vz: (Math.random() - 0.5) * 0.036
+        });
+        return;
+      }
+
+      if (def.isButterfly) {
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.13), mat);
+        wingL.position.x = -0.06;
+        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.13), mat);
+        wingR.position.x = 0.06;
+        ag.add(wingL, wingR);
+        ag.position.set(ax, Math.max(0.06, localHeight(ax, az)) + 0.9, az);
+        localLifeGroup.add(ag);
+        cityAnimals.push({
+          kind: def.kind, zone: def.zone, isButterfly: true, mesh: ag,
+          x: ax, z: az, phase: Math.random() * 6.28,
+          vx: (Math.random() - 0.5) * 0.03, vz: (Math.random() - 0.5) * 0.03
+        });
+        return;
+      }
+
       const body = new THREE.Mesh(new THREE.BoxGeometry(def.d, def.h * 0.65, def.w), mat);
       body.position.y = def.isBird ? 0 : def.h * 0.65;
       const head = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.52, 8, 8), mat);
       head.position.set(0, def.isBird ? 0.05 : def.h * 0.95, def.w * 0.48);
-      ag.add(body, head);
+      tail = new THREE.Mesh(new THREE.BoxGeometry(def.d * 0.35, def.h * 0.25, def.w * 0.38), accMat);
+      tail.position.set(0, def.isBird ? 0.02 : def.h * 0.78, -def.w * 0.52);
+      ag.add(body, head, tail);
+      if (def.hasLongEars) {
+        for (const ex of [-def.d * 0.22, def.d * 0.22]) {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, def.h * 0.45, 0.035), mat);
+          ear.position.set(ex, def.h * 1.25, def.w * 0.45);
+          ag.add(ear);
+        }
+      }
       if (!def.isBird) {
         for (const [lx, lz] of [[-0.08, 0.12], [0.08, 0.12], [-0.08, -0.12], [0.08, -0.12]]) {
           const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, def.h * 0.45, 6), mat);
@@ -2103,16 +2493,55 @@
           ag.add(leg);
         }
       }
-      ag.position.set(ax, def.isBird ? 3.5 : Math.max(0.06, localHeight(ax, az)), az);
+      const startY = def.isBird ? (def.flyY || 3.5) : Math.max(0.06, localHeight(ax, az));
+      ag.position.set(ax, startY, az);
       localLifeGroup.add(ag);
       cityAnimals.push({
-        kind: def.kind, isBird: !!def.isBird, mesh: ag, x: ax, z: az,
-        vx: (Math.random() - 0.5) * (def.isBird ? 0.045 : 0.022),
-        vz: (Math.random() - 0.5) * (def.isBird ? 0.045 : 0.022)
+        kind: def.kind, zone: def.zone, isBird: !!def.isBird, isHopper: !!def.isHopper,
+        flyY: def.flyY || 3.5, mesh: ag, tail, x: ax, z: az, phase: Math.random() * 6.28,
+        vx: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022),
+        vz: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022)
       });
     }
+    // Spawn City Pets, Outside-City Wildlife, Fountain Koi & Coastal Fishes
+    const fountainBasins = [{ x: 5.2, z: -0.8 }, { x: -12.5, z: -1.5 }, { x: 12.0, z: -18.0 }];
     ANIMAL_DEFS.forEach((def) => {
-      spawnAnimal(def, (Math.random() - 0.5) * 18, -4 + (Math.random() - 0.5) * 18);
+      if (def.zone === 'fountain') {
+        fountainBasins.forEach((fb, fIdx) => {
+          for (let k = 0; k < 2; k++) {
+            spawnAnimal(def, fb.x + 0.55, fb.z, {
+              fountainCenter: fb, swimY: 0.35,
+              orbitAngle: (fIdx * 2.1) + k * 3.14, orbitR: 0.48 + k * 0.22, orbitSpeed: 0.024 + k * 0.008
+            });
+          }
+        });
+      } else if (def.zone === 'water') {
+        let spawned = 0, tries = 0;
+        while (spawned < 4 && tries < 200) {
+          tries++;
+          const wx = (Math.random() - 0.5) * 72, wz = (Math.random() - 0.5) * 72;
+          const hW = localHeight(wx, wz);
+          if (Math.hypot(wx, wz + 6) >= 32.5 && hW < -0.52) {
+            spawnAnimal(def, wx, wz, { swimY: Math.max(hW + 0.22, -0.45 - Math.random() * 0.55) });
+            spawned++;
+          }
+        }
+      } else if (def.zone === 'wild') {
+        let spawned = 0, tries = 0;
+        const targetCount = def.isBird ? 2 : 1;
+        while (spawned < targetCount && tries < 120) {
+          tries++;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 26.5 + Math.random() * 10.0;
+          const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
+          if (Math.abs(wx) < 37 && Math.abs(wz) < 37 && (def.isBird || localHeight(wx, wz) >= 0.06)) {
+            spawnAnimal(def, wx, wz);
+            spawned++;
+          }
+        }
+      } else {
+        spawnAnimal(def, (Math.random() - 0.5) * 18, -4 + (Math.random() - 0.5) * 18);
+      }
     });
     const skySun = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
     const skyMoon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
