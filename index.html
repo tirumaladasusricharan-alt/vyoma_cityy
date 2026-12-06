@@ -493,6 +493,17 @@
     surfGeo.computeVertexNormals();
     const surfTerrain = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
     localWorldGroup.add(surfTerrain);
+    // Exact O(1) barycentric height on the rendered surfTerrain mesh triangles (prevents any floating on slopes!)
+    function groundY(x, z) {
+      const gx = Math.max(0, Math.min(119, Math.floor((x + 450) / 7.5)));
+      const gz = Math.max(0, Math.min(119, Math.floor((z + 450) / 7.5)));
+      const fx = Math.max(0, Math.min(1, (x + 450) / 7.5 - gx));
+      const fz = Math.max(0, Math.min(1, (z + 450) / 7.5 - gz));
+      const i00 = gz * 121 + gx, i10 = i00 + 1, i01 = i00 + 121, i11 = i01 + 1;
+      const h00 = sPos.getY(i00), h10 = sPos.getY(i10), h01 = sPos.getY(i01), h11 = sPos.getY(i11);
+      if (fx + fz <= 1) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
+      return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
+    }
 
     const surfWater = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900),
@@ -562,20 +573,20 @@
         const inWestForest = (placed % 3 !== 0); // 67% in vast left-side forest after mountains!
         const fx = inWestForest ? (-116 - Math.random() * 270) : (Math.cos(Math.random() * 6.28) * (34 + Math.random() * 34));
         const fz = inWestForest ? (-210 + Math.random() * 420) : (-6 + Math.sin(Math.random() * 6.28) * (34 + Math.random() * 34));
-        const fy = localHeight(fx, fz);
-        const slopeX = Math.abs(localHeight(fx + 3, fz) - fy);
-        const slopeZ = Math.abs(localHeight(fx, fz + 3) - fy);
-        if (fy < 0.25 || fy > 3.6 || slopeX > 1.0 || slopeZ > 1.0) continue;
+        const fy = groundY(fx, fz);
+        const slopeX = Math.abs(groundY(fx + 3, fz) - fy);
+        const slopeZ = Math.abs(groundY(fx, fz + 3) - fy);
+        if (fy < 0.25 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
         const sc = 0.9 + Math.random() * 0.95;
-        dummyObj.position.set(fx, fy - 0.35 + 0.9 * sc, fz);
+        dummyObj.position.set(fx, fy - 0.60 + 0.95 * sc, fz);
         dummyObj.rotation.set(0, Math.floor(Math.random() * 4) * (Math.PI / 2), 0);
         dummyObj.scale.setScalar(sc);
         dummyObj.updateMatrix();
         tInst.setMatrixAt(placed, dummyObj.matrix);
-        dummyObj.position.set(fx, fy - 0.35 + sp.cy * sc, fz);
+        dummyObj.position.set(fx, fy - 0.60 + sp.cy * sc, fz);
         dummyObj.updateMatrix();
         cInst.setMatrixAt(placed, dummyObj.matrix);
-        dummyObj.position.set(fx, fy - 0.35 + sp.topCy * sc, fz);
+        dummyObj.position.set(fx, fy - 0.60 + sp.topCy * sc, fz);
         dummyObj.updateMatrix();
         cTopInst.setMatrixAt(placed, dummyObj.matrix);
         placed++;
@@ -1992,8 +2003,8 @@
           }
           const hop = a.isHopper ? Math.abs(Math.sin(year * 0.22 + a.phase)) * 0.11 : 0;
           const gy = a.isButterfly
-            ? Math.max(0.06, localHeight(a.x, a.z)) + 0.85 + Math.sin(year * 0.18 + a.phase) * 0.35
-            : (a.isBird ? (a.flyY || 3.5) + Math.sin(year * 0.08 + a.phase) * 0.5 : Math.max(0.06, localHeight(a.x, a.z)) + hop);
+            ? Math.max(0.06, groundY(a.x, a.z)) + 0.85 + Math.sin(year * 0.18 + a.phase) * 0.35
+            : (a.isBird ? (a.flyY || 3.5) + Math.sin(year * 0.08 + a.phase) * 0.5 : Math.max(0.04, groundY(a.x, a.z)) + hop);
           a.mesh.position.set(a.x, gy, a.z);
           a.mesh.rotation.y = Math.atan2(a.vx, a.vz);
           if (a.tail && !a.isButterfly) a.tail.rotation.y = Math.sin(year * 0.18 + a.phase) * 0.32;
@@ -3011,7 +3022,7 @@
           ag.add(leg, paw);
         }
       }
-      const startY = def.isBird ? (def.flyY || 3.5) : Math.max(0.06, localHeight(ax, az));
+      const startY = def.isBird ? (def.flyY || 3.5) : Math.max(0.04, groundY(ax, az));
       ag.position.set(ax, startY, az);
       localLifeGroup.add(ag);
       cityAnimals.push({
