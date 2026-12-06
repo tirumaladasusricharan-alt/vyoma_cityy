@@ -2816,7 +2816,6 @@
       { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 2.35, h: 1.95, d: 1.25 },
       { kind: 'Rhinoceros', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 1.92, h: 1.30, d: 0.92 },
       { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 1.28, h: 2.45, d: 0.52 },
-      { kind: 'Zebra', zone: 'wild', col: 0xf8fafc, accent: 0x0f172a, w: 1.38, h: 1.02, d: 0.52 },
       // Mountain Range Species (Himalayan Slopes & Icy Peaks)
       { kind: 'Mountain Goat', zone: 'mountain', hasLongEars: true, col: 0xf8fafc, accent: 0x94a3b8, w: 0.88, h: 0.68, d: 0.40 },
       { kind: 'Snow Leopard', zone: 'mountain', col: 0xe2e8f0, accent: 0x475569, w: 1.16, h: 0.68, d: 0.42 },
@@ -3252,11 +3251,11 @@
       { kind: 'Sheep', count: 4, spread: 3.2 },
       { kind: 'Cow', count: 4, spread: 4.2 },
       { kind: 'Deer', count: 4, spread: 4.5 },
-      { kind: 'Zebra', count: 4, spread: 4.8 },
+      { kind: 'Deer', count: 4, spread: 4.8 },
       { kind: 'Elephant', count: 3, spread: 6.2 },
       { kind: 'Giraffe', count: 3, spread: 5.0 },
       { kind: 'Rabbit', count: 4, spread: 2.6 },
-      { kind: 'Rhinoceros', count: 3, spread: 4.8 }
+      { kind: 'Deer', count: 4, spread: 4.8 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
       if (!def) return;
@@ -3289,11 +3288,10 @@
     });
     // Outer Plains Herds (Herbivores in herds; Peacock/Bear/Fox single!)
     [
-      { kind: 'Deer', count: 4, spread: 5.5, groups: 2 },
-      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 2 },
-      { kind: 'Elephant', count: 3, spread: 7.0, groups: 2 },
-      { kind: 'Rhinoceros', count: 2, spread: 5.5, groups: 2 },
-      { kind: 'Zebra', count: 4, spread: 5.5, groups: 2 },
+      { kind: 'Deer', count: 5, spread: 6.0, groups: 4 },
+      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 3 },
+      { kind: 'Elephant', count: 4, spread: 8.5, groups: 4 },
+      { kind: 'Rhinoceros', count: 1, spread: 0, groups: 3 },
       { kind: 'Cow', count: 4, spread: 5.0, groups: 2 },
       { kind: 'Sheep', count: 4, spread: 4.0, groups: 2 },
       { kind: 'Rabbit', count: 4, spread: 3.0, groups: 2 },
@@ -3343,7 +3341,7 @@
     const _herdDark = window._sharedDarkMat || new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
     [
       { name: 'Wildebeest', count: 60, herds: 4, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.52, hasHorns: true },
-      { name: 'Zebra', count: 36, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.46, hasHorns: false },
+      { name: 'Deer', count: 48, herds: 4, col: 0xb45309, accent: 0x78350f, w: 1.18, h: 0.94, d: 0.44, hasHorns: true },
       { name: 'Gazelle', count: 36, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.36, hasHorns: true }
     ].forEach((sp) => {
       const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
