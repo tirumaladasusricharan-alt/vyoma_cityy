@@ -2000,7 +2000,7 @@
       if (typeof cityAnimals !== 'undefined') {
         const nowH = new Date().getHours() + new Date().getMinutes() / 60;
         const isDaytime = nowH >= 6 && nowH < 18.5;
-        const maxVis = _isMobile ? 130 : 185;
+        const maxVis = _isMobile ? 95 : 140;
         for (let aIdx = 0; aIdx < cityAnimals.length; aIdx++) {
           const a = cityAnimals[aIdx];
           const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
@@ -2129,7 +2129,7 @@
         }
       }
       if (typeof _waterWaveTex !== 'undefined') { _waterWaveTex.offset.x += 0.0012; _waterWaveTex.offset.y += 0.0008; }
-      if (typeof window.updateOuterHerds === 'function' && (year % (_isMobile ? 4 : 2) === 0)) window.updateOuterHerds(year);
+      if (typeof window.updateOuterHerds === 'function' && (year % (_isMobile ? 6 : 4) === 0)) window.updateOuterHerds(year);
       if (year % 30 === 0) updateTelemetry();
     }
 
@@ -3249,7 +3249,7 @@
       } else if (def.zone === 'wild') {
         const isPredator = /Lion|Tiger|Cheetah|Wolf|Bear|Fox/.test(def.kind);
         let spawned = 0, tries = 0;
-        const targetCount = 3;
+        const targetCount = 1;
         while (spawned < targetCount && tries < 280) {
           tries++;
           let wx, wz;
@@ -3279,17 +3279,15 @@
         spawnAnimal(def, (Math.random() - 0.5) * 18, -4 + (Math.random() - 0.5) * 18);
       }
     });
-    // Flocks, Groups & Herds of Herbivorous Animals Roaming the Flat Plains
+    // Flocks, Groups & Herds of Herbivorous Animals Roaming the Inner Plains (lightweight counts)
     [
-      { kind: 'Sheep', count: 4, spread: 3.2 },
-      { kind: 'Cow', count: 4, spread: 4.2 },
-      { kind: 'Deer', count: 4, spread: 4.5 },
-      { kind: 'Deer', count: 4, spread: 4.8 },
-      { kind: 'Elephant', count: 3, spread: 6.2 },
-      { kind: 'Giraffe', count: 3, spread: 5.0 },
-      { kind: 'Rabbit', count: 4, spread: 2.6 },
-      { kind: 'Ostrich', count: 4, spread: 4.5 },
-      { kind: 'Deer', count: 4, spread: 4.8 }
+      { kind: 'Sheep', count: 3, spread: 3.2 },
+      { kind: 'Cow', count: 3, spread: 4.2 },
+      { kind: 'Deer', count: 3, spread: 4.5 },
+      { kind: 'Elephant', count: 2, spread: 6.2 },
+      { kind: 'Giraffe', count: 2, spread: 5.0 },
+      { kind: 'Rabbit', count: 3, spread: 2.6 },
+      { kind: 'Ostrich', count: 3, spread: 4.5 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
       if (!def) return;
@@ -3320,19 +3318,19 @@
         }
       }
     });
-    // Outer Plains Herds (Herbivores in herds; Peacock/Bear/Fox single!)
+    // Outer Plains Herds (Herbivores in herds; Rhinos/Peacocks/Bears/Foxes single!)
     [
-      { kind: 'Deer', count: 5, spread: 6.0, groups: 4 },
-      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 3 },
-      { kind: 'Elephant', count: 4, spread: 8.5, groups: 4 },
-      { kind: 'Rhinoceros', count: 1, spread: 0, groups: 3 },
-      { kind: 'Cow', count: 4, spread: 5.0, groups: 2 },
-      { kind: 'Sheep', count: 4, spread: 4.0, groups: 2 },
-      { kind: 'Rabbit', count: 4, spread: 3.0, groups: 2 },
-      { kind: 'Ostrich', count: 3, spread: 5.5, groups: 3 },
-      { kind: 'Peacock', count: 1, spread: 0, groups: 3 },
-      { kind: 'Bear', count: 1, spread: 0, groups: 3 },
-      { kind: 'Fox', count: 1, spread: 0, groups: 3 }
+      { kind: 'Deer', count: 4, spread: 5.5, groups: 2 },
+      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 2 },
+      { kind: 'Elephant', count: 3, spread: 7.5, groups: 2 },
+      { kind: 'Rhinoceros', count: 1, spread: 0, groups: 2 },
+      { kind: 'Cow', count: 3, spread: 5.0, groups: 2 },
+      { kind: 'Sheep', count: 3, spread: 4.0, groups: 2 },
+      { kind: 'Rabbit', count: 3, spread: 3.0, groups: 2 },
+      { kind: 'Ostrich', count: 3, spread: 5.5, groups: 2 },
+      { kind: 'Peacock', count: 1, spread: 0, groups: 2 },
+      { kind: 'Bear', count: 1, spread: 0, groups: 2 },
+      { kind: 'Fox', count: 1, spread: 0, groups: 2 }
     ].forEach((oh) => {
       const def = ANIMAL_DEFS.find(d => d.kind === oh.kind && d.zone === 'wild');
       if (!def) return;
@@ -3360,9 +3358,9 @@
     // Populate Outer Plains Watering-Hole Ponds with Crocodiles, Hippos & Fish (animals come here to drink!)
     _outerPonds.forEach((p, pIdx) => {
       [
-        { kind: 'Crocodile', count: 2, y: -0.22, rScale: 0.45 },
-        { kind: 'Hippopotamus', count: 2, y: -0.24, rScale: 0.36 },
-        { kind: 'Fish', count: 4, y: -0.34, rScale: 0.48 }
+        { kind: 'Crocodile', count: 1, y: -0.22, rScale: 0.45 },
+        { kind: 'Hippopotamus', count: 1, y: -0.24, rScale: 0.36 },
+        { kind: 'Fish', count: 2, y: -0.34, rScale: 0.48 }
       ].forEach((spec) => {
         const def = ANIMAL_DEFS.find(d => d.kind === spec.kind);
         if (!def) return;
@@ -3432,16 +3430,6 @@
         const torsoH = sp.h * 0.48, legH = sp.h * 0.52, neckH = sp.d * 0.72, headSc = sp.d * 0.32;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
-          // Prevent overlapping/clipping with nearby herd neighbors
-          for (let j = i + 1; j < members.length; j++) {
-            const o = members[j];
-            const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz;
-            if (d2 > 0.001 && d2 < 2.56) {
-              const push = (1.6 - Math.sqrt(d2)) * 0.25, inv = 1 / Math.sqrt(d2);
-              m.x += dx * inv * push; m.z += dz * inv * push;
-              o.x -= dx * inv * push; o.z -= dz * inv * push;
-            }
-          }
           const nx = m.x + m.vx, nz = m.z + m.vz;
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
