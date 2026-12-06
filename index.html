@@ -2021,13 +2021,20 @@
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
             const minBound = a.isPredator ? 120.0 : 31.0;
-            // Predators in the outer plains actively stalk/chase nearby migrating herds!
-            if (a.isPredator && (year + aIdx) % 24 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length) {
-              const target = _outerHerds[0].members[aIdx % _outerHerds[0].members.length];
-              if (target) {
-                const dx = target.x - a.x, dz = target.z - a.z, dl = Math.hypot(dx, dz) || 1;
-                const spd = (a.kind === 'Cheetah' || a.kind === 'Lion' || a.kind === 'Tiger') ? 0.045 : 0.032;
+            // Predators in the outer plains actively chase Gazelles/Deer (Cheetahs) or Wildebeest/Zebras (Lions/Tigers/Wolves)!
+            if (a.isPredator && (year + aIdx) % 8 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length >= 3) {
+              const preyPool = (a.kind === 'Cheetah') ? _outerHerds[2].members : _outerHerds[aIdx % 2].members;
+              let best = null, bestD = 1e9;
+              for (let pi = 0; pi < preyPool.length; pi += 4) {
+                const p = preyPool[pi];
+                const d = Math.hypot(p.x - a.x, p.z - a.z);
+                if (d < bestD) { bestD = d; best = p; }
+              }
+              if (best) {
+                const dx = best.x - a.x, dz = best.z - a.z, dl = bestD || 1;
+                const spd = (a.kind === 'Cheetah') ? 0.115 : ((a.kind === 'Lion' || a.kind === 'Tiger') ? 0.082 : 0.055);
                 a.vx = (dx / dl) * spd; a.vz = (dz / dl) * spd;
+                if (bestD < 14 && a.kind === 'Cheetah') { best.vx = (dx / dl) * 0.105; best.vz = (dz / dl) * 0.105; }
               }
             }
             const gNext = groundY(nx, nz);
@@ -3399,6 +3406,22 @@
       }
     };
     window.updateOuterHerds(0);
+    // Spawn Lion Prides & Cheetah Hunting Groups on the Savanna Plains beyond the mountains!
+    [
+      { kind: 'Lion', count: 4, ang: 2.2, rad: 145, spread: 6.5 },
+      { kind: 'Lion', count: 4, ang: 4.1, rad: 155, spread: 6.5 },
+      { kind: 'Cheetah', count: 3, ang: 2.8, rad: 142, spread: 5.5 },
+      { kind: 'Cheetah', count: 3, ang: 3.6, rad: 160, spread: 5.5 }
+    ].forEach((pack) => {
+      const def = ANIMAL_DEFS.find(d => d.kind === pack.kind);
+      if (!def) return;
+      const cxP = Math.cos(pack.ang) * pack.rad, czP = -6 + Math.sin(pack.ang) * pack.rad;
+      for (let i = 0; i < pack.count; i++) {
+        const ax = cxP + (Math.random() - 0.5) * pack.spread;
+        const az = czP + (Math.random() - 0.5) * pack.spread;
+        if (groundY(ax, az) >= 0.12) spawnAnimal(def, ax, az);
+      }
+    });
     // GPU-Instanced Plains Grass Tufts & Boulders (520 world details in 2 draw calls!)
     const gTuftInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.18, 0.48, 5), new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 }), 400);
     const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
