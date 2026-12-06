@@ -162,7 +162,7 @@
         <h1>Vyoma City 3D</h1>
         <div class="subtitle">City View · 30 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
       </div>
-      <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:3px 8px;font-size:0.75rem;flex-shrink:0;">◀</button>
+      <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:4px 9px;font-size:0.75rem;flex-shrink:0;background:#0ea5e9;color:#020617;border:none;font-weight:700;">◀ Hide</button>
     </div>
 
     <!-- 1. COSMOS-Style Command & Human Chat -->
@@ -255,7 +255,7 @@
   </aside>
 
   <main id="viewport">
-    <button id="btnExpandSidebar" onclick="toggleSidebar(false)" title="Expand left panel" style="display:none;position:absolute;top:12px;left:12px;z-index:25;background:rgba(15,23,42,0.88);border:1px solid var(--accent);color:var(--accent);padding:6px 11px;border-radius:8px;font-weight:600;">▶ Panel</button>
+    <button id="btnExpandSidebar" onclick="toggleSidebar()" title="Collapse or expand left panel" style="position:absolute;top:14px;left:14px;z-index:30;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 12px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">◀ Hide Panel</button>
     <div id="microOverlay"><div id="microScale">10 µm · Phase-Contrast Lens</div></div>
     <div id="hud">
       View: <strong id="hudScale">Orbit</strong> |
@@ -1972,7 +1972,7 @@
       const expBtn = document.getElementById('btnExpandSidebar');
       const isCollapsed = typeof collapse === 'boolean' ? collapse : !sb.classList.contains('collapsed');
       sb.classList.toggle('collapsed', isCollapsed);
-      if (expBtn) expBtn.style.display = isCollapsed ? 'inline-block' : 'none';
+      if (expBtn) expBtn.textContent = isCollapsed ? '▶ Show Panel' : '◀ Hide Panel';
       window.dispatchEvent(new Event('resize'));
       setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
     }
