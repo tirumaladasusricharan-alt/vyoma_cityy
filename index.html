@@ -330,7 +330,7 @@
       starPos.push(r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t));
     }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-    const starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.7 }));
+    const starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf8fafc, size: 1.2, fog: false, transparent: true, opacity: 0.92 }));
     scene.add(starPoints);
 
     const hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x0f172a, 1.15);
@@ -2659,7 +2659,7 @@
       skySun.visible = sunY > -4;
       skyMoon.visible = -sunY > -4;
 
-      let phase = 'Night', skyHex = 0x030712, sunCol = 0x93c5fd, sunInt = 0.9, hemiSky = 0x334155, hemiInt = 0.62, stars = true;
+      let phase = 'Night', skyHex = 0x060b1a, sunCol = 0x93c5fd, sunInt = 1.05, hemiSky = 0x475569, hemiInt = 0.72, stars = true;
       if (h >= 5.5 && h < 7.5) {
         phase = 'Dawn'; skyHex = 0xfba98b; sunCol = 0xfdba74; sunInt = 1.65; hemiSky = 0xfed7aa; hemiInt = 0.95; stars = h < 6.3;
       } else if (h >= 7.5 && h < 12) {
