@@ -62,7 +62,7 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    for model_id in ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant", "openai/gpt-oss-20b"):
+    for model_id in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
         try:
             payload = json.dumps({
                 "model": model_id,
@@ -70,8 +70,8 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
-                "temperature": 0.75,
-                "max_tokens": 160,
+                "temperature": 0.85,
+                "max_tokens": 600,
             }).encode("utf-8")
             req = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",
@@ -83,9 +83,9 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=5.0) as resp:
+            with urllib.request.urlopen(req, timeout=8.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-                txt = (data["choices"][0]["message"]["content"] or "").strip()
+                txt = (data["choices"][0]["message"].get("content") or "").strip()
                 if txt:
                     return txt
         except Exception:
