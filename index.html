@@ -95,7 +95,7 @@
     }
     #promptInput:focus { border-color: var(--accent); }
     #btnVoice { width: 34px; padding: 0; font-size: 1rem; }
-    #btnVoice.listening { background: rgba(239, 68, 68, 0.35); border-color: var(--danger); }
+    #btnVoice.listening, #btnFloatMic.listening { background: rgba(239, 68, 68, 0.45) !important; border-color: var(--danger) !important; color: #fff !important; }
     #chatHistory, #agentChatter {
       max-height: 120px;
       overflow-y: auto;
@@ -164,10 +164,12 @@
         -webkit-overflow-scrolling: touch;
       }
       #sidebar.collapsed { width: 0; box-shadow: none; }
-      #btnExpandSidebar { position: fixed !important; top: 16px !important; left: 14px !important; padding: 7px 12px !important; font-size: 0.78rem !important; z-index: 50 !important; }
+      #topLeftControls { position: fixed !important; top: 16px !important; left: 14px !important; z-index: 50 !important; }
+      #btnExpandSidebar { padding: 7px 10px !important; font-size: 0.76rem !important; }
+      #btnFloatMic { padding: 7px 10px !important; font-size: 0.85rem !important; }
       #hud {
         position: fixed; top: 16px; right: 12px; left: auto;
-        max-width: calc(100vw - 145px); padding: 5px 8px;
+        max-width: calc(100vw - 185px); padding: 5px 8px;
         font-size: 0.64rem; line-height: 1.3; z-index: 45;
       }
       #controlsHint {
@@ -282,7 +284,10 @@
   </aside>
 
   <main id="viewport">
-    <button id="btnExpandSidebar" onclick="toggleSidebar()" title="Collapse or expand left panel" style="position:absolute;top:14px;left:14px;z-index:30;background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 12px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">◀ Hide Panel</button>
+    <div id="topLeftControls" style="position:absolute;top:14px;left:14px;z-index:30;display:flex;align-items:center;gap:6px;">
+      <button id="btnExpandSidebar" onclick="toggleSidebar()" title="Collapse or expand left panel" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 12px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">◀ Hide Panel</button>
+      <button id="btnFloatMic" onclick="document.getElementById('btnVoice').click()" title="Speak to Vyoma City agents" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 10px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">🎤</button>
+    </div>
     <div id="microOverlay"><div id="microScale">10 µm · Phase-Contrast Lens</div></div>
     <div id="hud">
       View: <strong id="hudScale">Orbit</strong> |
@@ -2355,6 +2360,10 @@
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       const bv = document.getElementById('btnVoice');
+      const bfm = document.getElementById('btnFloatMic');
+      if (bv && bfm && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(() => bfm.classList.toggle('listening', bv.classList.contains('listening'))).observe(bv, { attributes: true, attributeFilter: ['class'] });
+      }
       const pi = document.getElementById('promptInput');
       let voiceBuffer = '';
       let voiceTimer = null;
