@@ -471,13 +471,13 @@
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
       if (distCity < 32.0) return Math.max(0.06, base * Math.max(0, (distCity - 26) / 6.0));
-      // Himalayan-style icy mountain belt (52..112), then vast Ocean on East (x > 135) & flat Plains elsewhere (112+)
+      // Himalayan-style icy mountain belt (52..112), then 100km Forest & Plains (-116..-285), then Deep Western Ocean (x < -285)!
       if (distCity > 112.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 112.0) / 14.0);
         const hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
-        if (x > 135.0) {
-          const seaDrop = Math.min(1.0, (x - 135.0) / 28.0);
-          return hPlain * (1.0 - seaDrop) - seaDrop * 3.4;
+        if (x < -285.0) {
+          const seaDrop = Math.min(1.0, (-285.0 - x) / 32.0);
+          return hPlain * (1.0 - seaDrop) - seaDrop * 3.5;
         }
         return hPlain;
       }
@@ -603,8 +603,12 @@
         if (placed % 4 === 0) {
           const ang = Math.random() * 6.28, rad = 34 + Math.random() * 22;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
+        } else if (placed % 3 !== 0) {
+          // Dense 100km Western Forest belt (-118..-280) leading right up to the Western Ocean!
+          fx = -118.0 - Math.random() * 162.0;
+          fz = -240.0 + Math.random() * 480.0;
         } else {
-          // Outer Forests & Plains Groves beyond the mountains (West, North & South plains)
+          // Outer Plains Groves beyond the mountains
           const ang = Math.PI * (0.45 + Math.random() * 1.1);
           const rad = 128 + Math.random() * 145;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
@@ -612,7 +616,7 @@
         const fy = groundY(fx, fz);
         const slopeX = Math.abs(groundY(fx + 3, fz) - fy);
         const slopeZ = Math.abs(groundY(fx, fz + 3) - fy);
-        if (fx > 118 || fy < 0.20 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
+        if (fx < -280 || fy < 0.20 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
         const sc = 0.9 + Math.random() * 0.95;
         dummyObj.position.set(fx, fy - 0.60 + 0.95 * sc, fz);
         dummyObj.rotation.set(0, Math.floor(Math.random() * 4) * (Math.PI / 2), 0);
@@ -1999,7 +2003,7 @@
             } else {
               const nx = a.x + a.vx, nz = a.z + a.vz;
               const hNext = localHeight(nx, nz);
-              if (Math.abs(nx) > 340 || Math.abs(nz) > 340 || hNext > -0.35) {
+              if (Math.abs(nx) > 425 || Math.abs(nz) > 425 || hNext > -0.35) {
                 a.vx *= -1; a.vz *= -1;
               } else {
                 a.x = nx; a.z = nz;
@@ -2780,6 +2784,16 @@
       { kind: 'Snow Leopard', zone: 'mountain', col: 0xe2e8f0, accent: 0x475569, w: 1.16, h: 0.68, d: 0.42 },
       { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.52, h: 0.22, d: 0.70 },
       { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.62, h: 0.26, d: 0.86 },
+      // Diverse Morning-Active Bird Species (emerge 6:00 AM - 6:30 PM)
+      { kind: 'Parrot', zone: 'city', isBird: true, flyY: 3.6, col: 0x16a34a, accent: 0xef4444, w: 0.30, h: 0.15, d: 0.42 },
+      { kind: 'Cardinal', zone: 'city', isBird: true, flyY: 3.3, col: 0xdc2626, accent: 0x1e293b, w: 0.26, h: 0.14, d: 0.34 },
+      { kind: 'Blue Jay', zone: 'city', isBird: true, flyY: 3.9, col: 0x2563eb, accent: 0xf8fafc, w: 0.28, h: 0.14, d: 0.36 },
+      { kind: 'Pigeon', zone: 'city', isBird: true, flyY: 3.1, col: 0x94a3b8, accent: 0x475569, w: 0.28, h: 0.15, d: 0.36 },
+      { kind: 'Toucan', zone: 'wild', isBird: true, flyY: 4.5, col: 0x0f172a, accent: 0xf59e0b, w: 0.38, h: 0.18, d: 0.50 },
+      { kind: 'Flamingo', zone: 'wild', isBird: true, flyY: 4.2, col: 0xf472b6, accent: 0xfbcfe8, w: 0.46, h: 0.20, d: 0.62 },
+      { kind: 'Swan', zone: 'wild', isBird: true, flyY: 3.5, col: 0xf8fafc, accent: 0xf59e0b, w: 0.48, h: 0.22, d: 0.64 },
+      { kind: 'Kingfisher', zone: 'wild', isBird: true, flyY: 4.8, col: 0x0284c7, accent: 0xf97316, w: 0.28, h: 0.14, d: 0.38 },
+      { kind: 'Falcon', zone: 'wild', isBird: true, flyY: 7.5, col: 0x64748b, accent: 0xfef08a, w: 0.48, h: 0.20, d: 0.66 },
       // Forest Water & Ocean Species (Crocodiles, Hippopotamuses, Whales, Sharks, Dolphins & Fishes)
       { kind: 'Crocodile', zone: 'water', isFish: true, surfaceSwim: true, col: 0x3f6212, accent: 0x84cc16, w: 1.85, h: 0.30, d: 0.54 },
       { kind: 'Hippopotamus', zone: 'water', isFish: true, surfaceSwim: true, col: 0x57534e, accent: 0xa8a29e, w: 1.95, h: 1.05, d: 1.02 },
@@ -3126,8 +3140,8 @@
           const inDeepOcean = (spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
           const rad = 33.5 + Math.random() * 24.0;
-          const wx = inDeepOcean ? (160 + Math.random() * 150) : Math.cos(ang) * rad;
-          const wz = inDeepOcean ? (-210 + Math.random() * 420) : (-6 + Math.sin(ang) * rad);
+          const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
+          const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = localHeight(wx, wz);
           if (hW < -0.45) {
             const swimY = def.surfaceSwim ? -0.26 : Math.max(hW + 0.24, -0.48 - Math.random() * 0.55);
@@ -3263,7 +3277,7 @@
           const nx = m.x + m.vx, nz = m.z + m.vz;
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
-          if (dC < 126 || dC > 340 || nx > 115 || gy < 0.14 || gy > 2.2) {
+          if (dC < 126 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
             m.vx *= -1; m.vz *= -1;
           } else {
             m.x = nx; m.z = nz;
