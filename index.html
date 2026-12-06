@@ -468,6 +468,12 @@
     surfGeo.rotateX(-Math.PI / 2);
     const sPos = surfGeo.attributes.position;
     const sCols = [];
+    const _outerPonds = [
+      { x: 152, z: -6, r: 8.5 },
+      { x: -162, z: 95, r: 8.0 },
+      { x: 25, z: -162, r: 8.5 },
+      { x: -15, z: 156, r: 8.0 }
+    ];
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
@@ -475,7 +481,14 @@
       // Himalayan-style icy mountain belt (52..112), then 100km Forest & Plains (-116..-285), then Deep Western Ocean (x < -285)!
       if (distCity > 112.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 112.0) / 14.0);
-        const hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
+        let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
+        for (let pi = 0; pi < _outerPonds.length; pi++) {
+          const p = _outerPonds[pi], dp = Math.hypot(x - p.x, z - p.z);
+          if (dp < p.r + 3.0) {
+            const t = Math.max(0, 1.0 - dp / (p.r + 3.0));
+            hPlain = hPlain * (1.0 - t) - t * 1.35;
+          }
+        }
         if (x < -285.0) {
           const seaDrop = Math.min(1.0, (-285.0 - x) / 32.0);
           return hPlain * (1.0 - seaDrop) - seaDrop * 3.5;
@@ -1997,10 +2010,11 @@
           // AAA Distance LOD: animals >70m from player update kinematics every 3rd tick for smooth FPS
           if (dist > 70 && ((year + aIdx) % 3 !== 0)) continue;
           if (a.isFish) {
-            if (a.fountainCenter) {
+            if (a.fountainCenter || a.pondCenter) {
+              const ctr = a.fountainCenter || a.pondCenter;
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
-              a.x = a.fountainCenter.x + Math.cos(a.orbitAngle) * a.orbitR;
-              a.z = a.fountainCenter.z + Math.sin(a.orbitAngle) * a.orbitR;
+              a.x = ctr.x + Math.cos(a.orbitAngle) * a.orbitR;
+              a.z = ctr.z + Math.sin(a.orbitAngle) * a.orbitR;
               a.mesh.position.set(a.x, a.swimY + Math.sin(year * 0.14 + a.phase) * 0.02, a.z);
               a.mesh.rotation.y = -a.orbitAngle;
             } else {
@@ -2022,6 +2036,16 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
+            // Land animals near outer ponds occasionally walk to the shoreline to drink water
+            if (!a.isBird && !a.isPredator && (year + aIdx) % 40 === 0 && typeof _outerPonds !== 'undefined') {
+              for (let pi = 0; pi < _outerPonds.length; pi++) {
+                const p = _outerPonds[pi], dp = Math.hypot(p.x - a.x, p.z - a.z);
+                if (dp < 34 && dp > p.r + 1.4) {
+                  a.vx = ((p.x - a.x) / dp) * 0.022; a.vz = ((p.z - a.z) / dp) * 0.022;
+                  break;
+                }
+              }
+            }
             // Smooth pairwise separation near camera so herd/pack animals never overlap or glitch!
             if (dist < 45) {
               for (let oi = Math.max(0, aIdx - 8); oi < Math.min(cityAnimals.length, aIdx + 8); oi++) {
@@ -2961,6 +2985,7 @@
           kind: def.kind, zone: def.zone, isFish: true, mesh: ag, tail,
           x: ax, z: az, swimY: initY, phase: Math.random() * 6.28,
           fountainCenter: extraOpts.fountainCenter || null,
+          pondCenter: extraOpts.pondCenter || null,
           orbitAngle: extraOpts.orbitAngle || Math.random() * 6.28,
           orbitR: extraOpts.orbitR || 0.75,
           orbitSpeed: extraOpts.orbitSpeed || 0.025,
@@ -3327,7 +3352,25 @@
         }
       }
     });
-    // Western Ocean Shoreline Hippos & Crocodiles (beyond the 100km forest!)
+    // Populate Outer Plains Watering-Hole Ponds with Crocodiles, Hippos & Fish (animals come here to drink!)
+    _outerPonds.forEach((p, pIdx) => {
+      [
+        { kind: 'Crocodile', count: 2, y: -0.26, rScale: 0.55 },
+        { kind: 'Hippopotamus', count: 2, y: -0.24, rScale: 0.42 },
+        { kind: 'Fish', count: 4, y: -0.58, rScale: 0.62 }
+      ].forEach((spec) => {
+        const def = ANIMAL_DEFS.find(d => d.kind === spec.kind);
+        if (!def) return;
+        for (let k = 0; k < spec.count; k++) {
+          const ang = (pIdx * 1.4) + (k / spec.count) * Math.PI * 2;
+          const r = p.r * (0.28 + (k % 2) * 0.25) * spec.rScale * 1.4;
+          spawnAnimal(def, p.x + Math.cos(ang) * r, p.z + Math.sin(ang) * r, {
+            pondCenter: p, swimY: spec.y, orbitAngle: ang, orbitR: Math.max(1.8, r),
+            orbitSpeed: spec.kind === 'Fish' ? 0.016 : 0.005
+          });
+        }
+      });
+    });
     ['Hippopotamus', 'Crocodile'].forEach((wk) => {
       const def = ANIMAL_DEFS.find(d => d.kind === wk);
       if (!def) return;
