@@ -2020,6 +2020,17 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
+            // Smooth pairwise separation so herd/pack animals never overlap or glitch!
+            for (let oi = Math.max(0, aIdx - 12); oi < Math.min(cityAnimals.length, aIdx + 12); oi++) {
+              if (oi === aIdx) continue;
+              const o = cityAnimals[oi];
+              if (o.isFish || o.isBird || o.isButterfly) continue;
+              const dx = a.x - o.x, dz = a.z - o.z, d2 = dx * dx + dz * dz;
+              if (d2 > 0.001 && d2 < 2.25) {
+                const inv = 1 / Math.sqrt(d2), push = (1.5 - Math.sqrt(d2)) * 0.18;
+                a.x += dx * inv * push; a.z += dz * inv * push;
+              }
+            }
             const minBound = a.isPredator ? 120.0 : 31.0;
             // Predators in the outer plains actively chase Gazelles/Deer (Cheetahs) or Wildebeest/Zebras (Lions/Tigers/Wolves)!
             if (a.isPredator && (year + aIdx) % 8 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length >= 3) {
@@ -2038,14 +2049,16 @@
               }
             }
             const gNext = groundY(nx, nz);
-            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.15);
-            if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.08 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.72))) {
+            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.05);
+            if (Math.abs(nx) > 350 || Math.abs(nz) > 350 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.10 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.65))) {
               if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
-                a.vx = Math.cos(outAng) * 0.025; a.vz = Math.sin(outAng) * 0.025;
+                a.vx = Math.cos(outAng) * 0.03; a.vz = Math.sin(outAng) * 0.03;
                 a.x += a.vx; a.z += a.vz;
               } else {
-                a.vx *= -1; a.vz *= -1;
+                const turn = Math.atan2(a.vz, a.vx) + 1.15;
+                const spd = Math.hypot(a.vx, a.vz) || 0.025;
+                a.vx = Math.cos(turn) * spd; a.vz = Math.sin(turn) * spd;
               }
             } else {
               a.x = nx; a.z = nz;
@@ -2881,6 +2894,12 @@
           new THREE.Vector2(0.38, 0.42), new THREE.Vector2(0.24, 0.47),
           new THREE.Vector2(0.0, 0.50)
         ], 14);
+        window._sleekTorsoGeo = new THREE.LatheGeometry([
+          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.16, -0.45),
+          new THREE.Vector2(0.28, -0.34), new THREE.Vector2(0.26, -0.05),
+          new THREE.Vector2(0.33, 0.25), new THREE.Vector2(0.28, 0.42),
+          new THREE.Vector2(0.16, 0.47), new THREE.Vector2(0.0, 0.50)
+        ], 14);
       }
       let tail = null;
 
@@ -2965,8 +2984,9 @@
       const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : def.h * 0.48);
       const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : def.h * 0.55));
 
-      // Smooth Organic Vertebrate Torso
-      const body = new THREE.Mesh(window._bioTorsoGeo, coatMat);
+      const isSleek = /Lion|Tiger|Cheetah|Snow Leopard|Wolf|Fox|Deer|Mountain Goat|Dog|Cat|Zebra/.test(def.kind);
+      // Sleek Athletic Torso for Felines/Canines/Ungulates vs Heavy Torso for Bears/Rhinos/Elephants!
+      const body = new THREE.Mesh(isSleek ? window._sleekTorsoGeo : window._bioTorsoGeo, coatMat);
       body.rotation.x = Math.PI / 2;
       body.scale.set(def.d * (isRhino ? 1.04 : 0.92), def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : 1.15));
       body.position.y = bodyY;
@@ -3176,12 +3196,12 @@
         }
       } else if (def.zone === 'mountain') {
         let spawned = 0, tries = 0;
-        while (spawned < 3 && tries < 180) {
+        while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
           const rad = 58.0 + Math.random() * 44.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
-          if (localHeight(wx, wz) >= 2.2) {
+          if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
             spawned++;
           }
@@ -3301,11 +3321,22 @@
       _outerHerds.push({ sp, bInst, hInst, nInst, wInst, dInst, eInst, members });
     });
     window.updateOuterHerds = function (tick) {
+      _herdDummy.rotation.order = 'YXZ';
       for (let hi = 0; hi < _outerHerds.length; hi++) {
         const { sp, bInst, hInst, nInst, wInst, dInst, eInst, members } = _outerHerds[hi];
-        const torsoH = sp.h * 0.48, legH = sp.h * 0.52, neckH = sp.d * 0.58, headSc = sp.d * 0.32;
+        const torsoH = sp.h * 0.48, legH = sp.h * 0.52, neckH = sp.d * 0.72, headSc = sp.d * 0.32;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
+          // Prevent overlapping/clipping with nearby herd neighbors
+          for (let j = i + 1; j < members.length; j++) {
+            const o = members[j];
+            const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz;
+            if (d2 > 0.001 && d2 < 2.56) {
+              const push = (1.6 - Math.sqrt(d2)) * 0.25, inv = 1 / Math.sqrt(d2);
+              m.x += dx * inv * push; m.z += dz * inv * push;
+              o.x -= dx * inv * push; o.z -= dz * inv * push;
+            }
+          }
           const nx = m.x + m.vx, nz = m.z + m.vz;
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
@@ -3319,19 +3350,19 @@
           const yBody = gFloor + legH + Math.abs(Math.sin(tick * 0.14 + m.phase)) * 0.05;
           // Torso
           _herdDummy.position.set(m.x, yBody, m.z);
-          _herdDummy.rotation.set(Math.PI / 2, 0, -yaw);
+          _herdDummy.rotation.set(Math.PI / 2, yaw, 0);
           _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.95, torsoH * 1.15);
           _herdDummy.updateMatrix();
           bInst.setMatrixAt(i, _herdDummy.matrix);
           // Neck + 4 Tapered Legs (nInst)
           let ni = i * 5;
-          _herdDummy.position.set(m.x + sinY * sp.w * 0.35, yBody + neckH * 0.42, m.z + cosY * sp.w * 0.35);
-          _herdDummy.rotation.set(0.52, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.36, neckH, sp.d * 0.36);
+          _herdDummy.position.set(m.x + sinY * sp.w * 0.34, yBody + neckH * 0.36, m.z + cosY * sp.w * 0.34);
+          _herdDummy.rotation.set(0.55, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.38, neckH, sp.d * 0.38);
           _herdDummy.updateMatrix();
           nInst.setMatrixAt(ni++, _herdDummy.matrix);
           // Head + Muzzle + 2 Sculpted Ears (hInst) + Eyes (wInst) + Pupils/Nose/Hooves (dInst)
-          const hx = m.x + sinY * sp.w * 0.48, hz = m.z + cosY * sp.w * 0.48, hy = yBody + sp.d * 0.56;
+          const hx = m.x + sinY * sp.w * 0.45, hz = m.z + cosY * sp.w * 0.45, hy = yBody + sp.d * 0.52;
           let hIdx = i * 4, wi = i * 2, di = i * 7, ei = i * (sp.hasHorns ? 3 : 1);
           _herdDummy.position.set(hx, hy, hz);
           _herdDummy.rotation.set(0, yaw, 0);
@@ -3375,10 +3406,10 @@
               eInst.setMatrixAt(ei++, _herdDummy.matrix);
             }
           }
-          // Tail
-          _herdDummy.position.set(m.x - sinY * sp.w * 0.46, yBody - sp.d * 0.10, m.z - cosY * sp.w * 0.46);
-          _herdDummy.rotation.set(-Math.PI + 0.38, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.12, sp.w * 0.42, sp.d * 0.12);
+          // Tail hanging downward naturally behind rump
+          _herdDummy.position.set(m.x - sinY * sp.w * 0.46, yBody - sp.d * 0.12, m.z - cosY * sp.w * 0.46);
+          _herdDummy.rotation.set(Math.PI - 0.45, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.12, sp.w * 0.36, sp.d * 0.12);
           _herdDummy.updateMatrix();
           eInst.setMatrixAt(ei++, _herdDummy.matrix);
           // 4 Tapered Legs + Hooves
@@ -3406,12 +3437,14 @@
       }
     };
     window.updateOuterHerds(0);
-    // Spawn Lion Prides & Cheetah Hunting Groups on the Savanna Plains beyond the mountains!
+    // Spawn Lion Prides, Tigers, Wolves & Cheetah Hunting Packs on the Savanna Plains beyond the mountains!
     [
-      { kind: 'Lion', count: 4, ang: 2.2, rad: 145, spread: 6.5 },
-      { kind: 'Lion', count: 4, ang: 4.1, rad: 155, spread: 6.5 },
-      { kind: 'Cheetah', count: 3, ang: 2.8, rad: 142, spread: 5.5 },
-      { kind: 'Cheetah', count: 3, ang: 3.6, rad: 160, spread: 5.5 }
+      { kind: 'Lion', count: 5, ang: 2.2, rad: 145, spread: 7.5 },
+      { kind: 'Lion', count: 5, ang: 4.1, rad: 155, spread: 7.5 },
+      { kind: 'Cheetah', count: 4, ang: 2.8, rad: 142, spread: 6.0 },
+      { kind: 'Cheetah', count: 4, ang: 3.6, rad: 160, spread: 6.0 },
+      { kind: 'Tiger', count: 3, ang: 2.5, rad: 150, spread: 6.5 },
+      { kind: 'Wolf', count: 4, ang: 3.9, rad: 148, spread: 6.0 }
     ].forEach((pack) => {
       const def = ANIMAL_DEFS.find(d => d.kind === pack.kind);
       if (!def) return;
@@ -3419,7 +3452,7 @@
       for (let i = 0; i < pack.count; i++) {
         const ax = cxP + (Math.random() - 0.5) * pack.spread;
         const az = czP + (Math.random() - 0.5) * pack.spread;
-        if (groundY(ax, az) >= 0.12) spawnAnimal(def, ax, az);
+        if (groundY(ax, az) >= 0.08) spawnAnimal(def, ax, az);
       }
     });
     // GPU-Instanced Plains Grass Tufts & Boulders (520 world details in 2 draw calls!)
