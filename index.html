@@ -734,95 +734,115 @@
         const head = new THREE.Mesh(geoBox, mat); head.scale.set(0.17, 0.17, 0.24); head.position.set(0, 0.36, 0.26);
         g.add(body, head);
       } else {
-        // Distinct Human Character Model (natural proportions, skin tone, hairstyle, eyes+pupils, mouth, outfit)
-        const skinCol = profile.skin || 0xf3c6a5;
-        const hairCol = profile.hairCol || (gender === 'female' ? 0x1c1917 : 0x451a03);
-        const skin = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.65 });
-        const hair = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.8 });
-        const pants = new THREE.MeshStandardMaterial({ color: profile.pantsCol || 0x1e293b, roughness: 0.8 });
-        const shirtMat = profile.isDoctor ? new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }) : mat;
-        const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-        const mouthMat = new THREE.MeshBasicMaterial({ color: 0xb91c1c });
+        // Voxel-Art Human Character (matching reference: layered voxel hair + bangs, pixel-art face, jacket/tee or sweater/plaid skirt, sneakers!)
+        const skinCol = profile.skin || 0xf6d0b1;
+        const hairCol = profile.hairCol || (gender === 'female' ? 0x1e293b : 0x6b3a1e);
+        const skin = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.6, emissive: skinCol, emissiveIntensity: 0.12 });
+        const hair = new THREE.MeshStandardMaterial({ color: hairCol, roughness: 0.78 });
+        const pants = new THREE.MeshStandardMaterial({ color: profile.pantsCol || 0x1e3a5f, roughness: 0.75 });
+        const shirtMat = profile.isDoctor ? new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 }) : mat;
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+        const mouthMat = new THREE.MeshBasicMaterial({ color: 0xbe185d });
 
-        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7 });
-        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.030, 0.28, 8), pants); legL.position.set(-0.056, 0.16, 0);
-        const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.030, 0.28, 8), pants); legR.position.set(0.056, 0.16, 0);
-        const shoeL = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.09, 8), shoeMat); shoeL.rotation.x = Math.PI / 2; shoeL.position.set(-0.056, 0.022, 0.02);
-        const shoeR = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.09, 8), shoeMat); shoeR.rotation.x = Math.PI / 2; shoeR.position.set(0.056, 0.022, 0.02);
-        // Sculpted anatomical torso (ribcage, waist, pelvis)
-        if (!window._humanTorsoGeo) {
-          window._humanTorsoGeo = new THREE.LatheGeometry([
-            new THREE.Vector2(0.09, 0.0), new THREE.Vector2(0.105, 0.06),
-            new THREE.Vector2(0.085, 0.14), new THREE.Vector2(0.125, 0.25),
-            new THREE.Vector2(0.132, 0.30), new THREE.Vector2(0.045, 0.33)
-          ], 12);
+        // Crisp 16x16 Pixel-Art Facial Texture (NearestFilter)
+        if (!window._voxelFaceTex) {
+          const fc = document.createElement('canvas'); fc.width = 16; fc.height = 16;
+          const fx = fc.getContext('2d');
+          fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, 16, 16);
+          // Eyebrows
+          fx.fillStyle = '#3b2314';
+          fx.fillRect(3, 5, 3, 1); fx.fillRect(10, 5, 3, 1);
+          // Eyes (sclera + brown iris + dark pupil + white catchlight)
+          fx.fillStyle = '#ffffff'; fx.fillRect(3, 7, 3, 2); fx.fillRect(10, 7, 3, 2);
+          fx.fillStyle = '#451a03'; fx.fillRect(4, 7, 2, 2); fx.fillRect(10, 7, 2, 2);
+          fx.fillStyle = '#0f172a'; fx.fillRect(4, 8, 1, 1); fx.fillRect(11, 8, 1, 1);
+          // Soft pixel cheek blush & nose shadow
+          fx.fillStyle = '#fda4af'; fx.fillRect(2, 10, 2, 1); fx.fillRect(12, 10, 2, 1);
+          fx.fillStyle = '#e2b18c'; fx.fillRect(7, 10, 2, 1);
+          // Warm smile
+          fx.fillStyle = '#ffffff'; fx.fillRect(6, 12, 4, 1);
+          fx.fillStyle = '#e11d48'; fx.fillRect(6, 13, 4, 1);
+          const tex = new THREE.CanvasTexture(fc);
+          tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+          window._voxelFaceTex = tex;
         }
-        const torso = new THREE.Mesh(window._humanTorsoGeo, shirtMat);
-        torso.scale.set(gender === 'female' ? 0.88 : 1.04, 1.0, 0.68); torso.position.y = 0.28;
-        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.094, 0.026, 10), shoeMat);
-        belt.scale.set(1.0, 1.0, 0.72); belt.position.y = 0.295;
-        g.add(shoeL, shoeR, belt);
+        if (!window._plaidTex) {
+          const pc = document.createElement('canvas'); pc.width = 16; pc.height = 16;
+          const px = pc.getContext('2d');
+          px.fillStyle = '#7f1d1d'; px.fillRect(0, 0, 16, 16);
+          px.fillStyle = '#1e293b';
+          for (let i = 0; i < 16; i += 4) { px.fillRect(i, 0, 2, 16); px.fillRect(0, i, 16, 2); }
+          px.fillStyle = '#ef4444';
+          for (let i = 2; i < 16; i += 8) { px.fillRect(i, 0, 1, 16); px.fillRect(0, i, 16, 1); }
+          const pt = new THREE.CanvasTexture(pc);
+          pt.magFilter = THREE.NearestFilter; pt.minFilter = THREE.NearestFilter;
+          window._plaidTex = pt;
+        }
+
+        // Legs + Sneakers (white sole + colored upper)
+        const legMat = gender === 'female' ? skin : pants;
+        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.25, 0.08), legMat); legL.position.set(-0.052, 0.175, 0);
+        const legR = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.25, 0.08), legMat); legR.position.set(0.052, 0.175, 0);
+        const shoeTopMat = gender === 'female' ? whiteMat : new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 });
+        for (const lx of [-0.052, 0.052]) {
+          const sole = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.025, 0.115), whiteMat); sole.position.set(lx, 0.014, 0.015);
+          const upper = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.04, 0.105), shoeTopMat); upper.position.set(lx, 0.044, 0.012);
+          g.add(sole, upper);
+          if (gender === 'female') {
+            const sock = new THREE.Mesh(new THREE.BoxGeometry(0.077, 0.04, 0.082), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+            sock.position.set(lx, 0.08, 0);
+            g.add(sock);
+          }
+        }
+
+        // Layered Torso (Jacket over white tee for male, or ribbed sweater + pleated plaid skirt for female)
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.27, 0.13), shirtMat);
+        torso.position.y = 0.43;
         if (gender === 'female') {
-          const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.096, 0.15, 0.17, 10), shirtMat);
-          skirt.scale.set(1.0, 1.0, 0.75); skirt.position.y = 0.245;
+          const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.15, 0.15), new THREE.MeshStandardMaterial({ map: window._plaidTex, roughness: 0.7 }));
+          skirt.position.y = 0.26;
           g.add(skirt);
+        } else {
+          const tee = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.25, 0.136), whiteMat);
+          tee.position.set(0, 0.43, 0.002);
+          g.add(tee);
         }
         if (profile.isDoctor) {
           const cross = new THREE.Mesh(geoBox, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-          cross.scale.set(0.06, 0.06, 0.02); cross.position.set(0.04, 0.46, 0.092);
+          cross.scale.set(0.05, 0.05, 0.02); cross.position.set(0.05, 0.46, 0.072);
           g.add(cross);
         }
-        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.25, 8), shirtMat); armL.position.set(-0.130, 0.425, 0); armL.rotation.z = -0.06;
-        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.25, 8), shirtMat); armR.position.set(0.130, 0.425, 0); armR.rotation.z = 0.06;
-        const shL = new THREE.Mesh(geoSphere, shirtMat); shL.scale.setScalar(0.036); shL.position.set(-0.118, 0.54, 0);
-        const shR = new THREE.Mesh(geoSphere, shirtMat); shR.scale.setScalar(0.036); shR.position.set(0.118, 0.54, 0);
-        const handL = new THREE.Mesh(geoSphere, skin); handL.scale.set(0.024, 0.030, 0.022); handL.position.set(-0.122, 0.295, 0.01);
-        const handR = new THREE.Mesh(geoSphere, skin); handR.scale.set(0.024, 0.030, 0.022); handR.position.set(0.122, 0.295, 0.01);
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.07, 8), skin); neck.position.y = 0.62;
-        // High-Craft Painted Facial Texture + Smooth Natural Head (zero detached blocks or harsh bars!)
-        if (!window._humanFaceTex) {
-          const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
-          const fx = fc.getContext('2d');
-          fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, 256, 256);
-          // Soft cheek & nose-bridge shading
-          fx.fillStyle = 'rgba(225,130,115,0.18)';
-          fx.beginPath(); fx.arc(82, 148, 24, 0, 6.28); fx.arc(174, 148, 24, 0, 6.28); fx.fill();
-          fx.fillStyle = 'rgba(180,120,95,0.22)';
-          fx.beginPath(); fx.ellipse(128, 138, 10, 22, 0, 0, 6.28); fx.fill();
-          // Natural arched eyebrows
-          fx.strokeStyle = '#292524'; fx.lineWidth = 6; fx.lineCap = 'round';
-          fx.beginPath(); fx.moveTo(68, 96); fx.quadraticCurveTo(92, 86, 112, 95); fx.stroke();
-          fx.beginPath(); fx.moveTo(144, 95); fx.quadraticCurveTo(164, 86, 188, 96); fx.stroke();
-          // Expressive Eyes (sclera, iris, pupil, catchlight)
-          for (const ex of [90, 166]) {
-            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.ellipse(ex, 118, 16, 10, 0, 0, 6.28); fx.fill();
-            fx.fillStyle = '#334155'; fx.beginPath(); fx.arc(ex, 118, 8.5, 0, 6.28); fx.fill();
-            fx.fillStyle = '#020617'; fx.beginPath(); fx.arc(ex, 118, 4.5, 0, 6.28); fx.fill();
-            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.arc(ex - 2.5, 115, 2.2, 0, 6.28); fx.fill();
-          }
-          // Soft natural lips & smile
-          fx.strokeStyle = '#be185d'; fx.lineWidth = 5;
-          fx.beginPath(); fx.moveTo(104, 174); fx.quadraticCurveTo(128, 186, 152, 174); fx.stroke();
-          window._humanFaceTex = new THREE.CanvasTexture(fc);
-        }
-        const faceMat = new THREE.MeshStandardMaterial({ color: skinCol, map: window._humanFaceTex, roughness: 0.55, emissive: skinCol, emissiveIntensity: 0.14 });
-        const head = new THREE.Mesh(geoSphere, faceMat); head.scale.set(0.092, 0.108, 0.092); head.rotation.y = -Math.PI / 2; head.position.y = 0.74;
-        const hairCrown = new THREE.Mesh(geoSphere, hair); hairCrown.scale.set(0.100, 0.076, 0.098); hairCrown.position.set(0, 0.805, -0.008);
-        const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.090, 0.084, 0.12, 10), hair); hairBack.position.set(0, 0.745, -0.030);
-        const hairTop = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.096, 0.055, 10), hair); hairTop.position.set(0, 0.825, -0.004);
-        g.add(shL, shR, handL, handR, hairCrown, hairBack);
-        if (gender === 'female') {
-          const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.112, 0.26, 8), hair);
-          longHair.position.set(0, 0.66, -0.055);
-          g.add(longHair);
+
+        // Voxel Sleeves + Cuffs + Skin Arms & Hands
+        const armL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.08), shirtMat); armL.position.set(-0.148, 0.46, 0);
+        const armR = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.19, 0.08), shirtMat); armR.position.set(0.148, 0.46, 0);
+        const handL = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.09, 0.065), skin); handL.position.set(-0.148, 0.325, 0);
+        const handR = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.09, 0.065), skin); handR.position.set(0.148, 0.325, 0);
+        const neck = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.08), skin); neck.position.y = 0.59;
+
+        // Voxel Head with Pixel-Art Face on +Z front
+        const faceMat = new THREE.MeshStandardMaterial({ color: skinCol, map: window._voxelFaceTex, roughness: 0.55, emissive: skinCol, emissiveIntensity: 0.15 });
+        const head = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.21, 0.19), [skin, skin, hair, skin, faceMat, hair]);
+        head.position.y = 0.715;
+
+        // Stepped Voxel Hair Crown, Side Locks & Bangs
+        const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.055, 0.21), hair); hairTop.position.set(0, 0.83, -0.005);
+        const hairCrown = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 0.16), hair); hairCrown.position.set(0, 0.87, -0.01);
+        const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.22, gender === 'female' ? 0.28 : 0.16, 0.05), hair);
+        hairBack.position.set(0, gender === 'female' ? 0.70 : 0.75, -0.095);
+        const bangs = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.045, 0.025), hair); bangs.position.set(0, 0.80, 0.092);
+        g.add(handL, handR, hairCrown, hairBack, bangs);
+        for (const side of [-1, 1]) {
+          const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.028, gender === 'female' ? 0.25 : 0.13, 0.12), hair);
+          sideHair.position.set(side * 0.106, gender === 'female' ? 0.71 : 0.76, -0.02);
+          g.add(sideHair);
         }
         if (profile.glasses) {
-          const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.15, 6), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
-          gl.rotation.z = Math.PI / 2; gl.position.set(0, 0.744, 0.092);
+          const gl = new THREE.Mesh(geoBox, new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+          gl.scale.set(0.16, 0.025, 0.02); gl.position.set(0, 0.73, 0.102);
           g.add(gl);
         }
-        const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), mouthMat); mouth.name = 'mouth'; mouth.scale.set(2.2, 0.5, 0.4); mouth.position.set(0, 0.680, 0.082);
+        const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.014, 0.012), mouthMat); mouth.name = 'mouth'; mouth.position.set(0, 0.655, 0.096);
 
         g.add(legL, legR, torso, armL, armR, neck, head, hairTop, mouth);
 
