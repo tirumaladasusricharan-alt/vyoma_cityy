@@ -1987,7 +1987,7 @@
       if (typeof cityAnimals !== 'undefined') {
         const nowH = new Date().getHours() + new Date().getMinutes() / 60;
         const isDaytime = nowH >= 6 && nowH < 18.5;
-        const maxVis = _isMobile ? 115 : 175;
+        const maxVis = _isMobile ? 180 : 240;
         for (let aIdx = 0; aIdx < cityAnimals.length; aIdx++) {
           const a = cityAnimals[aIdx];
           const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
@@ -2053,23 +2053,27 @@
               }
             }
             const gNext = groundY(nx, nz);
-            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.05);
-            if (Math.abs(nx) > 350 || Math.abs(nz) > 350 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.10 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.65))) {
+            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.25);
+            if (Math.abs(nx) > 350 || Math.abs(nz) > 350 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
               if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
                 a.vx = Math.cos(outAng) * 0.03; a.vz = Math.sin(outAng) * 0.03;
                 a.x += a.vx; a.z += a.vz;
-              } else {
-                const turn = Math.atan2(a.vz, a.vx) + 1.15;
+              } else if (!a.turnCooldown || year > a.turnCooldown) {
                 const spd = Math.hypot(a.vx, a.vz) || 0.025;
+                const turn = Math.atan2(a.vz, a.vx) + Math.PI * (0.75 + Math.random() * 0.5);
                 a.vx = Math.cos(turn) * spd; a.vz = Math.sin(turn) * spd;
+                a.turnCooldown = year + 18;
               }
             } else {
               a.x = nx; a.z = nz;
             }
           } else {
             if (Math.abs(nx) > 19 || Math.abs(nz + 4) > 19) {
-              a.vx *= -1; a.vz *= -1;
+              if (!a.turnCooldown || year > a.turnCooldown) {
+                a.vx *= -1; a.vz *= -1;
+                a.turnCooldown = year + 16;
+              }
             } else {
               a.x = nx; a.z = nz;
             }
@@ -2090,7 +2094,7 @@
             a.mesh.position.set(a.x, gy, a.z);
             a.mesh.rotation.order = 'YXZ';
             a.mesh.rotation.y = yaw;
-            a.mesh.rotation.x = Math.max(-0.45, Math.min(0.45, -Math.atan2(hF - hB, span * 2)));
+            a.mesh.rotation.x = Math.max(-0.28, Math.min(0.28, -Math.atan2(hF - hB, span * 2)));
           }
           if (a.tail && !a.isButterfly) a.tail.rotation.y = Math.sin(year * 0.18 + a.phase) * 0.32;
         }
@@ -3283,26 +3287,30 @@
         }
       }
     });
-    // Outer Plains Herds (Beyond the Mountains: Deer, Giraffes, Elephants, Rhinos, Zebras, Cows, Sheep, Hippos & Crocodiles!)
+    // Outer Plains Herds (Herbivores in herds; Peacock/Bear/Fox single!)
     [
-      { kind: 'Deer', count: 4, spread: 5.5 },
-      { kind: 'Giraffe', count: 3, spread: 6.0 },
-      { kind: 'Elephant', count: 3, spread: 7.0 },
-      { kind: 'Rhinoceros', count: 2, spread: 5.5 },
-      { kind: 'Zebra', count: 4, spread: 5.5 },
-      { kind: 'Cow', count: 4, spread: 5.0 },
-      { kind: 'Sheep', count: 4, spread: 4.0 }
+      { kind: 'Deer', count: 4, spread: 5.5, groups: 2 },
+      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 2 },
+      { kind: 'Elephant', count: 3, spread: 7.0, groups: 2 },
+      { kind: 'Rhinoceros', count: 2, spread: 5.5, groups: 2 },
+      { kind: 'Zebra', count: 4, spread: 5.5, groups: 2 },
+      { kind: 'Cow', count: 4, spread: 5.0, groups: 2 },
+      { kind: 'Sheep', count: 4, spread: 4.0, groups: 2 },
+      { kind: 'Rabbit', count: 4, spread: 3.0, groups: 2 },
+      { kind: 'Peacock', count: 1, spread: 0, groups: 3 },
+      { kind: 'Bear', count: 1, spread: 0, groups: 3 },
+      { kind: 'Fox', count: 1, spread: 0, groups: 3 }
     ].forEach((oh) => {
       const def = ANIMAL_DEFS.find(d => d.kind === oh.kind && d.zone === 'wild');
       if (!def) return;
-      for (let g = 0; g < 2; g++) {
+      for (let g = 0; g < oh.groups; g++) {
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 180 && !found; tries++) {
-          const ang = Math.PI * (0.48 + Math.random() * 1.04);
-          const rad = 132 + Math.random() * 65;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 134 + Math.random() * 72;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
-          if (tx > -265 && ty >= 0.14 && ty < 2.0) { hx = tx; hz = tz; found = true; }
+          if (tx > -270 && ty >= 0.14 && ty < 2.1) { hx = tx; hz = tz; found = true; }
         }
         if (!found) continue;
         const hAng = Math.random() * 6.28, hvx = Math.cos(hAng) * 0.018, hvz = Math.sin(hAng) * 0.018;
@@ -3350,8 +3358,8 @@
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
-        const ang = Math.PI * (0.48 + (h / sp.herds) * 1.04);
-        const rad = 136 + (h % 3) * 42;
+        const ang = (h % 2 === 0) ? (Math.PI * (0.55 + (h / sp.herds) * 0.9)) : (-0.75 + (h / sp.herds) * 1.5);
+        const rad = 132 + (h % 3) * 28;
         const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
         const moveAng = Math.random() * 6.28;
         const hvx = Math.cos(moveAng) * 0.085, hvz = Math.sin(moveAng) * 0.085;
@@ -3387,7 +3395,10 @@
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
           if (dC < 126 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
-            m.vx *= -1; m.vz *= -1;
+            if (!m.cd || tick > m.cd) {
+              m.vx *= -1; m.vz *= -1;
+              m.cd = tick + 24;
+            }
           } else {
             m.x = nx; m.z = nz;
           }
@@ -3483,14 +3494,17 @@
       }
     };
     window.updateOuterHerds(0);
-    // Spawn Lion Prides, Tigers, Wolves & Cheetah Hunting Packs on the Savanna Plains beyond the mountains!
+    // Spawn Lion Prides (in prides!) & Solitary Cheetahs, Tigers & Wolves (single!) across East & West Savanna Plains
     [
-      { kind: 'Lion', count: 5, ang: 2.2, rad: 145, spread: 7.5 },
-      { kind: 'Lion', count: 5, ang: 4.1, rad: 155, spread: 7.5 },
-      { kind: 'Cheetah', count: 4, ang: 2.8, rad: 142, spread: 6.0 },
-      { kind: 'Cheetah', count: 4, ang: 3.6, rad: 160, spread: 6.0 },
-      { kind: 'Tiger', count: 3, ang: 2.5, rad: 150, spread: 6.5 },
-      { kind: 'Wolf', count: 4, ang: 3.9, rad: 148, spread: 6.0 }
+      { kind: 'Lion', count: 5, ang: 0.25, rad: 138, spread: 7.5 },
+      { kind: 'Lion', count: 5, ang: 2.4, rad: 142, spread: 7.5 },
+      { kind: 'Cheetah', count: 1, ang: -0.35, rad: 140, spread: 0 },
+      { kind: 'Cheetah', count: 1, ang: 3.4, rad: 145, spread: 0 },
+      { kind: 'Cheetah', count: 1, ang: 1.5, rad: 150, spread: 0 },
+      { kind: 'Tiger', count: 1, ang: 0.85, rad: 148, spread: 0 },
+      { kind: 'Tiger', count: 1, ang: 4.5, rad: 152, spread: 0 },
+      { kind: 'Wolf', count: 1, ang: 3.9, rad: 144, spread: 0 },
+      { kind: 'Wolf', count: 1, ang: 5.5, rad: 146, spread: 0 }
     ].forEach((pack) => {
       const def = ANIMAL_DEFS.find(d => d.kind === pack.kind);
       if (!def) return;
