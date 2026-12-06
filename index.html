@@ -2605,13 +2605,21 @@
       let tail = null;
 
       if (def.isFish) {
-        const body = new THREE.Mesh(new THREE.SphereGeometry(def.h * 0.55, 10, 8), mat);
+        const body = new THREE.Mesh(new THREE.SphereGeometry(def.h * 0.55, 12, 10), mat);
         body.scale.set(def.d / def.h, 1.0, def.w / def.h);
-        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(def.d * 0.35, def.h * 0.75, 4), accMat);
-        dorsal.position.set(0, def.h * 0.55, 0);
-        tail = new THREE.Mesh(new THREE.ConeGeometry(def.h * 0.5, def.w * 0.45, 4), accMat);
+        const dorsal = new THREE.Mesh(new THREE.ConeGeometry(def.d * 0.32, def.h * 0.85, 5), accMat);
+        dorsal.position.set(0, def.h * 0.58, 0);
+        dorsal.rotation.x = -0.25;
+        for (const side of [-1, 1]) {
+          const pec = new THREE.Mesh(new THREE.ConeGeometry(def.h * 0.25, def.d * 0.85, 4), accMat);
+          pec.rotation.z = side * (Math.PI / 2.2);
+          pec.position.set(side * def.d * 0.55, -def.h * 0.1, def.w * 0.12);
+          ag.add(pec);
+        }
+        tail = new THREE.Mesh(new THREE.ConeGeometry(def.h * 0.52, def.w * 0.48, 4), accMat);
         tail.rotation.x = Math.PI / 2;
-        tail.position.set(0, 0, -def.w * 0.55);
+        if (def.kind === 'Whale' || def.kind === 'Dolphin') tail.scale.set(1.8, 1, 0.35);
+        tail.position.set(0, 0, -def.w * 0.58);
         ag.add(body, dorsal, tail);
         const initY = extraOpts.swimY ?? -0.55;
         ag.position.set(ax, initY, az);
@@ -2629,10 +2637,10 @@
       }
 
       if (def.isButterfly) {
-        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.13), mat);
-        wingL.position.x = -0.06;
-        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.01, 0.13), mat);
-        wingR.position.x = 0.06;
+        const wingL = new THREE.Mesh(new THREE.CircleGeometry(0.08, 6), mat);
+        wingL.rotation.x = -Math.PI / 2; wingL.position.x = -0.06;
+        const wingR = new THREE.Mesh(new THREE.CircleGeometry(0.08, 6), mat);
+        wingR.rotation.x = -Math.PI / 2; wingR.position.x = 0.06;
         ag.add(wingL, wingR);
         ag.position.set(ax, Math.max(0.06, localHeight(ax, az)) + 0.9, az);
         localLifeGroup.add(ag);
@@ -2644,24 +2652,106 @@
         return;
       }
 
-      const body = new THREE.Mesh(new THREE.BoxGeometry(def.d, def.h * 0.65, def.w), mat);
-      body.position.y = def.isBird ? 0 : def.h * 0.65;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.52, 8, 8), mat);
-      head.position.set(0, def.isBird ? 0.05 : def.h * 0.95, def.w * 0.48);
-      tail = new THREE.Mesh(new THREE.BoxGeometry(def.d * 0.35, def.h * 0.25, def.w * 0.38), accMat);
-      tail.position.set(0, def.isBird ? 0.02 : def.h * 0.78, -def.w * 0.52);
-      ag.add(body, head, tail);
-      if (def.hasLongEars) {
-        for (const ex of [-def.d * 0.22, def.d * 0.22]) {
-          const ear = new THREE.Mesh(new THREE.BoxGeometry(0.035, def.h * 0.45, 0.035), mat);
-          ear.position.set(ex, def.h * 1.25, def.w * 0.45);
-          ag.add(ear);
+      const bodyY = def.isBird ? 0 : def.h * 0.62;
+      const body = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.52, 12, 10), mat);
+      body.scale.set(1.0, (def.h * 0.42) / (def.d * 0.52), (def.w * 0.55) / (def.d * 0.52));
+      body.position.y = bodyY;
+
+      const isGiraffe = def.kind === 'Giraffe';
+      const neckH = isGiraffe ? def.h * 0.68 : def.h * 0.25;
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(def.d * 0.22, def.d * 0.30, neckH, 8), mat);
+      neck.rotation.x = isGiraffe ? 0.15 : 0.48;
+      neck.position.set(0, bodyY + neckH * 0.48, def.w * 0.42);
+
+      const headY = bodyY + (isGiraffe ? neckH * 0.96 : def.h * 0.34);
+      const headZ = def.w * (isGiraffe ? 0.50 : 0.54);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.38, 10, 10), mat);
+      head.position.set(0, headY, headZ);
+
+      // Snout / Beak
+      const snoutGeo = def.isBird ? new THREE.ConeGeometry(def.d * 0.15, def.w * 0.28, 6) : new THREE.SphereGeometry(def.d * 0.24, 8, 8);
+      const snoutMat = def.isBird ? new THREE.MeshStandardMaterial({ color: 0xf59e0b }) : mat;
+      const snout = new THREE.Mesh(snoutGeo, snoutMat);
+      if (def.isBird) { snout.rotation.x = Math.PI / 2; snout.position.set(0, headY - 0.02, headZ + def.d * 0.45); }
+      else { snout.scale.set(0.95, 0.78, 1.35); snout.position.set(0, headY - def.d * 0.08, headZ + def.d * 0.32); }
+
+      // Tail
+      tail = new THREE.Mesh(new THREE.CylinderGeometry(def.d * 0.08, def.d * 0.04, def.w * 0.52, 6), accMat);
+      tail.rotation.x = def.isBird ? Math.PI / 2 : -Math.PI / 3;
+      tail.position.set(0, bodyY + (def.isBird ? 0 : def.h * 0.06), -def.w * 0.56);
+      ag.add(body, neck, head, snout, tail);
+
+      // Species-Specific Sculpted Anatomy
+      if (def.kind === 'Lion') {
+        const mane = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.58, 10, 10), accMat);
+        mane.scale.set(1.05, 1.12, 0.85);
+        mane.position.set(0, headY, headZ - def.d * 0.08);
+        ag.add(mane);
+      } else if (def.kind === 'Tiger' || def.kind === 'Zebra') {
+        for (const sz of [-0.26, -0.08, 0.10, 0.26]) {
+          const stripe = new THREE.Mesh(new THREE.CylinderGeometry(def.d * 0.53, def.d * 0.53, 0.05, 10), accMat);
+          stripe.rotation.x = Math.PI / 2;
+          stripe.position.set(0, bodyY + 0.02, def.w * sz);
+          ag.add(stripe);
         }
+      } else if (def.kind === 'Cheetah' || def.kind === 'Snow Leopard' || def.kind === 'Giraffe') {
+        for (const [sx, sy, sz] of [[-0.36, 0.12, 0.15], [0.36, 0.10, -0.10], [-0.32, 0.14, -0.22], [0.34, 0.14, 0.20], [0, 0.22, 0]]) {
+          const spot = new THREE.Mesh(new THREE.SphereGeometry(def.d * 0.13, 6, 6), accMat);
+          spot.position.set(sx * def.d, bodyY + sy * def.h, sz * def.w);
+          ag.add(spot);
+        }
+      } else if (def.kind === 'Elephant') {
+        for (const side of [-1, 1]) {
+          const ear = new THREE.Mesh(new THREE.CircleGeometry(def.d * 0.42, 8), mat);
+          ear.rotation.y = side * 0.4;
+          ear.position.set(side * def.d * 0.45, headY + 0.04, headZ - 0.05);
+          const tusk = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.42, 6), new THREE.MeshStandardMaterial({ color: 0xfefce8 }));
+          tusk.rotation.x = Math.PI / 2.6;
+          tusk.position.set(side * def.d * 0.18, headY - 0.18, headZ + def.d * 0.42);
+          ag.add(ear, tusk);
+        }
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.04, def.h * 0.68, 8), mat);
+        trunk.rotation.x = 0.28;
+        trunk.position.set(0, headY - def.h * 0.30, headZ + def.d * 0.42);
+        ag.add(trunk);
+      } else if (def.kind === 'Rhinoceros') {
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 6), accMat);
+        horn.rotation.x = 0.2;
+        horn.position.set(0, headY + 0.12, headZ + def.d * 0.44);
+        ag.add(horn);
+      } else if (def.kind === 'Deer' || def.kind === 'Mountain Goat') {
+        const hornMat = new THREE.MeshStandardMaterial({ color: def.kind === 'Deer' ? 0x78350f : 0xcbd5e1 });
+        for (const side of [-1, 1]) {
+          const antler = new THREE.Mesh(new THREE.ConeGeometry(0.03, def.h * 0.48, 5), hornMat);
+          antler.rotation.z = side * -0.35; antler.rotation.x = def.kind === 'Mountain Goat' ? -0.45 : 0.15;
+          antler.position.set(side * def.d * 0.20, headY + def.h * 0.28, headZ);
+          ag.add(antler);
+        }
+      } else if (def.kind === 'Peacock') {
+        const fan = new THREE.Mesh(new THREE.CircleGeometry(def.w * 0.72, 10, 0, Math.PI), accMat);
+        fan.position.set(0, bodyY + def.h * 0.4, -def.w * 0.48);
+        ag.add(fan);
       }
-      if (!def.isBird) {
-        for (const [lx, lz] of [[-0.08, 0.12], [0.08, 0.12], [-0.08, -0.12], [0.08, -0.12]]) {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, def.h * 0.45, 6), mat);
-          leg.position.set(lx, def.h * 0.22, lz);
+
+      if (def.isBird) {
+        for (const side of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(def.d * 0.9, 0.03, def.w * 0.55), mat);
+          wing.rotation.z = side * 0.18;
+          wing.position.set(side * def.d * 0.55, bodyY + 0.04, 0);
+          ag.add(wing);
+        }
+      } else {
+        if (def.hasLongEars && def.kind !== 'Elephant' && def.kind !== 'Rhinoceros') {
+          for (const ex of [-def.d * 0.22, def.d * 0.22]) {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(def.d * 0.11, def.h * 0.36, 5), mat);
+            ear.position.set(ex, headY + def.h * 0.24, headZ - 0.04);
+            ag.add(ear);
+          }
+        }
+        const legX = def.d * 0.32, legZ = def.w * 0.30;
+        for (const [lx, lz] of [[-legX, legZ], [legX, legZ], [-legX, -legZ], [legX, -legZ]]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(def.d * 0.10, def.d * 0.08, def.h * 0.46, 7), mat);
+          leg.position.set(lx, def.h * 0.23, lz);
           ag.add(leg);
         }
       }
