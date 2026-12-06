@@ -3252,29 +3252,28 @@
         }
       }
     });
-    // GPU-Instanced Massive Outer Plains Migration Herds (270 Wildebeest, Zebras & Gazelles with real torsos, heads & 4 grounded legs in 9 draw calls!)
+    // GPU-Instanced Outer Plains Herds matching exact inner animal geometry (torsos, necks, heads, muzzles, ears, eyes, noses, tapered legs, hooves & tails!)
     const _outerHerds = [];
     const _herdDummy = new THREE.Object3D();
+    const _herdSph = window._uSphGeo || new THREE.SphereGeometry(0.5, 10, 8);
+    const _herdCyl = window._uTaperCylGeo || new THREE.CylinderGeometry(0.54, 0.32, 1, 8);
+    const _herdCone = window._uConeGeo || new THREE.ConeGeometry(0.5, 1, 8);
+    const _herdWhite = window._sharedWhiteMat || new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+    const _herdDark = window._sharedDarkMat || new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
     [
-      { name: 'Wildebeest', count: 150, herds: 6, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.56 },
-      { name: 'Zebra', count: 60, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.52 },
-      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.38 }
+      { name: 'Wildebeest', count: 120, herds: 6, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.56, hasHorns: true },
+      { name: 'Zebra', count: 60, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.52, hasHorns: false },
+      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.38, hasHorns: true }
     ].forEach((sp) => {
-      const bGeo = window._bioTorsoGeo;
-      const hGeo = new THREE.LatheGeometry([
-        new THREE.Vector2(0.0, -0.45), new THREE.Vector2(0.34, -0.30),
-        new THREE.Vector2(0.42, -0.05), new THREE.Vector2(0.30, 0.25),
-        new THREE.Vector2(0.18, 0.52), new THREE.Vector2(0.0, 0.58)
-      ], 10);
-      const lGeo = new THREE.CylinderGeometry(0.48, 0.30, 1, 6);
-      const tGeo = new THREE.ConeGeometry(0.35, 1, 6);
       const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
-      const accM = new THREE.MeshStandardMaterial({ color: sp.accent, roughness: 0.7 });
-      const bInst = new THREE.InstancedMesh(bGeo, bMat, sp.count);
-      const hInst = new THREE.InstancedMesh(hGeo, bMat, sp.count);
-      const lInst = new THREE.InstancedMesh(lGeo, bMat, sp.count * 4);
-      const eInst = new THREE.InstancedMesh(tGeo, accM, sp.count * 3); // 2 horns/ears + 1 tail per animal
-      bInst.frustumCulled = hInst.frustumCulled = lInst.frustumCulled = eInst.frustumCulled = false;
+      const accM = new THREE.MeshStandardMaterial({ color: sp.accent, roughness: 0.65 });
+      const bInst = new THREE.InstancedMesh(window._bioTorsoGeo, bMat, sp.count);
+      const hInst = new THREE.InstancedMesh(_herdSph, bMat, sp.count * 4); // head + muzzle + 2 ears
+      const nInst = new THREE.InstancedMesh(_herdCyl, bMat, sp.count * 5); // 1 neck + 4 tapered legs
+      const wInst = new THREE.InstancedMesh(_herdSph, _herdWhite, sp.count * 2); // 2 eye sclerae
+      const dInst = new THREE.InstancedMesh(_herdSph, _herdDark, sp.count * 7); // 2 pupils + 1 nose + 4 hooves
+      const eInst = new THREE.InstancedMesh(_herdCone, accM, sp.count * (sp.hasHorns ? 3 : 1)); // tail (+ 2 horns)
+      bInst.frustumCulled = hInst.frustumCulled = nInst.frustumCulled = wInst.frustumCulled = dInst.frustumCulled = eInst.frustumCulled = false;
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
@@ -3291,13 +3290,13 @@
           });
         }
       }
-      localWorldGroup.add(bInst, hInst, lInst, eInst);
-      _outerHerds.push({ sp, bInst, hInst, lInst, eInst, members });
+      localWorldGroup.add(bInst, hInst, nInst, wInst, dInst, eInst);
+      _outerHerds.push({ sp, bInst, hInst, nInst, wInst, dInst, eInst, members });
     });
     window.updateOuterHerds = function (tick) {
       for (let hi = 0; hi < _outerHerds.length; hi++) {
-        const { sp, bInst, hInst, lInst, eInst, members } = _outerHerds[hi];
-        const legH = sp.h * 0.52;
+        const { sp, bInst, hInst, nInst, wInst, dInst, eInst, members } = _outerHerds[hi];
+        const torsoH = sp.h * 0.48, legH = sp.h * 0.52, neckH = sp.d * 0.58, headSc = sp.d * 0.32;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
           const nx = m.x + m.vx, nz = m.z + m.vz;
@@ -3310,47 +3309,92 @@
           }
           const yaw = Math.atan2(m.vx, m.vz), sinY = Math.sin(yaw), cosY = Math.cos(yaw);
           const gFloor = Math.max(0.14, groundY(m.x, m.z));
-          const yBody = gFloor + legH;
+          const yBody = gFloor + legH + Math.abs(Math.sin(tick * 0.14 + m.phase)) * 0.05;
+          // Torso
           _herdDummy.position.set(m.x, yBody, m.z);
           _herdDummy.rotation.set(Math.PI / 2, 0, -yaw);
-          _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.92, sp.h * 0.52);
+          _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.95, torsoH * 1.15);
           _herdDummy.updateMatrix();
           bInst.setMatrixAt(i, _herdDummy.matrix);
-          const hx = m.x + sinY * sp.w * 0.48, hz = m.z + cosY * sp.w * 0.48, hy = yBody + sp.h * 0.24;
-          _herdDummy.position.set(hx, hy, hz);
-          _herdDummy.rotation.set(Math.PI * 0.62, 0, -yaw);
-          _herdDummy.scale.set(sp.d * 0.52, sp.d * 0.95, sp.d * 0.48);
+          // Neck + 4 Tapered Legs (nInst)
+          let ni = i * 5;
+          _herdDummy.position.set(m.x + sinY * sp.w * 0.35, yBody + neckH * 0.42, m.z + cosY * sp.w * 0.35);
+          _herdDummy.rotation.set(0.52, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.36, neckH, sp.d * 0.36);
           _herdDummy.updateMatrix();
-          hInst.setMatrixAt(i, _herdDummy.matrix);
-          // 2 Horns/Ears + 1 Tail
-          let ei = i * 3;
+          nInst.setMatrixAt(ni++, _herdDummy.matrix);
+          // Head + Muzzle + 2 Sculpted Ears (hInst) + Eyes (wInst) + Pupils/Nose/Hooves (dInst)
+          const hx = m.x + sinY * sp.w * 0.48, hz = m.z + cosY * sp.w * 0.48, hy = yBody + sp.d * 0.56;
+          let hIdx = i * 4, wi = i * 2, di = i * 7, ei = i * (sp.hasHorns ? 3 : 1);
+          _herdDummy.position.set(hx, hy, hz);
+          _herdDummy.rotation.set(0, yaw, 0);
+          _herdDummy.scale.set(headSc * 1.8, headSc * 1.65, headSc * 2.15);
+          _herdDummy.updateMatrix();
+          hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
+          // Muzzle
+          _herdDummy.position.set(hx + sinY * headSc * 0.96, hy - headSc * 0.14, hz + cosY * headSc * 0.96);
+          _herdDummy.scale.set(headSc * 1.02, headSc * 0.78, headSc * 1.18);
+          _herdDummy.updateMatrix();
+          hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
+          // Nose tip
+          _herdDummy.position.set(hx + sinY * headSc * 1.46, hy - headSc * 0.08, hz + cosY * headSc * 1.46);
+          _herdDummy.scale.set(headSc * 0.36, headSc * 0.24, headSc * 0.26);
+          _herdDummy.updateMatrix();
+          dInst.setMatrixAt(di++, _herdDummy.matrix);
           for (const side of [-1, 1]) {
-            _herdDummy.position.set(hx + side * sp.d * 0.18 * cosY, hy + sp.d * 0.26, hz - side * sp.d * 0.18 * sinY);
-            _herdDummy.rotation.set(0, yaw, side * -0.45);
-            _herdDummy.scale.set(sp.d * 0.14, sp.d * 0.48, sp.d * 0.14);
+            // Ears
+            _herdDummy.position.set(hx + side * headSc * 0.62 * cosY - sinY * headSc * 0.12, hy + headSc * 0.68, hz - side * headSc * 0.62 * sinY - cosY * headSc * 0.12);
+            _herdDummy.rotation.set(0, yaw, side * -0.75);
+            _herdDummy.scale.set(headSc * 0.42, headSc * 0.68, headSc * 0.22);
             _herdDummy.updateMatrix();
-            eInst.setMatrixAt(ei++, _herdDummy.matrix);
+            hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
+            // Eye Sclera + Pupil
+            const ex = hx + side * headSc * 0.72 * cosY + sinY * headSc * 0.72;
+            const ez = hz - side * headSc * 0.72 * sinY + cosY * headSc * 0.72;
+            _herdDummy.position.set(ex, hy + headSc * 0.20, ez);
+            _herdDummy.rotation.set(0, yaw, 0);
+            _herdDummy.scale.set(headSc * 0.26, headSc * 0.24, headSc * 0.20);
+            _herdDummy.updateMatrix();
+            wInst.setMatrixAt(wi++, _herdDummy.matrix);
+            _herdDummy.position.set(hx + side * headSc * 0.78 * cosY + sinY * headSc * 0.78, hy + headSc * 0.20, hz - side * headSc * 0.78 * sinY + cosY * headSc * 0.78);
+            _herdDummy.scale.setScalar(headSc * 0.16);
+            _herdDummy.updateMatrix();
+            dInst.setMatrixAt(di++, _herdDummy.matrix);
+            if (sp.hasHorns) {
+              _herdDummy.position.set(hx + side * headSc * 0.42 * cosY, hy + headSc * 0.85, hz - side * headSc * 0.42 * sinY);
+              _herdDummy.rotation.set(0, yaw, side * -0.45);
+              _herdDummy.scale.set(headSc * 0.14, headSc * 0.75, headSc * 0.14);
+              _herdDummy.updateMatrix();
+              eInst.setMatrixAt(ei++, _herdDummy.matrix);
+            }
           }
-          _herdDummy.position.set(m.x - sinY * sp.w * 0.48, yBody - sp.h * 0.10, m.z - cosY * sp.w * 0.48);
-          _herdDummy.rotation.set(-Math.PI + 0.35, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.14, sp.w * 0.36, sp.d * 0.14);
+          // Tail
+          _herdDummy.position.set(m.x - sinY * sp.w * 0.46, yBody - sp.d * 0.10, m.z - cosY * sp.w * 0.46);
+          _herdDummy.rotation.set(-Math.PI + 0.38, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.12, sp.w * 0.42, sp.d * 0.12);
           _herdDummy.updateMatrix();
           eInst.setMatrixAt(ei++, _herdDummy.matrix);
-          const lxOff = sp.d * 0.24, lzOff = sp.w * 0.26;
-          let li = i * 4;
+          // 4 Tapered Legs + Hooves
+          const lxOff = sp.d * 0.28, lzOff = sp.w * 0.28;
           for (const [sx, sz] of [[-lxOff, lzOff], [lxOff, lzOff], [-lxOff, -lzOff], [lxOff, -lzOff]]) {
             const wx = m.x + sx * cosY + sz * sinY;
             const wz = m.z - sx * sinY + sz * cosY;
             _herdDummy.position.set(wx, gFloor + legH * 0.5, wz);
             _herdDummy.rotation.set(0, yaw, 0);
-            _herdDummy.scale.set(sp.d * 0.18, legH, sp.d * 0.18);
+            _herdDummy.scale.set(sp.d * 0.20, legH, sp.d * 0.20);
             _herdDummy.updateMatrix();
-            lInst.setMatrixAt(li++, _herdDummy.matrix);
+            nInst.setMatrixAt(ni++, _herdDummy.matrix);
+            _herdDummy.position.set(wx, gFloor + 0.025, wz);
+            _herdDummy.scale.set(sp.d * 0.20, 0.06, sp.d * 0.25);
+            _herdDummy.updateMatrix();
+            dInst.setMatrixAt(di++, _herdDummy.matrix);
           }
         }
         bInst.instanceMatrix.needsUpdate = true;
         hInst.instanceMatrix.needsUpdate = true;
-        lInst.instanceMatrix.needsUpdate = true;
+        nInst.instanceMatrix.needsUpdate = true;
+        wInst.instanceMatrix.needsUpdate = true;
+        dInst.instanceMatrix.needsUpdate = true;
         eInst.instanceMatrix.needsUpdate = true;
       }
     };
