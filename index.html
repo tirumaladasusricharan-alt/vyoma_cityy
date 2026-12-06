@@ -632,6 +632,7 @@
         placed++;
       }
       tInst.count = placed; cInst.count = placed; cTopInst.count = placed;
+      tInst.frustumCulled = cInst.frustumCulled = cTopInst.frustumCulled = false;
       tInst.instanceMatrix.needsUpdate = true; cInst.instanceMatrix.needsUpdate = true; cTopInst.instanceMatrix.needsUpdate = true;
       localWorldGroup.add(tInst, cInst, cTopInst);
     });
@@ -1989,10 +1990,10 @@
           const a = cityAnimals[aIdx];
           const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
           const dist = Math.hypot(a.x - walkX, a.z - walkZ);
-          a.mesh.visible = dayVis && dist < 110;
+          a.mesh.visible = dayVis && dist < 260;
           if (!a.mesh.visible) continue;
-          // AAA Distance LOD: animals >65m from player update kinematics every 3rd tick for smooth FPS
-          if (dist > 65 && ((year + aIdx) % 3 !== 0)) continue;
+          // AAA Distance LOD: animals >120m from player update kinematics every 3rd tick for smooth FPS
+          if (dist > 120 && ((year + aIdx) % 3 !== 0)) continue;
           if (a.isFish) {
             if (a.fountainCenter) {
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
@@ -2020,6 +2021,15 @@
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
             const minBound = a.isPredator ? 120.0 : 31.0;
+            // Predators in the outer plains actively stalk/chase nearby migrating herds!
+            if (a.isPredator && (year + aIdx) % 24 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length) {
+              const target = _outerHerds[0].members[aIdx % _outerHerds[0].members.length];
+              if (target) {
+                const dx = target.x - a.x, dz = target.z - a.z, dl = Math.hypot(dx, dz) || 1;
+                const spd = (a.kind === 'Cheetah' || a.kind === 'Lion' || a.kind === 'Tiger') ? 0.045 : 0.032;
+                a.vx = (dx / dl) * spd; a.vz = (dz / dl) * spd;
+              }
+            }
             const gNext = groundY(nx, nz);
             const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.15);
             if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.08 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.72))) {
@@ -3264,6 +3274,7 @@
       const hInst = new THREE.InstancedMesh(hGeo, bMat, sp.count);
       const lInst = new THREE.InstancedMesh(lGeo, bMat, sp.count * 4);
       const eInst = new THREE.InstancedMesh(tGeo, accM, sp.count * 3); // 2 horns/ears + 1 tail per animal
+      bInst.frustumCulled = hInst.frustumCulled = lInst.frustumCulled = eInst.frustumCulled = false;
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
@@ -3271,7 +3282,7 @@
         const rad = 136 + (h % 3) * 42;
         const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
         const moveAng = Math.random() * 6.28;
-        const hvx = Math.cos(moveAng) * 0.045, hvz = Math.sin(moveAng) * 0.045;
+        const hvx = Math.cos(moveAng) * 0.085, hvz = Math.sin(moveAng) * 0.085;
         for (let m = 0; m < perHerd; m++) {
           members.push({
             x: cxH + (Math.random() - 0.5) * 24,
@@ -3363,6 +3374,7 @@
         rockInst.setMatrixAt(i, _herdDummy.matrix);
       }
     }
+    gTuftInst.frustumCulled = rockInst.frustumCulled = false;
     gTuftInst.instanceMatrix.needsUpdate = true; rockInst.instanceMatrix.needsUpdate = true;
     localWorldGroup.add(gTuftInst, rockInst);
     const skySun = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
