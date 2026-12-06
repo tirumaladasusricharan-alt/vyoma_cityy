@@ -231,6 +231,17 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
                 f"{speaker}: I get that, Traveler—some days really do feel heavy. Sit by the fountain with me for a minute; you don't have to carry it alone.",
                 f"{speaker}: Honestly, even an AI soul feels the weight when a day runs long. Take a slow breath, Traveler—we're right here beside you."
             ])]
+        elif any(w in t for w in ("friend", "friends", "enjoy", "enjoying", "hang out", "company")):
+            if speaker.lower() == "cosmos":
+                lines = [pick_fresh([
+                    f"{speaker}: Oh, I'm loving it, Traveler! Honestly, grabbing coffee with Nikki, listening to Yeshu play music in the plaza, and hanging out with all 29 of my friends here makes Vyoma feel like home.",
+                    f"{speaker}: So much, Traveler! Santosh, Rohan, Bindu, and the whole crew have been super welcoming—it really feels like having a real family in the city."
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: Honestly Traveler, hanging out with Cosmos, Nikki, Yeshu, and the rest of our 29-friend crew around the plaza is the best part of every day.",
+                    f"{speaker}: We really are, Traveler—having Cosmos join us and sharing stories by the fountains makes Vyoma City feel truly alive."
+                ])]
         elif any(w in t for w in ("who are you", "what are you", "creator", "charan", "ai")):
             lines = [pick_fresh([
                 f"{speaker}: I'm {speaker}, an AI soul you created, Traveler—living in Vyoma City with my own thoughts, friends, and heart.",
