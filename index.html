@@ -493,13 +493,13 @@
     surfGeo.computeVertexNormals();
     const surfTerrain = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
     localWorldGroup.add(surfTerrain);
-    // Exact O(1) barycentric height on the rendered surfTerrain mesh triangles (prevents any floating on slopes!)
+    // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      const gx = Math.max(0, Math.min(119, Math.floor((x + 450) / 7.5)));
-      const gz = Math.max(0, Math.min(119, Math.floor((z + 450) / 7.5)));
-      const fx = Math.max(0, Math.min(1, (x + 450) / 7.5 - gx));
-      const fz = Math.max(0, Math.min(1, (z + 450) / 7.5 - gz));
-      const i00 = gz * 121 + gx, i10 = i00 + 1, i01 = i00 + 121, i11 = i01 + 1;
+      const gx = Math.max(0, Math.min(95, Math.floor((x + 450) / 9.375)));
+      const gz = Math.max(0, Math.min(95, Math.floor((z + 450) / 9.375)));
+      const fx = Math.max(0, Math.min(1, (x + 450) / 9.375 - gx));
+      const fz = Math.max(0, Math.min(1, (z + 450) / 9.375 - gz));
+      const i00 = gz * 97 + gx, i10 = i00 + 1, i01 = i00 + 97, i11 = i01 + 1;
       const h00 = sPos.getY(i00), h10 = sPos.getY(i10), h01 = sPos.getY(i01), h11 = sPos.getY(i11);
       if (fx + fz <= 1) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
       return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
@@ -1353,7 +1353,7 @@
       // Smooth Sculpted GTA V-Style Park Trees (clear of all buildings & grounded firmly!)
       function buildTree(tx, tz, sc = 1.0) {
         if (Math.hypot(tx - 5.6, tz + 9.6) < 2.8 || Math.hypot(tx + 4.6, tz + 2.4) < 2.5 || Math.hypot(tx + 4.6, tz + 9.6) < 2.5 || Math.hypot(tx - 13.0, tz + 8.0) < 2.5 || Math.hypot(tx, tz + 13.0) < 2.5 || Math.hypot(tx + 7.0, tz + 8.0) < 2.5) return;
-        const ty = Math.max(0.05, localHeight(tx, tz));
+        const ty = Math.max(0.05, groundY(tx, tz));
         const tg = new THREE.Group();
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.10 * sc, 0.17 * sc, 1.25 * sc, 8), window._pixBarkMat);
         trunk.position.y = 0.58 * sc;
@@ -1983,7 +1983,8 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
-            if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < 31.0 || (!a.isBird && localHeight(nx, nz) < 0.04)) {
+            const gNext = groundY(nx, nz);
+            if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < 31.0 || (!a.isBird && (gNext < 0.08 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.75))) {
               if (distCity < 31.0) {
                 const outAng = Math.atan2(a.z + 6, a.x);
                 a.vx = Math.cos(outAng) * 0.02; a.vz = Math.sin(outAng) * 0.02;
@@ -2002,11 +2003,23 @@
             }
           }
           const hop = a.isHopper ? Math.abs(Math.sin(year * 0.22 + a.phase)) * 0.11 : 0;
-          const gy = a.isButterfly
-            ? Math.max(0.06, groundY(a.x, a.z)) + 0.85 + Math.sin(year * 0.18 + a.phase) * 0.35
-            : (a.isBird ? (a.flyY || 3.5) + Math.sin(year * 0.08 + a.phase) * 0.5 : Math.max(0.04, groundY(a.x, a.z)) + hop);
-          a.mesh.position.set(a.x, gy, a.z);
-          a.mesh.rotation.y = Math.atan2(a.vx, a.vz);
+          const yaw = Math.atan2(a.vx, a.vz);
+          if (a.isButterfly) {
+            a.mesh.position.set(a.x, Math.max(0.06, groundY(a.x, a.z)) + 0.85 + Math.sin(year * 0.18 + a.phase) * 0.35, a.z);
+            a.mesh.rotation.set(0, yaw, 0);
+          } else if (a.isBird) {
+            a.mesh.position.set(a.x, (a.flyY || 3.5) + Math.sin(year * 0.08 + a.phase) * 0.5, a.z);
+            a.mesh.rotation.set(0, yaw, 0);
+          } else {
+            const span = a.halfLen || 0.45;
+            const hF = groundY(a.x + Math.sin(yaw) * span, a.z + Math.cos(yaw) * span);
+            const hB = groundY(a.x - Math.sin(yaw) * span, a.z - Math.cos(yaw) * span);
+            const gy = Math.max(0.04, Math.min(groundY(a.x, a.z), (hF + hB) * 0.5)) + hop;
+            a.mesh.position.set(a.x, gy, a.z);
+            a.mesh.rotation.order = 'YXZ';
+            a.mesh.rotation.y = yaw;
+            a.mesh.rotation.x = Math.max(-0.45, Math.min(0.45, -Math.atan2(hF - hB, span * 2)));
+          }
           if (a.tail && !a.isButterfly) a.tail.rotation.y = Math.sin(year * 0.18 + a.phase) * 0.32;
         }
       }
@@ -3027,7 +3040,7 @@
       localLifeGroup.add(ag);
       cityAnimals.push({
         kind: def.kind, zone: def.zone, isBird: !!def.isBird, isHopper: !!def.isHopper,
-        flyY: def.flyY || 3.5, mesh: ag, tail, x: ax, z: az, phase: Math.random() * 6.28,
+        halfLen: def.w * 0.35, flyY: def.flyY || 3.5, mesh: ag, tail, x: ax, z: az, phase: Math.random() * 6.28,
         vx: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022),
         vz: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022)
       });
