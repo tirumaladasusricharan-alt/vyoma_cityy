@@ -1949,12 +1949,12 @@
         const isDaytime = nowH >= 6 && nowH < 18.5;
         for (let aIdx = 0; aIdx < cityAnimals.length; aIdx++) {
           const a = cityAnimals[aIdx];
-          if (a.isBird || a.isButterfly) {
-            a.mesh.visible = isDaytime;
-            if (!isDaytime) continue;
-          }
-          // Distance LOD: animals >95m from player update kinematics every 3rd tick for smooth FPS
-          if (Math.hypot(a.x - walkX, a.z - walkZ) > 95 && ((year + aIdx) % 3 !== 0)) continue;
+          const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
+          const dist = Math.hypot(a.x - walkX, a.z - walkZ);
+          a.mesh.visible = dayVis && dist < 110;
+          if (!a.mesh.visible) continue;
+          // AAA Distance LOD: animals >65m from player update kinematics every 3rd tick for smooth FPS
+          if (dist > 65 && ((year + aIdx) % 3 !== 0)) continue;
           if (a.isFish) {
             if (a.fountainCenter) {
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
@@ -2685,56 +2685,56 @@
     // Ecological Fauna: City Pets, Outside-City Wildlife & Aquatic Fishes
     const cityAnimals = [];
     const ANIMAL_DEFS = [
-      // City Pets & Urban Fauna (inside Vyoma City)
-      { kind: 'Dog', zone: 'city', col: 0xd97706, w: 0.42, h: 0.28, d: 0.22 },
-      { kind: 'Dog', zone: 'city', col: 0x78350f, w: 0.40, h: 0.26, d: 0.20 },
-      { kind: 'Dog', zone: 'city', col: 0xf8fafc, accent: 0x1e293b, w: 0.42, h: 0.28, d: 0.22 },
-      { kind: 'Cat', zone: 'city', col: 0xf8fafc, w: 0.30, h: 0.20, d: 0.16 },
-      { kind: 'Cat', zone: 'city', col: 0xfb923c, w: 0.30, h: 0.20, d: 0.16 },
-      { kind: 'Cat', zone: 'city', col: 0x334155, w: 0.29, h: 0.19, d: 0.15 },
-      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xf1f5f9, w: 0.22, h: 0.16, d: 0.14 },
-      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xd6b48c, w: 0.22, h: 0.16, d: 0.14 },
-      { kind: 'Duck', zone: 'city', col: 0x10b981, accent: 0xf59e0b, w: 0.28, h: 0.18, d: 0.18 },
-      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.4, col: 0x38bdf8, w: 0.22, h: 0.12, d: 0.32 },
-      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.8, col: 0xfacc15, w: 0.22, h: 0.12, d: 0.32 },
-      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.2, col: 0x22c55e, w: 0.22, h: 0.12, d: 0.32 },
-      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0xf472b6, w: 0.14, h: 0.04, d: 0.20 },
-      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0x38bdf8, w: 0.14, h: 0.04, d: 0.20 },
-      // Outside-City Wildlife (Woodland, Meadow & Hill Biomes)
-      { kind: 'Cow', zone: 'wild', col: 0xf1f5f9, w: 0.65, h: 0.45, d: 0.34 },
-      { kind: 'Cow', zone: 'wild', col: 0x451a03, w: 0.65, h: 0.45, d: 0.34 },
-      { kind: 'Sheep', zone: 'wild', col: 0xe2e8f0, w: 0.44, h: 0.32, d: 0.28 },
-      { kind: 'Sheep', zone: 'wild', col: 0xcbd5e1, w: 0.44, h: 0.32, d: 0.28 },
-      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0xb45309, w: 0.72, h: 0.58, d: 0.34 },
-      { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.48, h: 0.30, d: 0.22 },
-      { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.28, h: 0.20, d: 0.16 },
-      { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.52, h: 0.40, d: 0.28 },
-      { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.68, h: 0.46, d: 0.28 },
-      { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 0.92, h: 0.66, d: 0.52 },
-      { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 0.85, h: 0.52, d: 0.34 },
-      { kind: 'Lion', zone: 'wild', col: 0xd97706, accent: 0x78350f, w: 0.88, h: 0.55, d: 0.36 },
-      { kind: 'Cheetah', zone: 'wild', col: 0xfacc15, accent: 0x1e293b, w: 0.80, h: 0.48, d: 0.28 },
-      { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 1.45, h: 1.15, d: 0.78 },
-      { kind: 'Rhinoceros', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 1.25, h: 0.82, d: 0.62 },
-      { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 0.72, h: 1.45, d: 0.34 },
-      { kind: 'Zebra', zone: 'wild', col: 0xf8fafc, accent: 0x0f172a, w: 0.78, h: 0.56, d: 0.34 },
+      // City Pets & Urban Fauna (proportionate to 1.7m citizens)
+      { kind: 'Dog', zone: 'city', col: 0xd97706, w: 0.68, h: 0.46, d: 0.28 },
+      { kind: 'Dog', zone: 'city', col: 0x78350f, w: 0.64, h: 0.44, d: 0.26 },
+      { kind: 'Dog', zone: 'city', col: 0xf8fafc, accent: 0x1e293b, w: 0.68, h: 0.46, d: 0.28 },
+      { kind: 'Cat', zone: 'city', col: 0xf8fafc, w: 0.44, h: 0.28, d: 0.20 },
+      { kind: 'Cat', zone: 'city', col: 0xfb923c, w: 0.44, h: 0.28, d: 0.20 },
+      { kind: 'Cat', zone: 'city', col: 0x334155, w: 0.42, h: 0.26, d: 0.19 },
+      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xf1f5f9, w: 0.30, h: 0.22, d: 0.18 },
+      { kind: 'Rabbit', zone: 'city', isHopper: true, hasLongEars: true, col: 0xd6b48c, w: 0.30, h: 0.22, d: 0.18 },
+      { kind: 'Duck', zone: 'city', col: 0x10b981, accent: 0xf59e0b, w: 0.36, h: 0.24, d: 0.22 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.4, col: 0x38bdf8, w: 0.26, h: 0.14, d: 0.36 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.8, col: 0xfacc15, w: 0.26, h: 0.14, d: 0.36 },
+      { kind: 'Bird', zone: 'city', isBird: true, flyY: 3.2, col: 0x22c55e, w: 0.26, h: 0.14, d: 0.36 },
+      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0xf472b6, w: 0.16, h: 0.04, d: 0.22 },
+      { kind: 'Butterfly', zone: 'city', isButterfly: true, col: 0x38bdf8, w: 0.16, h: 0.04, d: 0.22 },
+      // Outside-City Wildlife (AAA true-to-life ecological proportions)
+      { kind: 'Cow', zone: 'wild', col: 0xf1f5f9, w: 1.32, h: 0.96, d: 0.56 },
+      { kind: 'Cow', zone: 'wild', col: 0x451a03, w: 1.32, h: 0.96, d: 0.56 },
+      { kind: 'Sheep', zone: 'wild', col: 0xe2e8f0, w: 0.78, h: 0.56, d: 0.42 },
+      { kind: 'Sheep', zone: 'wild', col: 0xcbd5e1, w: 0.78, h: 0.56, d: 0.42 },
+      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0xb45309, w: 1.18, h: 0.94, d: 0.44 },
+      { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.68, h: 0.42, d: 0.26 },
+      { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.32, h: 0.24, d: 0.19 },
+      { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.72, h: 0.54, d: 0.34 },
+      { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.98, h: 0.64, d: 0.36 },
+      { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 1.48, h: 1.08, d: 0.74 },
+      { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 1.42, h: 0.86, d: 0.50 },
+      { kind: 'Lion', zone: 'wild', col: 0xd97706, accent: 0x78350f, w: 1.44, h: 0.90, d: 0.52 },
+      { kind: 'Cheetah', zone: 'wild', col: 0xfacc15, accent: 0x1e293b, w: 1.24, h: 0.76, d: 0.40 },
+      { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 2.35, h: 1.95, d: 1.25 },
+      { kind: 'Rhinoceros', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 1.92, h: 1.30, d: 0.92 },
+      { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 1.28, h: 2.45, d: 0.52 },
+      { kind: 'Zebra', zone: 'wild', col: 0xf8fafc, accent: 0x0f172a, w: 1.38, h: 1.02, d: 0.52 },
       // Mountain Range Species (Himalayan Slopes & Icy Peaks)
-      { kind: 'Mountain Goat', zone: 'mountain', hasLongEars: true, col: 0xf8fafc, accent: 0x94a3b8, w: 0.66, h: 0.52, d: 0.32 },
-      { kind: 'Snow Leopard', zone: 'mountain', col: 0xe2e8f0, accent: 0x475569, w: 0.82, h: 0.48, d: 0.32 },
-      { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.42, h: 0.18, d: 0.58 },
-      { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.48, h: 0.20, d: 0.68 },
+      { kind: 'Mountain Goat', zone: 'mountain', hasLongEars: true, col: 0xf8fafc, accent: 0x94a3b8, w: 0.88, h: 0.68, d: 0.40 },
+      { kind: 'Snow Leopard', zone: 'mountain', col: 0xe2e8f0, accent: 0x475569, w: 1.16, h: 0.68, d: 0.42 },
+      { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.52, h: 0.22, d: 0.70 },
+      { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.62, h: 0.26, d: 0.86 },
       // Forest Water & Ocean Species (Crocodiles, Hippopotamuses, Whales, Sharks, Dolphins & Fishes)
-      { kind: 'Crocodile', zone: 'water', isFish: true, surfaceSwim: true, col: 0x3f6212, accent: 0x84cc16, w: 1.35, h: 0.22, d: 0.42 },
-      { kind: 'Hippopotamus', zone: 'water', isFish: true, surfaceSwim: true, col: 0x57534e, accent: 0xa8a29e, w: 1.35, h: 0.68, d: 0.78 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.44, h: 0.20, d: 0.14 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.42, h: 0.18, d: 0.14 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x94a3b8, accent: 0x38bdf8, w: 0.50, h: 0.18, d: 0.12 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.38, h: 0.16, d: 0.12 },
-      { kind: 'Dolphin', zone: 'water', isFish: true, col: 0x60a5fa, accent: 0xe0f2fe, w: 1.25, h: 0.38, d: 0.32 },
-      { kind: 'Shark', zone: 'water', isFish: true, col: 0x475569, accent: 0xcbd5e1, w: 1.75, h: 0.52, d: 0.42 },
-      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 3.4, h: 0.98, d: 0.92 },
-      { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.56, h: 0.20, d: 0.42 },
-      { kind: 'Koi', zone: 'fountain', isFish: true, col: 0xf97316, accent: 0xfef08a, w: 0.22, h: 0.09, d: 0.08 }
+      { kind: 'Crocodile', zone: 'water', isFish: true, surfaceSwim: true, col: 0x3f6212, accent: 0x84cc16, w: 1.85, h: 0.30, d: 0.54 },
+      { kind: 'Hippopotamus', zone: 'water', isFish: true, surfaceSwim: true, col: 0x57534e, accent: 0xa8a29e, w: 1.95, h: 1.05, d: 1.02 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.48, h: 0.22, d: 0.16 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.46, h: 0.20, d: 0.16 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x94a3b8, accent: 0x38bdf8, w: 0.54, h: 0.20, d: 0.14 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.42, h: 0.18, d: 0.14 },
+      { kind: 'Dolphin', zone: 'water', isFish: true, col: 0x60a5fa, accent: 0xe0f2fe, w: 1.55, h: 0.46, d: 0.40 },
+      { kind: 'Shark', zone: 'water', isFish: true, col: 0x475569, accent: 0xcbd5e1, w: 2.25, h: 0.64, d: 0.54 },
+      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 4.40, h: 1.25, d: 1.18 },
+      { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.72, h: 0.26, d: 0.54 },
+      { kind: 'Koi', zone: 'fountain', isFish: true, col: 0xf97316, accent: 0xfef08a, w: 0.24, h: 0.10, d: 0.09 }
     ];
     function _getAnimalCoatMat(def) {
       if (!window._coatMatCache) window._coatMatCache = {};
@@ -2807,10 +2807,13 @@
       const ag = new THREE.Group();
       const coatMat = _getAnimalCoatMat(def);
       const faceMat = _getAnimalFaceMat(def);
-      const accMat = new THREE.MeshStandardMaterial({ color: def.accent || def.col, roughness: 0.72 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-      const beakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+      if (!window._accMatCache) window._accMatCache = {};
+      const accCol = def.accent || def.col;
+      if (!window._accMatCache[accCol]) window._accMatCache[accCol] = new THREE.MeshStandardMaterial({ color: accCol, roughness: 0.72 });
+      const accMat = window._accMatCache[accCol];
+      const darkMat = window._sharedDarkMat || (window._sharedDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 }));
+      const whiteMat = window._sharedWhiteMat || (window._sharedWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 }));
+      const beakMat = window._sharedBeakMat || (window._sharedBeakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 }));
       let tail = null;
 
       if (def.isFish) {
@@ -3057,7 +3060,7 @@
         });
       } else if (def.zone === 'water') {
         let spawned = 0, tries = 0;
-        while (spawned < 4 && tries < 260) {
+        while (spawned < 3 && tries < 200) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
           const rad = 33.5 + Math.random() * 24.0;
@@ -3071,7 +3074,7 @@
         }
       } else if (def.zone === 'mountain') {
         let spawned = 0, tries = 0;
-        while (spawned < 4 && tries < 240) {
+        while (spawned < 3 && tries < 180) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
           const rad = 58.0 + Math.random() * 44.0;
@@ -3083,8 +3086,8 @@
         }
       } else if (def.zone === 'wild') {
         let spawned = 0, tries = 0;
-        const targetCount = 5;
-        while (spawned < targetCount && tries < 320) {
+        const targetCount = 3;
+        while (spawned < targetCount && tries < 220) {
           tries++;
           let wx, wz;
           if (spawned >= 2) {
@@ -3107,14 +3110,14 @@
     });
     // Flocks, Groups & Herds of Herbivorous Animals Roaming the Flat Plains
     [
-      { kind: 'Sheep', count: 6, spread: 3.4 },
-      { kind: 'Cow', count: 5, spread: 4.2 },
-      { kind: 'Deer', count: 6, spread: 4.5 },
-      { kind: 'Zebra', count: 5, spread: 4.6 },
-      { kind: 'Elephant', count: 4, spread: 5.5 },
-      { kind: 'Giraffe', count: 4, spread: 4.8 },
-      { kind: 'Rabbit', count: 6, spread: 2.6 },
-      { kind: 'Rhinoceros', count: 3, spread: 4.4 }
+      { kind: 'Sheep', count: 4, spread: 3.2 },
+      { kind: 'Cow', count: 4, spread: 4.2 },
+      { kind: 'Deer', count: 4, spread: 4.5 },
+      { kind: 'Zebra', count: 4, spread: 4.8 },
+      { kind: 'Elephant', count: 3, spread: 6.2 },
+      { kind: 'Giraffe', count: 3, spread: 5.0 },
+      { kind: 'Rabbit', count: 4, spread: 2.6 },
+      { kind: 'Rhinoceros', count: 3, spread: 4.8 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
       if (!def) return;
