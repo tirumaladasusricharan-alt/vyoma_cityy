@@ -856,11 +856,11 @@
       const glowPoolMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
       const lampSpots = [
         [cx - 1.9, cz - 16, false], [cx + 1.9, cz - 16, false],
-        [cx - 1.9, cz - 9, true], [cx + 1.9, cz - 4.5, true], [cx - 1.9, cz, true],
-        [cx + 1.9, cz + 4.5, true], [cx - 1.9, cz + 9, false],
+        [cx - 1.9, cz - 9, false], [cx + 1.9, cz - 4.5, false], [cx - 1.9, cz, true],
+        [cx + 1.9, cz + 4.5, false], [cx - 1.9, cz + 9, false],
         [cx - 1.9, cz + 16, false], [cx + 1.9, cz + 16, false],
         [cx - 16, cz - 1.9, false], [cx + 16, cz + 1.9, false],
-        [cx - 7.5, cz - 1.9, true], [cx + 7.5, cz + 1.9, true],
+        [cx - 7.5, cz - 1.9, false], [cx + 7.5, cz + 1.9, false],
         [cx - 3.8, cz + 1.9, false], [cx + 3.8, cz - 1.9, false],
         // Outer Ring Avenue & Park Lanterns (zero extra PointLights for smooth FPS & starry sky)
         [cx - 12.5, cz - 15, false], [cx - 12.5, cz - 7, false], [cx - 12.5, cz + 7, false], [cx - 12.5, cz + 15, false],
@@ -903,8 +903,7 @@
         const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.25, 0.18, 12), stone); bowl.position.y = 1.05;
         const jet = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.65, 10), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.8 }));
         jet.position.y = 1.42;
-        const fLight = new THREE.PointLight(0x38bdf8, 1.8, 5.5); fLight.position.set(0, 1.5, 0);
-        fg.add(rim, pool, col1, bowl, jet, fLight);
+        fg.add(rim, pool, col1, bowl, jet);
         fg.position.set(fx, 0.06, fz);
         localLifeGroup.add(fg);
         fountainJets.push(jet);
@@ -950,7 +949,7 @@
       // Helper: Hollow Walkable Building Room (open front doorway so Creator can walk inside!)
       function buildWalkableRoom({ x, y = 0, z, w, h, d, wallCol, floorCol = 0xe2e8f0, roofCol, propsFn }) {
         const g = new THREE.Group();
-        const wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.4, side: THREE.DoubleSide, emissive: wallCol, emissiveIntensity: 0.14 });
+        const wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.4, side: THREE.DoubleSide, emissive: wallCol, emissiveIntensity: 0.28 });
         const floorMat = new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.6 });
         const t = 0.12;
         const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), floorMat);
@@ -971,11 +970,9 @@
         fR.position.set(w / 2 - sideW / 2, h / 2, d / 2);
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, t), wallMat);
         lintel.position.set(0, h - 0.22, d / 2);
-        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
         lamp.position.set(0, h - 0.18, 0);
-        const roomLight = new THREE.PointLight(0xfffbeb, 3.2, 8.5);
-        roomLight.position.set(0, h - 0.3, 0.2);
-        g.add(floor, roof, back, left, right, fL, fR, lintel, lamp, roomLight);
+        g.add(floor, roof, back, left, right, fL, fR, lintel, lamp);
         if (propsFn) propsFn(g);
         g.position.set(x, y, z);
         localLifeGroup.add(g);
