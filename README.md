@@ -1,5 +1,7 @@
 # Vyoma City 3D
 
+**Live Demo:** https://vyoma-cityy.onrender.com/
+
 An interactive 3D living-city & planetary simulation built with **Three.js** and a lightweight **Python REST API** (`vyoma_server.py`), created by **Tirumaladasu Sri Charan**.
 
 ## Features
