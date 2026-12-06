@@ -469,10 +469,10 @@
     const sPos = surfGeo.attributes.position;
     const sCols = [];
     const _outerPonds = [
-      { x: 152, z: -6, r: 8.5 },
-      { x: -162, z: 95, r: 8.0 },
-      { x: 25, z: -162, r: 8.5 },
-      { x: -15, z: 156, r: 8.0 }
+      { x: 152, z: -6, r: 14.5 },
+      { x: -162, z: 95, r: 14.0 },
+      { x: 25, z: -162, r: 14.5 },
+      { x: -15, z: 156, r: 14.0 }
     ];
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
@@ -2000,7 +2000,7 @@
       if (typeof cityAnimals !== 'undefined') {
         const nowH = new Date().getHours() + new Date().getMinutes() / 60;
         const isDaytime = nowH >= 6 && nowH < 18.5;
-        const maxVis = _isMobile ? 180 : 240;
+        const maxVis = _isMobile ? 130 : 185;
         for (let aIdx = 0; aIdx < cityAnimals.length; aIdx++) {
           const a = cityAnimals[aIdx];
           const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
@@ -2013,8 +2013,13 @@
             if (a.fountainCenter || a.pondCenter) {
               const ctr = a.fountainCenter || a.pondCenter;
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
-              a.x = ctr.x + Math.cos(a.orbitAngle) * a.orbitR;
-              a.z = ctr.z + Math.sin(a.orbitAngle) * a.orbitR;
+              let rad = a.pondCenter ? Math.min(a.orbitR, a.pondCenter.r * 0.42) : a.orbitR;
+              let px = ctr.x + Math.cos(a.orbitAngle) * rad, pz = ctr.z + Math.sin(a.orbitAngle) * rad;
+              if (a.pondCenter && groundY(px, pz) > -0.35) {
+                rad *= 0.45;
+                px = ctr.x + Math.cos(a.orbitAngle) * rad; pz = ctr.z + Math.sin(a.orbitAngle) * rad;
+              }
+              a.x = px; a.z = pz;
               a.mesh.position.set(a.x, a.swimY + Math.sin(year * 0.14 + a.phase) * 0.02, a.z);
               a.mesh.rotation.y = -a.orbitAngle;
             } else {
@@ -3283,7 +3288,7 @@
       { kind: 'Elephant', count: 3, spread: 6.2 },
       { kind: 'Giraffe', count: 3, spread: 5.0 },
       { kind: 'Rabbit', count: 4, spread: 2.6 },
-      { kind: 'Ostrich', count: 3, spread: 4.5 },
+      { kind: 'Ostrich', count: 4, spread: 4.5 },
       { kind: 'Deer', count: 4, spread: 4.8 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
@@ -3355,17 +3360,17 @@
     // Populate Outer Plains Watering-Hole Ponds with Crocodiles, Hippos & Fish (animals come here to drink!)
     _outerPonds.forEach((p, pIdx) => {
       [
-        { kind: 'Crocodile', count: 2, y: -0.26, rScale: 0.55 },
-        { kind: 'Hippopotamus', count: 2, y: -0.24, rScale: 0.42 },
-        { kind: 'Fish', count: 4, y: -0.58, rScale: 0.62 }
+        { kind: 'Crocodile', count: 2, y: -0.22, rScale: 0.45 },
+        { kind: 'Hippopotamus', count: 2, y: -0.24, rScale: 0.36 },
+        { kind: 'Fish', count: 4, y: -0.34, rScale: 0.48 }
       ].forEach((spec) => {
         const def = ANIMAL_DEFS.find(d => d.kind === spec.kind);
         if (!def) return;
         for (let k = 0; k < spec.count; k++) {
           const ang = (pIdx * 1.4) + (k / spec.count) * Math.PI * 2;
-          const r = p.r * (0.28 + (k % 2) * 0.25) * spec.rScale * 1.4;
+          const r = p.r * (0.16 + (k % 2) * 0.18) * spec.rScale;
           spawnAnimal(def, p.x + Math.cos(ang) * r, p.z + Math.sin(ang) * r, {
-            pondCenter: p, swimY: spec.y, orbitAngle: ang, orbitR: Math.max(1.8, r),
+            pondCenter: p, swimY: spec.y, orbitAngle: ang, orbitR: Math.max(1.2, r),
             orbitSpeed: spec.kind === 'Fish' ? 0.016 : 0.005
           });
         }
