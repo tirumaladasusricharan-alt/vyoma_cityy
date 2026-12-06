@@ -454,7 +454,7 @@
     localWorldGroup.visible = false;
     scene.add(localWorldGroup);
 
-    const surfGeo = new THREE.PlaneGeometry(80, 80, 72, 72);
+    const surfGeo = new THREE.PlaneGeometry(260, 260, 128, 128);
     surfGeo.rotateX(-Math.PI / 2);
     const sPos = surfGeo.attributes.position;
     const sCols = [];
@@ -462,13 +462,16 @@
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
       if (distCity < 32.0) return Math.max(0.06, base * Math.max(0, (distCity - 26) / 6.0));
-      return base;
+      const mtnFactor = Math.max(0, (distCity - 42.0) / 52.0);
+      const ridge = mtnFactor * (6.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 7.5 + Math.sin(x * 0.15 - z * 0.11) * 3.4);
+      return base + ridge;
     }
     for (let i = 0; i < sPos.count; i++) {
       const sx = sPos.getX(i), sz = sPos.getZ(i);
       const h = localHeight(sx, sz);
       sPos.setY(i, h);
-      const c = new THREE.Color(h < -0.15 ? 0xd6c28b : (h > 1.25 ? 0x64748b : 0x2d7a3e));
+      const colHex = h < -0.15 ? 0xd6c28b : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (h > 2.0 ? 0x1e5631 : 0x2d7a3e)));
+      const c = new THREE.Color(colHex);
       sCols.push(c.r, c.g, c.b);
     }
     surfGeo.setAttribute('color', new THREE.Float32BufferAttribute(sCols, 3));
@@ -477,12 +480,60 @@
     localWorldGroup.add(surfTerrain);
 
     const surfWater = new THREE.Mesh(
-      new THREE.PlaneGeometry(80, 80),
+      new THREE.PlaneGeometry(260, 260),
       new THREE.MeshStandardMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.76, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide })
     );
     surfWater.rotation.x = -Math.PI / 2;
     surfWater.position.y = -0.25;
     localWorldGroup.add(surfWater);
+
+    // Dense Outer Forests & Icy Mountain Peaks (removing flat horizon cutoff)
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.9 });
+    const leafDark = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 });
+    const leafPine = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
+    const trunkGeo = new THREE.CylinderGeometry(0.14, 0.22, 1.5, 6);
+    const pineGeo = new THREE.ConeGeometry(1.05, 2.6, 7);
+    const crownGeo = new THREE.DodecahedronGeometry(0.95, 0);
+    for (let i = 0; i < 140; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 33 + Math.random() * 72;
+      const fx = Math.cos(ang) * rad, fz = -6 + Math.sin(ang) * rad;
+      const fy = localHeight(fx, fz);
+      if (fy < 0.25 || fy > 8.2) continue;
+      const fg = new THREE.Group();
+      const sc = 0.85 + Math.random() * 0.75;
+      const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 0.75 * sc; trunk.scale.setScalar(sc);
+      fg.add(trunk);
+      if (fy > 2.2 || i % 2 === 0) {
+        const cone = new THREE.Mesh(pineGeo, fy > 4.2 ? snowMat : leafPine);
+        cone.position.y = 2.2 * sc; cone.scale.setScalar(sc);
+        fg.add(cone);
+      } else {
+        const crown = new THREE.Mesh(crownGeo, leafDark);
+        crown.position.y = 1.9 * sc; crown.scale.setScalar(sc);
+        fg.add(crown);
+      }
+      fg.position.set(fx, fy, fz);
+      localWorldGroup.add(fg);
+    }
+    for (let m = 0; m < 24; m++) {
+      const ang = (m / 24) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
+      const rad = 76 + Math.random() * 38;
+      const mx = Math.cos(ang) * rad, mz = -6 + Math.sin(ang) * rad;
+      const my = localHeight(mx, mz);
+      const mh = 12 + Math.random() * 14;
+      const mr = 7 + Math.random() * 5;
+      const mg = new THREE.Group();
+      const peak = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), iceMat);
+      peak.position.y = mh * 0.45;
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(mr * 0.52, mh * 0.46, 7), snowMat);
+      cap.position.y = mh * 0.72;
+      mg.add(peak, cap);
+      mg.position.set(mx, Math.max(-0.5, my - 1.2), mz);
+      localWorldGroup.add(mg);
+    }
 
     // Surface & seafloor rocks (strictly outside Vyoma City roads & buildings)
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
@@ -1786,7 +1837,7 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild') {
-            if (Math.abs(nx) > 37 || Math.abs(nz) > 37 || distCity < 25.5 || (!a.isBird && localHeight(nx, nz) < 0.04)) {
+            if (Math.abs(nx) > 105 || Math.abs(nz) > 105 || distCity < 25.5 || (!a.isBird && localHeight(nx, nz) < 0.04)) {
               a.vx *= -1; a.vz *= -1;
             } else {
               a.x = nx; a.z = nz;
@@ -2515,7 +2566,12 @@
       { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.38, h: 0.24, d: 0.18 },
       { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.24, h: 0.17, d: 0.14 },
       { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.42, h: 0.32, d: 0.22 },
+      { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.56, h: 0.38, d: 0.24 },
+      { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 0.78, h: 0.54, d: 0.44 },
+      { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 0.68, h: 0.42, d: 0.28 },
+      { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 1.05, h: 0.85, d: 0.56 },
       { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.36, h: 0.16, d: 0.52 },
+      { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.42, h: 0.18, d: 0.62 },
       // Aquatic Fishes & Marine Life
       { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.36, h: 0.16, d: 0.12 },
       { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.34, h: 0.15, d: 0.11 },
@@ -2626,13 +2682,13 @@
         }
       } else if (def.zone === 'wild') {
         let spawned = 0, tries = 0;
-        const targetCount = def.isBird ? 2 : 1;
-        while (spawned < targetCount && tries < 120) {
+        const targetCount = def.isBird ? 2 : 2;
+        while (spawned < targetCount && tries < 180) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 26.5 + Math.random() * 10.0;
+          const rad = 28.0 + Math.random() * 58.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
-          if (Math.abs(wx) < 37 && Math.abs(wz) < 37 && (def.isBird || localHeight(wx, wz) >= 0.06)) {
+          if (Math.abs(wx) < 100 && Math.abs(wz) < 100 && (def.isBird || localHeight(wx, wz) >= 0.08)) {
             spawnAnimal(def, wx, wz);
             spawned++;
           }
