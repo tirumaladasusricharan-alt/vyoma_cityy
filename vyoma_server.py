@@ -197,13 +197,15 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             "When two citizens talk to each other, let their distinct voices contrast naturally like two real souls sharing a moment in Vyoma City. "
             "Keep replies concise (1-2 vivid sentences), direct, and relevant—no stiff filler."
         )
+    recent_lines = " | ".join(ln for e in DIALOGUE_LOG[-4:] for ln in e.get("lines", []))
+    anti_repeat = f" Avoid repeating any phrasing from recent lines: [{recent_lines}]." if recent_lines else ""
     if listener != "Creator":
         user_prompt = (
-            f"The user asked both {speaker} and {listener}: '{topic}'. "
-            f"Return exactly 2 lines:\n{speaker}: <reply from {speaker}>\n{listener}: <reply from {listener}>"
+            f"The user asked both {speaker} and {listener}: '{topic}'.{anti_repeat} "
+            f"Return exactly 2 distinct lines:\n{speaker}: <reply from {speaker}>\n{listener}: <reply from {listener}>"
         )
     else:
-        user_prompt = f"User says: '{topic}'. Reply directly as '{speaker}: <reply>'."
+        user_prompt = f"User says: '{topic}'.{anti_repeat} Reply directly, uniquely, and in-character as '{speaker}: <reply>'."
 
     llm_reply = ask_groq(sys_prompt, user_prompt)
     if not llm_reply:
