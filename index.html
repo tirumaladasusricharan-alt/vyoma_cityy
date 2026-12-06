@@ -2475,9 +2475,10 @@
         appendChat(`✓ Created ${cnt} ${def.kind}${cnt > 1 ? 's' : ''} right in front of you!`, 'bot');
         return;
       }
-      if (cmd.includes('fish')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 2, species: 'Fish' }); appendChat('Spawned 10 Fish underwater!', 'bot'); }
-      else if (cmd.includes('dino') || cmd.includes('animal')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 8; i++) spawnOrganism({ stage: 3, species: 'Dinosaur' }); recolorPlanet(planetTemp); appendChat('Spawned 8 Dinosaurs on land!', 'bot'); }
-      else if (cmd.includes('plant') || cmd.includes('tree')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 3, species: 'Plant', color: 0x22c55e }); recolorPlanet(planetTemp); appendChat('Seeded plants — land is now turning green!', 'bot'); }
+      const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
+      if (!isAsk && cmd.includes('fish')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 2, species: 'Fish' }); appendChat('Spawned 10 Fish underwater!', 'bot'); }
+      else if (!isAsk && (cmd.includes('dino') || (cmd.includes('animal') && /\b(spawn|create|add|make)\b/i.test(cmd)))) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 8; i++) spawnOrganism({ stage: 3, species: 'Dinosaur' }); recolorPlanet(planetTemp); appendChat('Spawned 8 Dinosaurs on land!', 'bot'); }
+      else if (!isAsk && (cmd.includes('plant') || cmd.includes('tree')) && /\b(spawn|create|add|seed|plant|make)\b/i.test(cmd)) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 3, species: 'Plant', color: 0x22c55e }); recolorPlanet(planetTemp); appendChat('Seeded plants — land is now turning green!', 'bot'); }
       else if (cmd.includes('pyramid')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('pyramid', walkX - 3, walkZ - 5); appendChat('Built a 3D Pyramid on the surface!', 'bot'); }
       else if (cmd.includes('taj')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('taj', walkX + 3, walkZ - 6); appendChat('Built the 3D Taj Mahal on the surface!', 'bot'); }
       else if (cmd.includes('temple')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('temple', walkX, walkZ - 5); appendChat('Built a 3D Temple on the surface!', 'bot'); }

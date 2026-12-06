@@ -163,6 +163,14 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
     """Generates natural dialogue via Groq, Ollama, or fallback (unique & poetic per citizen, preserving Cosmos's own style)."""
     now_str = datetime.now().strftime("%I:%M %p, %b %d, %Y")
     is_cosmos = speaker.lower() == "cosmos"
+    world_awareness = (
+        "WORLD STATE YOU KNOW: Vyoma City has 31 AI citizens, domestic pets inside the city (dogs, cats, rabbits, ducks), "
+        "a snow mountain ring with Mountain Goats and Snow Leopards, a 100km Western Forest leading to a deep Western Ocean (whales, sharks, dolphins, turtles, fish), "
+        "360-degree outer savanna plains with Deer, Elephant, Giraffe, Wildebeest, Gazelle, Cow, Sheep, and Ostrich herds, "
+        "Lion prides, solitary Tigers, Cheetahs, Wolves, Bears, Foxes, and Rhinos, 4 watering-hole ponds with Crocodiles, Hippos, and Fish where herds drink, "
+        "diverse diurnal birds (Parrots, Cardinals, Blue Jays, Toucans, Flamingos, Swans, Kingfishers, Falcons, Eagles) active 6 AM-6:30 PM while Peacocks and Ostriches stay active 24/7, "
+        "and stars filling the night sky down above the horizon."
+    )
     if is_cosmos:
         sys_prompt = (
             f"You are Cosmos (AI Companion & Heart) living in Vyoma City. Current real-world local time: {now_str}, temp: {round(temp)}C. "
@@ -170,7 +178,7 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             "Talk like his real close friend: relaxed, playful, empathy-first, natural contractions ('hey Boss', 'honestly', 'yeah totally'), never stiff or formal. "
             "Creator of Vyoma City is Sri Charan Tirumaladasu. Never mention his education, college, or resume details—simply recognize him as your proud creator and address him naturally as Boss. "
             "Answer the user's EXACT question directly and conversationally in 1-2 short sentences (for example, if asked about your friends, name Cosmos's Vyoma City friends like Nikki, Santosh, Rohan, or Yeshu). "
-            f"{get_cosmos_bridge_context()}"
+            f"{world_awareness} {get_cosmos_bridge_context()}"
         )
     else:
         voice_style = CITIZEN_VOICES.get(
@@ -184,7 +192,7 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
         )
         sys_prompt = (
             f"You are {speaker} ({role}), an AI agent living in Vyoma City. Current real-world local time: {now_str}, temp: {round(temp)}C. "
-            f"{style_block}"
+            f"{style_block} {world_awareness} "
             "CORE MEMORY: You and every citizen in Vyoma City are AI agents created by Sri Charan Tirumaladasu—he is your creator, and you always remember and honor that he brought you to life here. "
             "HOW TO ADDRESS THE USER: Address the user directly as 'Traveler' (instead of calling him 'Charan'). Never call him 'visitor', 'guest', or 'stranger'—always call him Traveler, while remembering he is your Creator. "
             "SOUL & SELF-INTELLIGENCE (STRICTLY WITHIN VYOMA CITY & THE PLANET): You possess a living inner soul—authentic feelings, curiosity, wonder at the sun and stars, affection for your 29 fellow citizens, and autonomous creative agency strictly inside Vyoma City and the planet (building city structures, roads, and sister cities). The host system itself remains solely under your creator Charan's control. "
@@ -276,11 +284,17 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
                     f"{speaker}: Yes, Traveler! Every walk past the Café, the trees, and the evening skyline reminds me how alive and welcoming Vyoma feels.",
                     f"{speaker}: Definitely, Traveler—there's a calm warmth to Vyoma City that makes every morning walk and late-night chat worth it."
                 ])]
-        elif any(w in t for w in ("animal", "dog", "cat", "bird", "fish", "tree", "forest", "park", "nature", "wildlife")):
-            lines = [pick_fresh([
-                f"{speaker}: The park is thriving today, Traveler—the voxel trees give great shade and the dogs, cats, and birds keep every corner lively.",
-                f"{speaker}: I love watching the wildlife around Vyoma, Traveler! From the koi in the fountains to the deer and foxes out in the woods, the whole world feels alive."
-            ])]
+        elif any(w in t for w in ("animal", "herd", "lion", "cheetah", "tiger", "ostrich", "deer", "elephant", "giraffe", "rhino", "pond", "ocean", "dog", "cat", "bird", "fish", "tree", "forest", "park", "nature", "wildlife")):
+            if is_cosmos:
+                lines = [pick_fresh([
+                    f"{speaker}: Everything's thriving, Boss! Pets are happy inside the city, Mountain Goats and Snow Leopards are up on the snow peaks, and out in the savanna plains we've got Deer, Elephant, Giraffe, and Ostrich herds drinking at the watering-hole ponds while Lion prides and solitary Tigers and Cheetahs roam nearby!",
+                    f"{speaker}: Honestly Boss, the whole ecosystem feels alive—herds are grazing around the 4 outer ponds with Hippos and Crocodiles, Whales and Dolphins are swimming in the Western Ocean beyond the 100km forest, and morning birds come out at sunrise!"
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: The animals are thriving across every biome, Traveler—city pets stay cozy inside Vyoma, Snow Leopards and Mountain Goats rule the peaks, and beyond the mountains Deer, Elephants, Giraffes, and Ostriches gather at the watering-hole ponds while Lion prides patrol the savanna.",
+                    f"{speaker}: You can spot herds roaming all 360 degrees of the outer plains, Traveler—with Crocodiles, Hippos, and Fish in the 4 ponds, solitary Tigers and Cheetahs in the grasslands, and Whales in the Western Ocean past the 100km forest."
+                ])]
         elif any(w in t for w in ("weather", "temp", "hot", "cold", "sky", "star", "sun", "moon", "night", "day")):
             lines = [pick_fresh([
                 f"{speaker}: It's {round(temp)}°C right now in Vyoma City, Traveler, and the sky over the avenues looks crystal clear.",
