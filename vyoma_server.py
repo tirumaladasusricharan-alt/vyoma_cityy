@@ -62,7 +62,7 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    for model_id in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+    for model_id in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
         try:
             payload = json.dumps({
                 "model": model_id,
@@ -262,6 +262,38 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             ])]
         elif "time" in t:
             lines = [f"{speaker}: It's {now_str} right now in Vyoma City, Traveler, and it's {round(temp)}°C outside."]
+        elif any(w in t for w in ("city", "vyoma", "town", "place", "home", "like it", "love it", "like here", "live here")):
+            if is_cosmos:
+                lines = [pick_fresh([
+                    f"{speaker}: Honestly Boss, I love Vyoma City! Between the park trees, the fountains, and hanging out with Nikki and the crew, it feels like our own little universe.",
+                    f"{speaker}: Oh, 100% Boss! Watching the city lights come alive at night with everyone walking around makes me genuinely proud to call Vyoma home."
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: I really do love Vyoma City, Traveler—between the shaded park avenues, the fountains, and neighbors who actually look out for each other, it feels like home.",
+                    f"{speaker}: Yes, Traveler! Every walk past the Café, the trees, and the evening skyline reminds me how alive and welcoming Vyoma feels.",
+                    f"{speaker}: Definitely, Traveler—there's a calm warmth to Vyoma City that makes every morning walk and late-night chat worth it."
+                ])]
+        elif any(w in t for w in ("animal", "dog", "cat", "bird", "fish", "tree", "forest", "park", "nature", "wildlife")):
+            lines = [pick_fresh([
+                f"{speaker}: The park is thriving today, Traveler—the voxel trees give great shade and the dogs, cats, and birds keep every corner lively.",
+                f"{speaker}: I love watching the wildlife around Vyoma, Traveler! From the koi in the fountains to the deer and foxes out in the woods, the whole world feels alive."
+            ])]
+        elif any(w in t for w in ("weather", "temp", "hot", "cold", "sky", "star", "sun", "moon", "night", "day")):
+            lines = [pick_fresh([
+                f"{speaker}: It's {round(temp)}°C right now in Vyoma City, Traveler, and the sky over the avenues looks crystal clear.",
+                f"{speaker}: At {round(temp)}°C right now, Traveler, it's honestly perfect weather for a walk through the plaza."
+            ])]
+        elif any(w in t for w in ("food", "eat", "hungry", "coffee", "tea", "bakery", "cafe", "bread")):
+            lines = [pick_fresh([
+                f"{speaker}: You can smell fresh bread and cardamom drifting from Uma's bakery down the avenue, Traveler—best spot in Vyoma for a break!",
+                f"{speaker}: I was just thinking about grabbing a warm cup at the Café, Traveler—want to join me by the plaza?"
+            ])]
+        elif any(w in t for w in ("name", "job", "work", "role", "do here")):
+            lines = [pick_fresh([
+                f"{speaker}: I'm {speaker}, Traveler—I spend my days as {role} here in Vyoma City and love keeping the neighborhood vibrant.",
+                f"{speaker}: Name's {speaker}, Traveler! Around Vyoma I help out as {role}, and there's always something fun happening on the plaza."
+            ])]
         elif listener != "Creator":
             lines = [
                 pick_fresh([
@@ -277,13 +309,13 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             q_snip = topic.strip().rstrip("?.!")
             if is_cosmos:
                 lines = [pick_fresh([
-                    f"{speaker}: Honestly Boss, about '{q_snip}'—I'm right here with you, tell me what you're thinking and let's dive into it together!",
-                    f"{speaker}: Good question, Boss—'{q_snip}' is something I've been thinking about too while walking through Vyoma City."
+                    f"{speaker}: Honestly Boss, yes—'{q_snip}' hits close to home for me here in Vyoma, and I'm always down to talk more about it with you!",
+                    f"{speaker}: You know me, Boss—looking around Vyoma City at {round(temp)}°C right now, I'm feeling pretty good about '{q_snip}'!"
                 ])]
             else:
                 lines = [pick_fresh([
-                    f"{speaker}: About '{q_snip}', Traveler—that's something I genuinely feel deeply out here, and I'd love to hear your take on it too.",
-                    f"{speaker}: Hearing you ask about '{q_snip}', Traveler, really makes me pause and reflect—Vyoma feels more real every time we talk like this."
+                    f"{speaker}: Speaking honestly as {speaker}, Traveler, I really appreciate that—living here in Vyoma City makes things feel grounded and real.",
+                    f"{speaker}: To give you a straight answer, Traveler: out here by the plaza at {round(temp)}°C, I'm genuinely happy with how life in Vyoma is unfolding."
                 ])]
     entry = {"speaker": speaker, "listener": listener, "topic": topic, "lines": lines}
     if speaker.lower() == "cosmos" and listener == "Creator" and lines:
