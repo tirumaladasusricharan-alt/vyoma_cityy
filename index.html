@@ -471,10 +471,15 @@
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
       if (distCity < 32.0) return Math.max(0.06, base * Math.max(0, (distCity - 26) / 6.0));
-      // Himalayan-style icy mountain belt (52..112), then infinite flat plains beyond (112+)
+      // Himalayan-style icy mountain belt (52..112), then vast Ocean on East (x > 135) & flat Plains elsewhere (112+)
       if (distCity > 112.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 112.0) / 14.0);
-        return 0.65 + (base * 0.25) + plainBlend * 6.0;
+        const hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
+        if (x > 135.0) {
+          const seaDrop = Math.min(1.0, (x - 135.0) / 28.0);
+          return hPlain * (1.0 - seaDrop) - seaDrop * 3.4;
+        }
+        return hPlain;
       }
       const mtnEnvelope = distCity > 52.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 52.0) / 60.0)) * Math.PI) : 0;
       const ridge = mtnEnvelope * (9.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 8.5 + Math.sin(x * 0.15 - z * 0.11) * 3.8);
@@ -491,7 +496,30 @@
     }
     surfGeo.setAttribute('color', new THREE.Float32BufferAttribute(sCols, 3));
     surfGeo.computeVertexNormals();
-    const surfTerrain = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
+    // Procedural 128x128 Terrain Detail & Ocean Wave Bump Maps (AAA GTA V surface complexity, <4KB!)
+    const _tDetC = document.createElement('canvas'); _tDetC.width = 128; _tDetC.height = 128;
+    const _tDetX = _tDetC.getContext('2d');
+    _tDetX.fillStyle = '#d4d4d8'; _tDetX.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 420; i++) {
+      _tDetX.fillStyle = (i % 2 === 0) ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.16)';
+      _tDetX.fillRect((i * 37) % 126, (i * 53) % 126, 3, 2);
+    }
+    const _terrainDetailTex = new THREE.CanvasTexture(_tDetC);
+    _terrainDetailTex.wrapS = _terrainDetailTex.wrapT = THREE.RepeatWrapping;
+    _terrainDetailTex.repeat.set(48, 48);
+
+    const _wDetC = document.createElement('canvas'); _wDetC.width = 128; _wDetC.height = 128;
+    const _wDetX = _wDetC.getContext('2d');
+    _wDetX.fillStyle = '#808080'; _wDetX.fillRect(0, 0, 128, 128);
+    for (let y = 0; y < 128; y += 8) {
+      _wDetX.fillStyle = 'rgba(255,255,255,0.22)';
+      _wDetX.fillRect((y * 3) % 40, y, 68, 3);
+    }
+    const _waterWaveTex = new THREE.CanvasTexture(_wDetC);
+    _waterWaveTex.wrapS = _waterWaveTex.wrapT = THREE.RepeatWrapping;
+    _waterWaveTex.repeat.set(40, 40);
+
+    const surfTerrain = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({ vertexColors: true, map: _terrainDetailTex, bumpMap: _terrainDetailTex, bumpScale: 0.22, roughness: 0.86 }));
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
@@ -508,7 +536,7 @@
 
     const surfWater = new THREE.Mesh(
       new THREE.PlaneGeometry(900, 900),
-      new THREE.MeshStandardMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.76, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide })
+      new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.82, roughness: 0.08, metalness: 0.35, bumpMap: _waterWaveTex, bumpScale: 0.24, side: THREE.DoubleSide })
     );
     surfWater.rotation.x = -Math.PI / 2;
     surfWater.position.y = -0.25;
@@ -1961,7 +1989,7 @@
             } else {
               const nx = a.x + a.vx, nz = a.z + a.vz;
               const hNext = localHeight(nx, nz);
-              if (Math.abs(nx) > 165 || Math.abs(nz) > 165 || hNext > -0.35) {
+              if (Math.abs(nx) > 340 || Math.abs(nz) > 340 || hNext > -0.35) {
                 a.vx *= -1; a.vz *= -1;
               } else {
                 a.x = nx; a.z = nz;
@@ -1977,11 +2005,13 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
+            const minBound = a.isPredator ? 120.0 : 31.0;
             const gNext = groundY(nx, nz);
-            if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < 31.0 || (!a.isBird && (gNext < 0.08 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.75))) {
-              if (distCity < 31.0) {
+            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.15);
+            if (Math.abs(nx) > 360 || Math.abs(nz) > 360 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.08 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 0.72))) {
+              if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
-                a.vx = Math.cos(outAng) * 0.02; a.vz = Math.sin(outAng) * 0.02;
+                a.vx = Math.cos(outAng) * 0.025; a.vz = Math.sin(outAng) * 0.025;
                 a.x += a.vx; a.z += a.vz;
               } else {
                 a.vx *= -1; a.vz *= -1;
@@ -2017,6 +2047,8 @@
           if (a.tail && !a.isButterfly) a.tail.rotation.y = Math.sin(year * 0.18 + a.phase) * 0.32;
         }
       }
+      if (typeof _waterWaveTex !== 'undefined') { _waterWaveTex.offset.x += 0.0012; _waterWaveTex.offset.y += 0.0008; }
+      if (typeof window.updateOuterHerds === 'function' && (year % 2 === 0)) window.updateOuterHerds(year);
       if (year % 30 === 0) updateTelemetry();
     }
 
@@ -3026,18 +3058,27 @@
             ag.add(ear);
           }
         }
-        // Tapered Muscular Legs with Hooves/Paws
+        // 2-Segment Articulated Anatomical Legs (Muscular Thigh/Shoulder + Knee + Shin + Hoof/Paw)
         const legCoords = isGroundBird
           ? [[-def.d * 0.22, 0], [def.d * 0.22, 0]]
           : [[-def.d * 0.28, def.w * 0.28], [def.d * 0.28, def.w * 0.28], [-def.d * 0.28, -def.w * 0.28], [def.d * 0.28, -def.w * 0.28]];
-        const legH = bodyY * 0.95;
+        const legH = bodyY * 0.96;
         const legMat = isGroundBird ? beakMat : coatMat;
         for (const [lx, lz] of legCoords) {
-          const leg = new THREE.Mesh(uTaperCyl, legMat); leg.scale.set(def.d * 0.20, legH, def.d * 0.20);
-          leg.position.set(lx, legH * 0.5, lz);
-          const paw = new THREE.Mesh(uSph, isGroundBird ? beakMat : darkMat); paw.scale.set(def.d * 0.20, 0.06, def.d * 0.24);
-          paw.position.set(lx, 0.025, lz + 0.01);
-          ag.add(leg, paw);
+          if (!isGroundBird) {
+            const haunch = new THREE.Mesh(uSph, coatMat); haunch.scale.set(def.d * 0.28, legH * 0.42, def.d * 0.34);
+            haunch.position.set(lx * 0.92, bodyY - torsoH * 0.14, lz);
+            ag.add(haunch);
+          }
+          const upper = new THREE.Mesh(uTaperCyl, legMat); upper.scale.set(def.d * 0.20, legH * 0.54, def.d * 0.20);
+          upper.position.set(lx, legH * 0.72, lz); upper.rotation.x = lz > 0 ? 0.08 : -0.10;
+          const knee = new THREE.Mesh(uSph, legMat); knee.scale.setScalar(def.d * 0.16);
+          knee.position.set(lx, legH * 0.46, lz);
+          const lower = new THREE.Mesh(uTaperCyl, legMat); lower.scale.set(def.d * 0.15, legH * 0.48, def.d * 0.15);
+          lower.position.set(lx, legH * 0.23, lz); lower.rotation.x = lz > 0 ? -0.06 : 0.08;
+          const paw = new THREE.Mesh(uSph, isGroundBird ? beakMat : darkMat); paw.scale.set(def.d * 0.20, 0.06, def.d * 0.25);
+          paw.position.set(lx, 0.025, lz + 0.015);
+          ag.add(upper, knee, lower, paw);
         }
       }
       const startY = def.isBird ? (def.flyY || 3.5) : Math.max(0.04, groundY(ax, az));
@@ -3045,6 +3086,7 @@
       localLifeGroup.add(ag);
       cityAnimals.push({
         kind: def.kind, zone: def.zone, isBird: !!def.isBird, isHopper: !!def.isHopper,
+        isPredator: /Lion|Tiger|Cheetah|Wolf|Bear|Fox|Snow Leopard/.test(def.kind),
         halfLen: def.w * 0.35, flyY: def.flyY || 3.5, mesh: ag, tail, x: ax, z: az, phase: Math.random() * 6.28,
         vx: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022),
         vz: (Math.random() - 0.5) * (def.isBird ? 0.05 : 0.022)
@@ -3064,11 +3106,13 @@
         });
       } else if (def.zone === 'water') {
         let spawned = 0, tries = 0;
-        while (spawned < 3 && tries < 200) {
+        while (spawned < 4 && tries < 220) {
           tries++;
+          const inDeepOcean = (spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
           const rad = 33.5 + Math.random() * 24.0;
-          const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
+          const wx = inDeepOcean ? (160 + Math.random() * 150) : Math.cos(ang) * rad;
+          const wz = inDeepOcean ? (-210 + Math.random() * 420) : (-6 + Math.sin(ang) * rad);
           const hW = localHeight(wx, wz);
           if (hW < -0.45) {
             const swimY = def.surfaceSwim ? -0.26 : Math.max(hW + 0.24, -0.48 - Math.random() * 0.55);
@@ -3089,21 +3133,30 @@
           }
         }
       } else if (def.zone === 'wild') {
+        const isPredator = /Lion|Tiger|Cheetah|Wolf|Bear|Fox/.test(def.kind);
         let spawned = 0, tries = 0;
         const targetCount = 3;
-        while (spawned < targetCount && tries < 220) {
+        while (spawned < targetCount && tries < 280) {
           tries++;
           let wx, wz;
-          if (spawned >= 2) {
-            // Populate the 100km left-side Western Forest beyond the mountain range
-            wx = -120.0 - Math.random() * 190.0;
-            wz = -180.0 + Math.random() * 360.0;
+          if (isPredator || spawned >= 2) {
+            // Carnivores & outer wildlife spawn ONLY beyond the mountain ring (Outer Plains & Western Forest!)
+            const inWest = (Math.random() < 0.65);
+            if (inWest) {
+              wx = -126.0 - Math.random() * 195.0;
+              wz = -210.0 + Math.random() * 420.0;
+            } else {
+              const ang = Math.PI * (0.45 + Math.random() * 1.1);
+              const rad = 128.0 + Math.random() * 140.0;
+              wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
+            }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 33.0 + Math.random() * 24.0;
+            const rad = 33.0 + Math.random() * 20.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
-          if (Math.abs(wx) < 350 && Math.abs(wz) < 350 && (def.isBird || localHeight(wx, wz) >= 0.08)) {
+          const gy = groundY(wx, wz);
+          if (Math.abs(wx) < 350 && Math.abs(wz) < 350 && (def.isBird || (gy >= 0.10 && gy < 2.10))) {
             spawnAnimal(def, wx, wz);
             spawned++;
           }
@@ -3130,8 +3183,8 @@
         const ang = Math.random() * Math.PI * 2;
         const rad = 33.5 + Math.random() * 30;
         const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
-        const ty = localHeight(tx, tz);
-        if (ty >= 0.12 && ty <= 2.2 && Math.abs(localHeight(tx + 3, tz) - ty) < 0.45 && Math.abs(localHeight(tx, tz + 3) - ty) < 0.45) {
+        const ty = groundY(tx, tz);
+        if (ty >= 0.12 && ty <= 2.05 && Math.abs(groundY(tx + 3, tz) - ty) < 0.45 && Math.abs(groundY(tx, tz + 3) - ty) < 0.45) {
           hx = tx; hz = tz; found = true;
         }
       }
@@ -3141,7 +3194,8 @@
       for (let i = 0; i < herdSpec.count; i++) {
         const ax = hx + (Math.random() - 0.5) * herdSpec.spread;
         const az = hz + (Math.random() - 0.5) * herdSpec.spread;
-        if (localHeight(ax, az) >= 0.08) {
+        const ay = groundY(ax, az);
+        if (ay >= 0.08 && ay < 2.05) {
           spawnAnimal(def, ax, az);
           const spawned = cityAnimals[cityAnimals.length - 1];
           if (spawned) {
@@ -3151,6 +3205,90 @@
         }
       }
     });
+    // GPU-Instanced Massive Outer Plains Migration Herds (270 Wildebeest, Zebras & Gazelles beyond the mountains in 6 draw calls!)
+    const _outerHerds = [];
+    const _herdDummy = new THREE.Object3D();
+    [
+      { name: 'Wildebeest', count: 150, herds: 6, col: 0x475569, w: 1.38, h: 1.05, d: 0.56 },
+      { name: 'Zebra', count: 60, herds: 3, col: 0xe2e8f0, w: 1.35, h: 1.02, d: 0.52 },
+      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, w: 1.08, h: 0.88, d: 0.38 }
+    ].forEach((sp) => {
+      const bGeo = new THREE.SphereGeometry(0.5, 8, 6);
+      const hGeo = new THREE.ConeGeometry(0.24, 0.55, 6);
+      const bMat = new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.62, emissive: sp.col, emissiveIntensity: 0.07 });
+      const bInst = new THREE.InstancedMesh(bGeo, bMat, sp.count);
+      const hInst = new THREE.InstancedMesh(hGeo, bMat, sp.count);
+      const perHerd = Math.floor(sp.count / sp.herds);
+      const members = [];
+      for (let h = 0; h < sp.herds; h++) {
+        const ang = Math.PI * (0.48 + (h / sp.herds) * 1.04);
+        const rad = 136 + (h % 3) * 42;
+        const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
+        const moveAng = Math.random() * 6.28;
+        const hvx = Math.cos(moveAng) * 0.045, hvz = Math.sin(moveAng) * 0.045;
+        for (let m = 0; m < perHerd; m++) {
+          members.push({
+            x: cxH + (Math.random() - 0.5) * 24,
+            z: czH + (Math.random() - 0.5) * 24,
+            vx: hvx, vz: hvz, phase: Math.random() * 6.28
+          });
+        }
+      }
+      localWorldGroup.add(bInst, hInst);
+      _outerHerds.push({ sp, bInst, hInst, members });
+    });
+    window.updateOuterHerds = function (tick) {
+      for (let hi = 0; hi < _outerHerds.length; hi++) {
+        const { sp, bInst, hInst, members } = _outerHerds[hi];
+        for (let i = 0; i < members.length; i++) {
+          const m = members[i];
+          const nx = m.x + m.vx, nz = m.z + m.vz;
+          const dC = Math.hypot(nx, nz + 6);
+          const gy = groundY(nx, nz);
+          if (dC < 126 || dC > 340 || nx > 115 || gy < 0.14 || gy > 2.2) {
+            m.vx *= -1; m.vz *= -1;
+          } else {
+            m.x = nx; m.z = nz;
+          }
+          const yaw = Math.atan2(m.vx, m.vz);
+          const yBase = Math.max(0.14, groundY(m.x, m.z)) + sp.h * 0.52 + Math.abs(Math.sin(tick * 0.12 + m.phase)) * 0.06;
+          _herdDummy.position.set(m.x, yBase, m.z);
+          _herdDummy.rotation.set(0, yaw, 0);
+          _herdDummy.scale.set(sp.d, sp.h * 0.55, sp.w);
+          _herdDummy.updateMatrix();
+          bInst.setMatrixAt(i, _herdDummy.matrix);
+          _herdDummy.position.set(m.x + Math.sin(yaw) * sp.w * 0.48, yBase + sp.h * 0.18, m.z + Math.cos(yaw) * sp.w * 0.48);
+          _herdDummy.rotation.set(Math.PI / 3, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.7, sp.h * 0.55, sp.d * 0.7);
+          _herdDummy.updateMatrix();
+          hInst.setMatrixAt(i, _herdDummy.matrix);
+        }
+        bInst.instanceMatrix.needsUpdate = true;
+        hInst.instanceMatrix.needsUpdate = true;
+      }
+    };
+    window.updateOuterHerds(0);
+    // GPU-Instanced Plains Grass Tufts & Boulders (520 world details in 2 draw calls!)
+    const gTuftInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.18, 0.48, 5), new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 }), 400);
+    const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
+    for (let i = 0; i < 400; i++) {
+      const ang = Math.random() * 6.28, rad = 32 + Math.random() * 260;
+      const gx = Math.cos(ang) * rad, gz = -6 + Math.sin(ang) * rad, gy = groundY(gx, gz);
+      _herdDummy.position.set(gx, gy >= 0.1 ? gy + 0.18 : -50, gz);
+      _herdDummy.rotation.set(0, Math.random() * 6.28, 0);
+      _herdDummy.scale.setScalar(0.7 + Math.random() * 0.9);
+      _herdDummy.updateMatrix();
+      gTuftInst.setMatrixAt(i, _herdDummy.matrix);
+      if (i < 120) {
+        const rx = Math.cos(ang + 1.2) * (35 + Math.random() * 200), rz = -6 + Math.sin(ang + 1.2) * (35 + Math.random() * 200), ry = groundY(rx, rz);
+        _herdDummy.position.set(rx, ry >= 0.05 ? ry + 0.12 : -50, rz);
+        _herdDummy.scale.set(0.8 + Math.random(), 0.5 + Math.random() * 0.8, 0.8 + Math.random());
+        _herdDummy.updateMatrix();
+        rockInst.setMatrixAt(i, _herdDummy.matrix);
+      }
+    }
+    gTuftInst.instanceMatrix.needsUpdate = true; rockInst.instanceMatrix.needsUpdate = true;
+    localWorldGroup.add(gTuftInst, rockInst);
     const skySun = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
     const skyMoon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     const moonHalo = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 32), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false }));
