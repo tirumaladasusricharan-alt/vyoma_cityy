@@ -335,8 +335,8 @@
     const starGeo = new THREE.BufferGeometry();
     const starPos = [];
     for (let i = 0; i < 1400; i++) {
-      const r = 420 + Math.random() * 80, t = Math.random() * Math.PI * 2, p = Math.acos(Math.random());
-      starPos.push(r * Math.sin(p) * Math.cos(t), Math.max(45, r * Math.cos(p)), r * Math.sin(p) * Math.sin(t));
+      const r = 420 + Math.random() * 80, t = Math.random() * Math.PI * 2, p = Math.acos(0.28 + Math.random() * 0.72);
+      starPos.push(r * Math.sin(p) * Math.cos(t), r * Math.cos(p), r * Math.sin(p) * Math.sin(t));
     }
     starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
     const starPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf8fafc, map: starTex, size: 3.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.94, depthWrite: false }));
@@ -524,14 +524,16 @@
         const fx = inWestForest ? (-116 - Math.random() * 270) : (Math.cos(Math.random() * 6.28) * (34 + Math.random() * 34));
         const fz = inWestForest ? (-210 + Math.random() * 420) : (-6 + Math.sin(Math.random() * 6.28) * (34 + Math.random() * 34));
         const fy = localHeight(fx, fz);
-        if (fy < 0.2 || fy > 7.8) continue;
+        const slopeX = Math.abs(localHeight(fx + 3, fz) - fy);
+        const slopeZ = Math.abs(localHeight(fx, fz + 3) - fy);
+        if (fy < 0.25 || fy > 3.6 || slopeX > 1.0 || slopeZ > 1.0) continue;
         const sc = 0.9 + Math.random() * 0.95;
-        dummyObj.position.set(fx, fy + 0.9 * sc, fz);
+        dummyObj.position.set(fx, fy - 0.35 + 0.9 * sc, fz);
         dummyObj.rotation.set(0, Math.random() * 6.28, 0);
         dummyObj.scale.setScalar(sc);
         dummyObj.updateMatrix();
         tInst.setMatrixAt(placed, dummyObj.matrix);
-        dummyObj.position.set(fx, fy + sp.cy * sc, fz);
+        dummyObj.position.set(fx, fy - 0.35 + sp.cy * sc, fz);
         dummyObj.updateMatrix();
         cInst.setMatrixAt(placed, dummyObj.matrix);
         placed++;
@@ -771,48 +773,45 @@
           cross.scale.set(0.06, 0.06, 0.02); cross.position.set(0.04, 0.46, 0.092);
           g.add(cross);
         }
-        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.022, 0.25, 8), shirtMat); armL.position.set(-0.152, 0.43, 0); armL.rotation.z = 0.10;
-        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.022, 0.25, 8), shirtMat); armR.position.set(0.152, 0.43, 0); armR.rotation.z = -0.10;
-        const handL = new THREE.Mesh(geoSphere, skin); handL.scale.set(0.024, 0.032, 0.020); handL.position.set(-0.165, 0.295, 0.01);
-        const handR = new THREE.Mesh(geoSphere, skin); handR.scale.set(0.024, 0.032, 0.020); handR.position.set(0.165, 0.295, 0.01);
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.042, 0.07, 8), skin); neck.position.y = 0.62;
-        // Complex Sculpted Human Face + Procedural Facial Texture (eyes, irises, brows, nose shadow, lips)
+        const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.25, 8), shirtMat); armL.position.set(-0.130, 0.425, 0); armL.rotation.z = -0.06;
+        const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.024, 0.25, 8), shirtMat); armR.position.set(0.130, 0.425, 0); armR.rotation.z = 0.06;
+        const shL = new THREE.Mesh(geoSphere, shirtMat); shL.scale.setScalar(0.036); shL.position.set(-0.118, 0.54, 0);
+        const shR = new THREE.Mesh(geoSphere, shirtMat); shR.scale.setScalar(0.036); shR.position.set(0.118, 0.54, 0);
+        const handL = new THREE.Mesh(geoSphere, skin); handL.scale.set(0.024, 0.030, 0.022); handL.position.set(-0.122, 0.295, 0.01);
+        const handR = new THREE.Mesh(geoSphere, skin); handR.scale.set(0.024, 0.030, 0.022); handR.position.set(0.122, 0.295, 0.01);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.07, 8), skin); neck.position.y = 0.62;
+        // High-Craft Painted Facial Texture + Smooth Natural Head (zero detached blocks or harsh bars!)
         if (!window._humanFaceTex) {
-          const fc = document.createElement('canvas'); fc.width = 128; fc.height = 128;
+          const fc = document.createElement('canvas'); fc.width = 256; fc.height = 256;
           const fx = fc.getContext('2d');
-          fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, 128, 128);
-          // Soft cheek blush & nose shading
-          fx.fillStyle = 'rgba(220,120,110,0.16)';
-          fx.beginPath(); fx.arc(38, 76, 14, 0, 6.28); fx.arc(90, 76, 14, 0, 6.28); fx.fill();
-          // Eyebrows
-          fx.strokeStyle = '#292524'; fx.lineWidth = 4; fx.lineCap = 'round';
-          fx.beginPath(); fx.moveTo(32, 46); fx.quadraticCurveTo(44, 41, 54, 45); fx.stroke();
-          fx.beginPath(); fx.moveTo(74, 45); fx.quadraticCurveTo(84, 41, 96, 46); fx.stroke();
-          // Realistic Eyes (sclera, iris, pupil, catchlight)
-          for (const ex of [43, 85]) {
-            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.ellipse(ex, 58, 9, 6, 0, 0, 6.28); fx.fill();
-            fx.fillStyle = '#334155'; fx.beginPath(); fx.arc(ex, 58, 4.5, 0, 6.28); fx.fill();
-            fx.fillStyle = '#020617'; fx.beginPath(); fx.arc(ex, 58, 2.4, 0, 6.28); fx.fill();
-            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.arc(ex - 1.5, 56.5, 1.2, 0, 6.28); fx.fill();
+          fx.fillStyle = '#ffffff'; fx.fillRect(0, 0, 256, 256);
+          // Soft cheek & nose-bridge shading
+          fx.fillStyle = 'rgba(225,130,115,0.18)';
+          fx.beginPath(); fx.arc(82, 148, 24, 0, 6.28); fx.arc(174, 148, 24, 0, 6.28); fx.fill();
+          fx.fillStyle = 'rgba(180,120,95,0.22)';
+          fx.beginPath(); fx.ellipse(128, 138, 10, 22, 0, 0, 6.28); fx.fill();
+          // Natural arched eyebrows
+          fx.strokeStyle = '#292524'; fx.lineWidth = 6; fx.lineCap = 'round';
+          fx.beginPath(); fx.moveTo(68, 96); fx.quadraticCurveTo(92, 86, 112, 95); fx.stroke();
+          fx.beginPath(); fx.moveTo(144, 95); fx.quadraticCurveTo(164, 86, 188, 96); fx.stroke();
+          // Expressive Eyes (sclera, iris, pupil, catchlight)
+          for (const ex of [90, 166]) {
+            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.ellipse(ex, 118, 16, 10, 0, 0, 6.28); fx.fill();
+            fx.fillStyle = '#334155'; fx.beginPath(); fx.arc(ex, 118, 8.5, 0, 6.28); fx.fill();
+            fx.fillStyle = '#020617'; fx.beginPath(); fx.arc(ex, 118, 4.5, 0, 6.28); fx.fill();
+            fx.fillStyle = '#ffffff'; fx.beginPath(); fx.arc(ex - 2.5, 115, 2.2, 0, 6.28); fx.fill();
           }
-          // Warm smile
-          fx.strokeStyle = '#9f1239'; fx.lineWidth = 3.2;
-          fx.beginPath(); fx.moveTo(50, 88); fx.quadraticCurveTo(64, 96, 78, 88); fx.stroke();
+          // Soft natural lips & smile
+          fx.strokeStyle = '#be185d'; fx.lineWidth = 5;
+          fx.beginPath(); fx.moveTo(104, 174); fx.quadraticCurveTo(128, 186, 152, 174); fx.stroke();
           window._humanFaceTex = new THREE.CanvasTexture(fc);
         }
-        const faceMat = new THREE.MeshStandardMaterial({ color: skinCol, map: window._humanFaceTex, roughness: 0.6 });
-        const head = new THREE.Mesh(geoSphere, faceMat); head.scale.set(0.088, 0.098, 0.088); head.rotation.y = -Math.PI / 2; head.position.y = 0.74;
-        const jaw = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.10, 10), skin); jaw.rotation.x = Math.PI; jaw.scale.set(0.95, 1.0, 0.84); jaw.position.set(0, 0.675, 0.005);
-        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.042, 6), skin); nose.rotation.x = Math.PI / 2.4; nose.position.set(0, 0.722, 0.090);
-        for (const side of [-1, 1]) {
-          const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.036, 6), skin);
-          ear.position.set(side * 0.088, 0.732, -0.004);
-          g.add(ear);
-        }
-        const hairCrown = new THREE.Mesh(geoSphere, hair); hairCrown.scale.set(0.100, 0.074, 0.098); hairCrown.position.set(0, 0.805, -0.008);
+        const faceMat = new THREE.MeshStandardMaterial({ color: skinCol, map: window._humanFaceTex, roughness: 0.55, emissive: skinCol, emissiveIntensity: 0.14 });
+        const head = new THREE.Mesh(geoSphere, faceMat); head.scale.set(0.092, 0.108, 0.092); head.rotation.y = -Math.PI / 2; head.position.y = 0.74;
+        const hairCrown = new THREE.Mesh(geoSphere, hair); hairCrown.scale.set(0.100, 0.076, 0.098); hairCrown.position.set(0, 0.805, -0.008);
         const hairBack = new THREE.Mesh(new THREE.CylinderGeometry(0.090, 0.084, 0.12, 10), hair); hairBack.position.set(0, 0.745, -0.030);
         const hairTop = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.096, 0.055, 10), hair); hairTop.position.set(0, 0.825, -0.004);
-        g.add(handL, handR, jaw, nose, hairCrown, hairBack);
+        g.add(shL, shR, handL, handR, hairCrown, hairBack);
         if (gender === 'female') {
           const longHair = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.112, 0.26, 8), hair);
           longHair.position.set(0, 0.66, -0.055);
@@ -820,10 +819,10 @@
         }
         if (profile.glasses) {
           const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.15, 6), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
-          gl.rotation.z = Math.PI / 2; gl.position.set(0, 0.742, 0.094);
+          gl.rotation.z = Math.PI / 2; gl.position.set(0, 0.744, 0.092);
           g.add(gl);
         }
-        const mouth = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.032, 6), mouthMat); mouth.name = 'mouth'; mouth.rotation.z = Math.PI / 2; mouth.position.set(0, 0.678, 0.082);
+        const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 6), mouthMat); mouth.name = 'mouth'; mouth.scale.set(2.2, 0.5, 0.4); mouth.position.set(0, 0.680, 0.082);
 
         g.add(legL, legR, torso, armL, armR, neck, head, hairTop, mouth);
 
