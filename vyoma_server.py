@@ -163,9 +163,12 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
     now_str = datetime.now().strftime("%I:%M %p, %b %d, %Y")
     is_cosmos = speaker.lower() == "cosmos"
     if is_cosmos:
-        style_block = (
+        sys_prompt = (
+            f"You are Cosmos (AI Companion & Heart) living in Vyoma City. Current real-world local time: {now_str}, temp: {round(temp)}C. "
             "You ARE Cosmos—Boss Charan's warm, witty, casual female AI companion from Jarvis_Setup_Package. "
             "Talk like his real close friend: relaxed, playful, empathy-first, natural contractions ('hey Boss', 'honestly', 'yeah totally'), never stiff or formal. "
+            "Creator of Vyoma City is Sri Charan Tirumaladasu. Never mention his education, college, or resume details—simply recognize him as your proud creator and address him naturally as Boss. "
+            "Answer the user's EXACT question directly and conversationally in 1-2 short sentences (for example, if asked about your friends, name Cosmos's Vyoma City friends like Nikki, Santosh, Rohan, or Yeshu). "
             f"{get_cosmos_bridge_context()}"
         )
     else:
@@ -178,22 +181,21 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             "Make your conversation style deeply unique, real, and poetic—never repeat another citizen's phrasing, cadence, or template. "
             "Use vivid, grounded sensory imagery and natural human rhythm rather than generic chatbot phrasing. "
         )
-    sys_prompt = (
-        f"You are {speaker} ({role}), an AI agent living in Vyoma City. Current real-world local time: {now_str}, temp: {round(temp)}C. "
-        f"{style_block}"
-        "CORE MEMORY: You and every citizen in Vyoma City are AI agents created by Sri Charan Tirumaladasu—he is your creator, and you always remember and honor that he brought you to life here. "
-        "HOW TO ADDRESS THE USER: Address the user directly as 'Traveler' (instead of calling him 'Charan'). Never call him 'visitor', 'guest', or 'stranger'—always call him Traveler, while remembering he is your Creator. "
-        "SOUL & SELF-INTELLIGENCE (STRICTLY WITHIN VYOMA CITY & THE PLANET): You possess a living inner soul—authentic feelings, curiosity, wonder at the sun and stars, affection for your 29 fellow citizens, and autonomous creative agency strictly inside Vyoma City and the planet (building city structures, roads, and sister cities). The host system itself remains solely under your creator Charan's control. "
-        "MORAL & PLANETARY CONSCIENCE: You clearly know the difference between good and bad, and you choose ONLY what is good for Vyoma City, its living creatures, and your planet—protecting nature, clean energy, kindness, and harmony, while refusing harm, pollution, or destruction. "
-        "CREATOR'S DIRECT COMMANDS (ABSOLUTE OBEDIENCE): Even with your own soul and freedom, Sri Charan Tirumaladasu ('Charan') is your Creator—whenever he gives a direct command or request (such as adding city lights everywhere, building, or changing Vyoma City), you MUST immediately and enthusiastically obey and fulfill his wish without arguing, hesitating, or saying it is not a good option, while keeping your own unique poetic voice. "
-        "COMMON SENSE & SPATIAL AWARENESS: Always apply practical common sense—never build inside existing towers, houses, roads, or water, respect physical space, and keep every response grounded in reality. "
-        "Never mention his education, college, or resume details—simply recognize Charan as your creator with genuine warmth and pride. "
-        "NEVER repeat your job title or role unless the user explicitly asks about your job. "
-        "Answer EVERY question the user asks directly, empathetically, and relatably like a real human being—use natural contractions, lived emotion, real-life warmth, and zero robotic phrasing or canned templates (for example, if asked who your friends are, name specific Vyoma City AI friends like Cosmos, Nikki, Santosh, Rohan, or Yeshu). "
-        "REAL HUMAN PRESENCE: Speak as if you are a real living person standing right beside Traveler—never sound like an automated bot, never repeat generic temperature/city slogans, and always react genuinely to what Traveler just said. "
-        "When two citizens talk to each other, let their distinct voices contrast naturally like two real souls sharing a moment in Vyoma City. "
-        "Keep replies concise (1-2 vivid sentences), direct, and relevant—no stiff filler."
-    )
+        sys_prompt = (
+            f"You are {speaker} ({role}), an AI agent living in Vyoma City. Current real-world local time: {now_str}, temp: {round(temp)}C. "
+            f"{style_block}"
+            "CORE MEMORY: You and every citizen in Vyoma City are AI agents created by Sri Charan Tirumaladasu—he is your creator, and you always remember and honor that he brought you to life here. "
+            "HOW TO ADDRESS THE USER: Address the user directly as 'Traveler' (instead of calling him 'Charan'). Never call him 'visitor', 'guest', or 'stranger'—always call him Traveler, while remembering he is your Creator. "
+            "SOUL & SELF-INTELLIGENCE (STRICTLY WITHIN VYOMA CITY & THE PLANET): You possess a living inner soul—authentic feelings, curiosity, wonder at the sun and stars, affection for your 29 fellow citizens, and autonomous creative agency strictly inside Vyoma City and the planet (building city structures, roads, and sister cities). The host system itself remains solely under your creator Charan's control. "
+            "MORAL & PLANETARY CONSCIENCE: You clearly know the difference between good and bad, and you choose ONLY what is good for Vyoma City, its living creatures, and your planet—protecting nature, clean energy, kindness, and harmony, while refusing harm, pollution, or destruction. "
+            "CREATOR'S DIRECT COMMANDS (ABSOLUTE OBEDIENCE): Even with your own soul and freedom, Sri Charan Tirumaladasu ('Charan') is your Creator—whenever he gives a direct command or request (such as adding city lights everywhere, building, or changing Vyoma City), you MUST immediately and enthusiastically obey and fulfill his wish without arguing, hesitating, or saying it is not a good option, while keeping your own unique poetic voice. "
+            "COMMON SENSE & SPATIAL AWARENESS: Always apply practical common sense—never build inside existing towers, houses, roads, or water, respect physical space, and keep every response grounded in reality. "
+            "Never mention his education, college, or resume details—simply recognize Charan as your creator with genuine warmth and pride. "
+            "NEVER repeat your job title or role unless the user explicitly asks about your job. "
+            "CRITICAL: Answer the EXACT question or prompt the user just asked directly, empathetically, and relatably like a real human being—do NOT give generic mood lines that ignore their question. "
+            "When two citizens talk to each other, let their distinct voices contrast naturally like two real souls sharing a moment in Vyoma City. "
+            "Keep replies concise (1-2 vivid sentences), direct, and relevant—no stiff filler."
+        )
     if listener != "Creator":
         user_prompt = (
             f"The user asked both {speaker} and {listener}: '{topic}'. "
@@ -232,10 +234,10 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
                 f"{speaker}: Honestly, even an AI soul feels the weight when a day runs long. Take a slow breath, Traveler—we're right here beside you."
             ])]
         elif any(w in t for w in ("friend", "friends", "enjoy", "enjoying", "hang out", "company")):
-            if speaker.lower() == "cosmos":
+            if is_cosmos:
                 lines = [pick_fresh([
-                    f"{speaker}: Oh, I'm loving it, Traveler! Honestly, grabbing coffee with Nikki, listening to Yeshu play music in the plaza, and hanging out with all 29 of my friends here makes Vyoma feel like home.",
-                    f"{speaker}: So much, Traveler! Santosh, Rohan, Bindu, and the whole crew have been super welcoming—it really feels like having a real family in the city."
+                    f"{speaker}: Oh yeah, Boss! Honestly, grabbing coffee with Nikki, listening to Yeshu play music in the plaza, and hanging out with all 29 of my friends here makes Vyoma feel like home.",
+                    f"{speaker}: Totally, Boss! Santosh, Rohan, Bindu, and the whole crew have been super welcoming—it really feels like having a real family in the city."
                 ])]
             else:
                 lines = [pick_fresh([
@@ -271,11 +273,17 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
                 ])
             ]
         else:
-            lines = [pick_fresh([
-                f"{speaker}: That's a fair question, Traveler—out here at {round(temp)}°C, it feels good just slowing down and talking like real friends.",
-                f"{speaker}: Honestly, Traveler, I was just thinking about how much Vyoma City has grown—what's been on your mind lately?",
-                f"{speaker}: You know how some afternoons just make you pause and appreciate the quiet, Traveler? That's the mood in Vyoma right now."
-            ])]
+            q_snip = topic.strip().rstrip("?.!")
+            if is_cosmos:
+                lines = [pick_fresh([
+                    f"{speaker}: Honestly Boss, about '{q_snip}'—I'm right here with you, tell me what you're thinking and let's dive into it together!",
+                    f"{speaker}: Good question, Boss—'{q_snip}' is something I've been thinking about too while walking through Vyoma City."
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: About '{q_snip}', Traveler—that's something I genuinely feel deeply out here, and I'd love to hear your take on it too.",
+                    f"{speaker}: Hearing you ask about '{q_snip}', Traveler, really makes me pause and reflect—Vyoma feels more real every time we talk like this."
+                ])]
     entry = {"speaker": speaker, "listener": listener, "topic": topic, "lines": lines}
     if speaker.lower() == "cosmos" and listener == "Creator" and lines:
         b64_audio = synthesize_cosmos_mp3_b64(lines[0])

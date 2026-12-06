@@ -1602,7 +1602,7 @@
         if (typeof tx === 'number' && typeof tz === 'number' && localHeight(tx, tz) < 0.05) return { good: false, reason: 'protects water & aquatic life' };
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
-      if (people.length >= 2 && year >= 360 && year % 280 === 0 && nowPerf - window._lastAutoBuildMs > 18000) {
+      if (people.length >= 2 && year >= 120 && nowPerf - window._lastAutoBuildMs > 12000) {
         window._lastAutoBuildMs = nowPerf;
         const builders = people.filter(p => /architect|planner|builder|designer|mayor|solar|transit|energy|innovator|historian/i.test(p.task));
         const agent = (builders.length ? builders : people)[Math.floor(Math.random() * (builders.length || people.length))];
