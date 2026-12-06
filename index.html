@@ -585,11 +585,11 @@
     // GPU-Instanced Outer Forests (5 Smooth Sculpted GTA V Tree Species in 15 draw calls!)
     const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 1.9, 8);
     const treeSpecies = [
-      { trunk: window._pixBarkMat, geo: new THREE.IcosahedronGeometry(1.32, 1), topGeo: new THREE.IcosahedronGeometry(0.88, 1), mat: window._pixLeafMats.oak, cy: 2.35, topCy: 3.18, count: 110 },   // Oak/Banyan
-      { trunk: window._pixBarkMat, geo: new THREE.ConeGeometry(1.18, 1.95, 10), topGeo: new THREE.ConeGeometry(0.82, 1.65, 10), mat: window._pixLeafMats.pine, cy: 2.15, topCy: 3.15, count: 110 },  // Cedar/Pine
-      { trunk: window._pixBarkMat, geo: new THREE.IcosahedronGeometry(1.18, 1), topGeo: new THREE.IcosahedronGeometry(0.78, 1), mat: window._pixLeafMats.maple, cy: 2.25, topCy: 3.05, count: 70 },  // Autumn Maple
-      { trunk: window._pixBirchMat, geo: new THREE.IcosahedronGeometry(1.02, 1), topGeo: new THREE.IcosahedronGeometry(0.68, 1), mat: window._pixLeafMats.birch, cy: 2.25, topCy: 3.05, count: 70 }, // Silver Birch
-      { trunk: window._pixBarkMat, geo: new THREE.ConeGeometry(1.45, 0.65, 10), topGeo: new THREE.IcosahedronGeometry(0.75, 1), mat: window._pixLeafMats.palm, cy: 2.60, topCy: 2.92, count: 60 }    // Coastal Palm
+      { trunk: window._pixBarkMat, geo: new THREE.IcosahedronGeometry(1.32, 1), topGeo: new THREE.IcosahedronGeometry(0.88, 1), mat: window._pixLeafMats.oak, cy: 2.35, topCy: 3.18, count: 180 },   // Oak/Banyan
+      { trunk: window._pixBarkMat, geo: new THREE.ConeGeometry(1.18, 1.95, 10), topGeo: new THREE.ConeGeometry(0.82, 1.65, 10), mat: window._pixLeafMats.pine, cy: 2.15, topCy: 3.15, count: 180 },  // Cedar/Pine
+      { trunk: window._pixBarkMat, geo: new THREE.IcosahedronGeometry(1.18, 1), topGeo: new THREE.IcosahedronGeometry(0.78, 1), mat: window._pixLeafMats.maple, cy: 2.25, topCy: 3.05, count: 110 },  // Autumn Maple
+      { trunk: window._pixBirchMat, geo: new THREE.IcosahedronGeometry(1.02, 1), topGeo: new THREE.IcosahedronGeometry(0.68, 1), mat: window._pixLeafMats.birch, cy: 2.25, topCy: 3.05, count: 110 }, // Silver Birch
+      { trunk: window._pixBarkMat, geo: new THREE.ConeGeometry(1.45, 0.65, 10), topGeo: new THREE.IcosahedronGeometry(0.75, 1), mat: window._pixLeafMats.palm, cy: 2.60, topCy: 2.92, count: 90 }    // Coastal Palm
     ];
     const dummyObj = new THREE.Object3D();
     treeSpecies.forEach((sp) => {
@@ -599,13 +599,20 @@
       let placed = 0, tries = 0;
       while (placed < sp.count && tries < sp.count * 6) {
         tries++;
-        const inWestForest = (placed % 3 !== 0); // 67% in vast left-side forest after mountains!
-        const fx = inWestForest ? (-116 - Math.random() * 270) : (Math.cos(Math.random() * 6.28) * (34 + Math.random() * 34));
-        const fz = inWestForest ? (-210 + Math.random() * 420) : (-6 + Math.sin(Math.random() * 6.28) * (34 + Math.random() * 34));
+        let fx, fz;
+        if (placed % 4 === 0) {
+          const ang = Math.random() * 6.28, rad = 34 + Math.random() * 22;
+          fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
+        } else {
+          // Outer Forests & Plains Groves beyond the mountains (West, North & South plains)
+          const ang = Math.PI * (0.45 + Math.random() * 1.1);
+          const rad = 128 + Math.random() * 145;
+          fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
+        }
         const fy = groundY(fx, fz);
         const slopeX = Math.abs(groundY(fx + 3, fz) - fy);
         const slopeZ = Math.abs(groundY(fx, fz + 3) - fy);
-        if (fy < 0.25 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
+        if (fx > 118 || fy < 0.20 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
         const sc = 0.9 + Math.random() * 0.95;
         dummyObj.position.set(fx, fy - 0.60 + 0.95 * sc, fz);
         dummyObj.rotation.set(0, Math.floor(Math.random() * 4) * (Math.PI / 2), 0);
@@ -3213,19 +3220,21 @@
         }
       }
     });
-    // GPU-Instanced Massive Outer Plains Migration Herds (270 Wildebeest, Zebras & Gazelles beyond the mountains in 6 draw calls!)
+    // GPU-Instanced Massive Outer Plains Migration Herds (270 Wildebeest, Zebras & Gazelles with real torsos, heads & 4 grounded legs in 9 draw calls!)
     const _outerHerds = [];
     const _herdDummy = new THREE.Object3D();
     [
-      { name: 'Wildebeest', count: 150, herds: 6, col: 0x475569, w: 1.38, h: 1.05, d: 0.56 },
-      { name: 'Zebra', count: 60, herds: 3, col: 0xe2e8f0, w: 1.35, h: 1.02, d: 0.52 },
-      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, w: 1.08, h: 0.88, d: 0.38 }
+      { name: 'Wildebeest', count: 150, herds: 6, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.56 },
+      { name: 'Zebra', count: 60, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.52 },
+      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.38 }
     ].forEach((sp) => {
-      const bGeo = new THREE.SphereGeometry(0.5, 8, 6);
-      const hGeo = new THREE.ConeGeometry(0.24, 0.55, 6);
-      const bMat = new THREE.MeshStandardMaterial({ color: sp.col, roughness: 0.62, emissive: sp.col, emissiveIntensity: 0.07 });
+      const bGeo = window._bioTorsoGeo;
+      const hGeo = new THREE.SphereGeometry(0.5, 8, 6);
+      const lGeo = new THREE.CylinderGeometry(0.5, 0.35, 1, 6);
+      const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
       const bInst = new THREE.InstancedMesh(bGeo, bMat, sp.count);
       const hInst = new THREE.InstancedMesh(hGeo, bMat, sp.count);
+      const lInst = new THREE.InstancedMesh(lGeo, bMat, sp.count * 4);
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
@@ -3242,12 +3251,13 @@
           });
         }
       }
-      localWorldGroup.add(bInst, hInst);
-      _outerHerds.push({ sp, bInst, hInst, members });
+      localWorldGroup.add(bInst, hInst, lInst);
+      _outerHerds.push({ sp, bInst, hInst, lInst, members });
     });
     window.updateOuterHerds = function (tick) {
       for (let hi = 0; hi < _outerHerds.length; hi++) {
-        const { sp, bInst, hInst, members } = _outerHerds[hi];
+        const { sp, bInst, hInst, lInst, members } = _outerHerds[hi];
+        const legH = sp.h * 0.52;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
           const nx = m.x + m.vx, nz = m.z + m.vz;
@@ -3258,21 +3268,34 @@
           } else {
             m.x = nx; m.z = nz;
           }
-          const yaw = Math.atan2(m.vx, m.vz);
-          const yBase = Math.max(0.14, groundY(m.x, m.z)) + sp.h * 0.52 + Math.abs(Math.sin(tick * 0.12 + m.phase)) * 0.06;
-          _herdDummy.position.set(m.x, yBase, m.z);
-          _herdDummy.rotation.set(0, yaw, 0);
-          _herdDummy.scale.set(sp.d, sp.h * 0.55, sp.w);
+          const yaw = Math.atan2(m.vx, m.vz), sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          const gFloor = Math.max(0.14, groundY(m.x, m.z));
+          const yBody = gFloor + legH;
+          _herdDummy.position.set(m.x, yBody, m.z);
+          _herdDummy.rotation.set(Math.PI / 2, 0, -yaw);
+          _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.92, sp.h * 0.52);
           _herdDummy.updateMatrix();
           bInst.setMatrixAt(i, _herdDummy.matrix);
-          _herdDummy.position.set(m.x + Math.sin(yaw) * sp.w * 0.48, yBase + sp.h * 0.18, m.z + Math.cos(yaw) * sp.w * 0.48);
-          _herdDummy.rotation.set(Math.PI / 3, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.7, sp.h * 0.55, sp.d * 0.7);
+          _herdDummy.position.set(m.x + sinY * sp.w * 0.48, yBody + sp.h * 0.24, m.z + cosY * sp.w * 0.48);
+          _herdDummy.rotation.set(0, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.54, sp.d * 0.50, sp.d * 0.72);
           _herdDummy.updateMatrix();
           hInst.setMatrixAt(i, _herdDummy.matrix);
+          const lxOff = sp.d * 0.24, lzOff = sp.w * 0.26;
+          let li = i * 4;
+          for (const [sx, sz] of [[-lxOff, lzOff], [lxOff, lzOff], [-lxOff, -lzOff], [lxOff, -lzOff]]) {
+            const wx = m.x + sx * cosY + sz * sinY;
+            const wz = m.z - sx * sinY + sz * cosY;
+            _herdDummy.position.set(wx, gFloor + legH * 0.5, wz);
+            _herdDummy.rotation.set(0, yaw, 0);
+            _herdDummy.scale.set(sp.d * 0.18, legH, sp.d * 0.18);
+            _herdDummy.updateMatrix();
+            lInst.setMatrixAt(li++, _herdDummy.matrix);
+          }
         }
         bInst.instanceMatrix.needsUpdate = true;
         hInst.instanceMatrix.needsUpdate = true;
+        lInst.instanceMatrix.needsUpdate = true;
       }
     };
     window.updateOuterHerds(0);
