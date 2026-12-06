@@ -3105,6 +3105,45 @@
         spawnAnimal(def, (Math.random() - 0.5) * 18, -4 + (Math.random() - 0.5) * 18);
       }
     });
+    // Flocks, Groups & Herds of Herbivorous Animals Roaming the Flat Plains
+    [
+      { kind: 'Sheep', count: 6, spread: 3.4 },
+      { kind: 'Cow', count: 5, spread: 4.2 },
+      { kind: 'Deer', count: 6, spread: 4.5 },
+      { kind: 'Zebra', count: 5, spread: 4.6 },
+      { kind: 'Elephant', count: 4, spread: 5.5 },
+      { kind: 'Giraffe', count: 4, spread: 4.8 },
+      { kind: 'Rabbit', count: 6, spread: 2.6 },
+      { kind: 'Rhinoceros', count: 3, spread: 4.4 }
+    ].forEach((herdSpec) => {
+      const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
+      if (!def) return;
+      let hx = 0, hz = 0, found = false;
+      for (let tries = 0; tries < 220 && !found; tries++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 29 + Math.random() * 34;
+        const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
+        const ty = localHeight(tx, tz);
+        if (ty >= 0.12 && ty <= 2.2 && Math.abs(localHeight(tx + 3, tz) - ty) < 0.45 && Math.abs(localHeight(tx, tz + 3) - ty) < 0.45) {
+          hx = tx; hz = tz; found = true;
+        }
+      }
+      if (!found) return;
+      const hAng = Math.random() * Math.PI * 2;
+      const hvx = Math.cos(hAng) * 0.014, hvz = Math.sin(hAng) * 0.014;
+      for (let i = 0; i < herdSpec.count; i++) {
+        const ax = hx + (Math.random() - 0.5) * herdSpec.spread;
+        const az = hz + (Math.random() - 0.5) * herdSpec.spread;
+        if (localHeight(ax, az) >= 0.08) {
+          spawnAnimal(def, ax, az);
+          const spawned = cityAnimals[cityAnimals.length - 1];
+          if (spawned) {
+            spawned.vx = hvx + (Math.random() - 0.5) * 0.004;
+            spawned.vz = hvz + (Math.random() - 0.5) * 0.004;
+          }
+        }
+      }
+    });
     const skySun = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
     const skyMoon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
     const moonHalo = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 32), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false }));
