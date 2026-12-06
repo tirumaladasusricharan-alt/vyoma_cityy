@@ -160,8 +160,11 @@
         1. Command &amp; Citizen Chat
         <span class="cosmos-pill" id="cosmosStatus">● ONLINE</span>
       </div>
-      <div id="chatHistory">
-        <div class="chat-msg bot">Welcome to Vyoma City! Call any citizen by name (e.g. Nikki, Santosh, Bindu, Charan) or ask two citizens to talk.</div>
+      <div style="position:relative;">
+        <div id="chatHistory">
+          <div class="chat-msg bot">Welcome to Vyoma City! Call any citizen by name (e.g. Nikki, Santosh, Bindu, Charan) or ask two citizens to talk.</div>
+        </div>
+        <button id="btnScrollChat" onclick="jumpToBottom('chatHistory','btnScrollChat')" style="display:none;position:absolute;right:8px;bottom:10px;padding:3px 8px;border-radius:999px;background:#38bdf8;color:#0f172a;font-weight:700;font-size:0.72rem;border:none;box-shadow:0 2px 8px rgba(0,0,0,0.4);">↓</button>
       </div>
       <div class="prompt-row">
         <input id="promptInput" type="text" placeholder="Talk to humans of the city..." />
@@ -173,8 +176,11 @@
     <!-- 1b. Agent-to-Agent Live Chatter (Separate Box) -->
     <div class="section">
       <div class="section-title">Agent-to-Agent Conversations</div>
-      <div id="agentChatter">
-        <div class="chat-msg bot">Citizens &amp; Cosmos will chat here with each other...</div>
+      <div style="position:relative;">
+        <div id="agentChatter">
+          <div class="chat-msg bot">Citizens &amp; Cosmos will chat here with each other...</div>
+        </div>
+        <button id="btnScrollAgent" onclick="jumpToBottom('agentChatter','btnScrollAgent')" style="display:none;position:absolute;right:8px;bottom:10px;padding:3px 8px;border-radius:999px;background:#38bdf8;color:#0f172a;font-weight:700;font-size:0.72rem;border:none;box-shadow:0 2px 8px rgba(0,0,0,0.4);">↓</button>
       </div>
     </div>
 
@@ -1608,26 +1614,55 @@
     document.getElementById('spd50').onclick = () => setSpeed(50, 'spd50');
 
     // Chat, Prompt & Voice
+    function wireScrollLock(boxId, btnId) {
+      const box = document.getElementById(boxId);
+      const btn = document.getElementById(btnId);
+      if (!box || !btn) return;
+      box.addEventListener('scroll', () => {
+        const atBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 12;
+        box.dataset.locked = atBottom ? '0' : '1';
+        btn.style.display = atBottom ? 'none' : 'inline-block';
+        if (atBottom) btn.textContent = '↓';
+      });
+    }
+    wireScrollLock('chatHistory', 'btnScrollChat');
+    wireScrollLock('agentChatter', 'btnScrollAgent');
+
+    function jumpToBottom(boxId, btnId) {
+      const box = document.getElementById(boxId);
+      const btn = document.getElementById(btnId);
+      if (!box) return;
+      box.dataset.locked = '0';
+      box.scrollTop = box.scrollHeight;
+      if (btn) { btn.style.display = 'none'; btn.textContent = '↓'; }
+    }
+
     function appendChat(msg, sender) {
       const box = document.getElementById('chatHistory');
-      const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 8;
+      const btn = document.getElementById('btnScrollChat');
+      const locked = box.dataset.locked === '1' || (box.scrollHeight - box.scrollTop - box.clientHeight) >= 12;
       const div = document.createElement('div');
       div.className = 'chat-msg ' + sender;
       div.textContent = msg;
       box.appendChild(div);
-      if (nearBottom) box.scrollTop = box.scrollHeight;
+      if (!locked) box.scrollTop = box.scrollHeight;
+      else if (btn) { btn.style.display = 'inline-block'; btn.textContent = '↓ New'; }
     }
     function appendAgentChat(msg) {
       const box = document.getElementById('agentChatter');
+      const btn = document.getElementById('btnScrollAgent');
       if (!box) return;
-      const nearBottom = (box.scrollHeight - box.scrollTop - box.clientHeight) < 8;
+      const locked = box.dataset.locked === '1' || (box.scrollHeight - box.scrollTop - box.clientHeight) >= 12;
       const div = document.createElement('div');
       div.className = 'chat-msg bot';
       div.textContent = msg;
       box.appendChild(div);
-      if (nearBottom) {
+      if (!locked) {
         if (box.children.length > 50) box.removeChild(box.firstChild);
         box.scrollTop = box.scrollHeight;
+      } else if (btn) {
+        btn.style.display = 'inline-block';
+        btn.textContent = '↓ New';
       }
     }
     function showSpeechBubble(person, text) {
