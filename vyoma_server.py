@@ -155,6 +155,7 @@ CITIZEN_VOICES = {
     "pavan": "Speak with balanced, luminous poise—currents, twilight grids, and steady glow.",
     "vamshi": "Speak with sharp, inventive wit—bridging distant voices like sparks across a wire.",
     "yeshu": "Speak with melodic, soulful rhythm—strings, dusk light, and lingering chords.",
+    "jaswanth": "Speak with calm, adventurous clarity—open horizons, high skies, and quiet determination.",
 }
 
 

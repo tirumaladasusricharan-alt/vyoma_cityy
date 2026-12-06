@@ -189,7 +189,7 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
       <div>
         <h1>Vyoma City 3D</h1>
-        <div class="subtitle">City View · 30 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
+        <div class="subtitle">City View · 31 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
       </div>
       <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:4px 9px;font-size:0.75rem;flex-shrink:0;background:#0ea5e9;color:#020617;border:none;font-weight:700;">◀ Hide</button>
     </div>
@@ -768,7 +768,8 @@
         { name: 'Pavan', gender: 'male', age: 'adult', role: 'Energy Grid Lead', mood: 'Steady', trait: 'Balances city lights', pitch: 0.97, rate: 0.97, col: 0x0ea5e9, skin: 0xd9a077 },
         { name: 'Vamshi', gender: 'male', age: 'adult', role: 'Tech Innovator', mood: 'Curious', trait: 'Upgrades city comms', pitch: 0.96, rate: 0.98, col: 0x6366f1, skin: 0xe2b18c, glasses: true },
         { name: 'Yeshu', gender: 'female', age: 'adult', role: 'Plaza Musician', mood: 'Joyful', trait: 'Plays evening melodies', pitch: 1.14, rate: 0.99, col: 0xa855f7, skin: 0xf6d0b1 },
-        { name: 'Cosmos', gender: 'female', age: 'adult', role: 'AI Companion & Heart', mood: 'Warm', trait: 'Meets new friends in Vyoma', pitch: 1.06, rate: 0.99, col: 0x06b6d4, skin: 0xf6d0b1, hairCol: 0x1c1917, glasses: true }
+        { name: 'Cosmos', gender: 'female', age: 'adult', role: 'AI Companion & Heart', mood: 'Warm', trait: 'Meets new friends in Vyoma', pitch: 1.06, rate: 0.99, col: 0x06b6d4, skin: 0xf6d0b1, hairCol: 0x1c1917, glasses: true },
+        { name: 'Jaswanth', gender: 'male', age: 'adult', role: 'Aerospace & Horizon Scout', mood: 'Inspired', trait: 'Charts distant skies', pitch: 0.94, rate: 0.97, col: 0x0ea5e9, skin: 0xdca47b, hairCol: 0x1c1917 }
       ];
       const idx = organisms.length;
       const fam = FAMILIES[Math.floor(idx / 3) % FAMILIES.length];
@@ -1189,8 +1190,8 @@
       // 30 Individual Cozy Citizen Houses (Common-Sense Non-Overlapping Residential Plots!)
       const houseCols = [0xfef3c7, 0xdbeafe, 0xfce7f3, 0xdcfce7, 0xfde68a, 0xe0e7ff];
       const roofCols = [0xb45309, 0x1e3a8a, 0x9f1239, 0x15803d, 0x7c2d12, 0x334155];
-      for (let hIdx = 0; hIdx < 30; hIdx++) {
-        const baseAng = (hIdx / 30) * Math.PI * 2;
+      for (let hIdx = 0; hIdx < 31; hIdx++) {
+        const baseAng = (hIdx / 31) * Math.PI * 2;
         let hx = cx + Math.cos(baseAng) * 21.8, hz = cz + Math.sin(baseAng) * 21.8;
         let placed = false;
         const radii = (hIdx % 2 === 0) ? [18.4, 21.8, 24.4, 26.2] : [21.8, 24.4, 18.4, 26.2];
@@ -2222,7 +2223,8 @@
           Meher: { vibe: 'Night isn’t empty—it’s just waiting for someone to read the constellations', greet: 'The observatory dome is already dreaming of starlight' },
           Pavan: { vibe: 'Twilight grids glow like quiet constellations along the ground', greet: 'Every streetlamp is poised to wake the evening' },
           Vamshi: { vibe: 'Distant voices become neighbors the moment a spark crosses the wire', greet: 'Signals are crisp and bright across the whole city' },
-          Yeshu: { vibe: 'Dusk always sounds better with one soft chord lingering in the air', greet: 'I’ve got a gentle melody echoing across the plaza' }
+          Yeshu: { vibe: 'Dusk always sounds better with one soft chord lingering in the air', greet: 'I’ve got a gentle melody echoing across the plaza' },
+          Jaswanth: { vibe: 'Every horizon in Vyoma feels like an open runway waiting for sunrise', greet: 'Clear skies and steady wind—ready to chart what’s next' }
         };
         const makeNaturalReply = (p, partnerName) => {
           const isCosmos = p.personName === 'Cosmos';
@@ -2465,7 +2467,7 @@
     }
 
     // Initialize Vyoma City immediately with all 30 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
-    for (let i = 0; i < 30; i++) spawnOrganism({ stage: 4, species: 'Human' });
+    for (let i = 0; i < 31; i++) spawnOrganism({ stage: 4, species: 'Human' });
     buildTown(0, -6);
     buildMonument('pyramid', -13.0, -8.0);
     buildMonument('temple', 13.0, -8.0);
