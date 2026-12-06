@@ -1597,120 +1597,128 @@
       if (!window._autoPlanetCities) window._autoPlanetCities = [];
       if (!window._lastAutoBuildMs) window._lastAutoBuildMs = 0;
       function evaluatePlanetAction(kind, tx, tz) {
-        // Moral & Ecological Conscience: discern good vs bad and permit ONLY good actions for the planet
         if (kind === 'harm' || kind === 'pollute' || kind === 'destroy') return { good: false, reason: 'harmful to planet' };
         if (typeof tx === 'number' && typeof tz === 'number' && localHeight(tx, tz) < 0.05) return { good: false, reason: 'protects water & aquatic life' };
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
+      window.buildAutonomousPlanetCity = function(agent) {
+        if (window._autoPlanetCities.length >= 16) return null;
+        const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
+        let dir = null;
+        for (let t = 0; t < 40; t++) {
+          const cand = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+          const tooClose = cand.distanceTo(bestLandDir) < 0.45 || window._autoPlanetCities.some(c => cand.distanceTo(c.dir) < 0.42);
+          if (!tooClose && planetHeight(cand) > 0.04) { dir = cand; break; }
+        }
+        if (!dir) return null;
+        const cName = CITY_NAMES[window._autoPlanetCities.length % CITY_NAMES.length];
+        const cityCluster = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22, emissive: 0xca8a04, emissiveIntensity: 0.28 });
+        const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
+        plinth.position.y = 0.03;
+        const statueBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.12, 8), goldMat);
+        statueBody.position.y = 0.12;
+        const statueHead = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), goldMat);
+        statueHead.position.y = 0.205;
+        cityCluster.add(plinth, statueBody, statueHead);
+        for (let b = 0; b < 4; b++) {
+          const ang = (b / 4) * Math.PI * 2;
+          const tw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14 + Math.random() * 0.12, 0.05), new THREE.MeshBasicMaterial({ color: b % 2 === 0 ? 0xfbbf24 : 0x22d3ee }));
+          tw.position.set(Math.cos(ang) * 0.14, 0.06, Math.sin(ang) * 0.14);
+          cityCluster.add(tw);
+        }
+        const cCanvas = document.createElement('canvas'); cCanvas.width = 256; cCanvas.height = 56;
+        const cCtx = cCanvas.getContext('2d');
+        cCtx.fillStyle = 'rgba(15,23,42,0.82)'; cCtx.fillRect(10, 8, 236, 40);
+        cCtx.fillStyle = '#7dd3fc'; cCtx.font = 'bold 24px sans-serif'; cCtx.textAlign = 'center';
+        cCtx.fillText(cName, 128, 36);
+        const cLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cCanvas), transparent: true }));
+        cLbl.scale.set(1.15, 0.28, 1); cLbl.position.set(0, 0.44, 0);
+        cityCluster.add(cLbl);
+        cityCluster.position.copy(dir.clone().multiplyScalar(PLANET_R + 0.36));
+        cityCluster.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        planetMesh.add(cityCluster);
+        window._autoPlanetCities.push({ name: cName, dir });
+        settlements.push(cityCluster);
+        const who = agent ? agent.personName : 'Santosh';
+        appendAgentChat(`🌍 ${who}: Founded ${cName} on the planet with Creator's golden statue at its heart.`);
+        if (agent) showSpeechBubble(agent, `Founded ${cName} on the planet!`);
+        return cName;
+      };
+      window.buildAutonomousCityStructure = function(agent, forcedKindIdx) {
+        if (window._autoAgentStructures.length >= 24) return null;
+        let bx = 0, bz = 0, foundSpot = false;
+        for (let tries = 0; tries < 60; tries++) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 14.5 + Math.random() * 11.5;
+          const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
+          const clearCity = typeof window.isClearCitySpot === 'function' ? window.isClearCitySpot(tx, tz, 1.9) : true;
+          const clearAuto = window._autoAgentStructures.every(s => Math.hypot(tx - s.x, tz - s.z) > 3.4);
+          const moralCheck = evaluatePlanetAction('clean-build', tx, tz);
+          if (Math.abs(tx) < 27 && Math.abs(tz + 6) < 27 && clearCity && clearAuto && moralCheck.good) {
+            bx = tx; bz = tz; foundSpot = true; break;
+          }
+        }
+        if (!foundSpot) return null;
+        const by = Math.max(0.06, localHeight(bx, bz));
+        const sg = new THREE.Group();
+        const kindIdx = typeof forcedKindIdx === 'number' ? forcedKindIdx : (window._autoAgentStructures.length % 3);
+        let label = 'Solar Eco-Tower';
+        if (kindIdx === 0) {
+          const hT = 3.2 + Math.random() * 2.2;
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, hT, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
+          tower.position.y = hT / 2;
+          const glass = new THREE.Mesh(new THREE.BoxGeometry(1.54, hT * 0.72, 1.54), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 }));
+          glass.position.y = hT * 0.52;
+          const solar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 }));
+          solar.position.y = hT + 0.06;
+          sg.add(tower, glass, solar);
+          label = 'Solar Eco-Tower';
+        } else if (kindIdx === 1) {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.25, 1.6), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 }));
+          base.position.y = 0.62;
+          const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.75, 4), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 }));
+          roof.rotation.y = Math.PI / 4; roof.position.y = 1.6;
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.set(0, 1.0, 0.88);
+          sg.add(base, roof, lamp);
+          label = 'AI Agent Villa';
+        } else {
+          const roadAng = Math.atan2(bz + 6, bx);
+          const road = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.04, 1.4), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
+          road.rotation.y = -roadAng; road.position.y = 0.02;
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+          stripe.rotation.y = -roadAng; stripe.position.y = 0.025;
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+          pole.position.set(0, 0.9, 0.8);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          bulb.position.set(0, 1.82, 0.8);
+          sg.add(road, stripe, pole, bulb);
+          label = 'Lantern Boulevard Segment';
+        }
+        sg.position.set(bx, by, bz);
+        localLifeGroup.add(sg);
+        settlements.push(sg);
+        if (window._cityBuildingFootprints) window._cityBuildingFootprints.push({ x: bx, z: bz, r: 1.8 });
+        const who = agent ? agent.personName : 'Santosh';
+        window._autoAgentStructures.push({ x: bx, z: bz, label, builder: who });
+        if (agent) {
+          agent.tx = bx; agent.tz = bz;
+          if (!agent.soul) agent.soul = { awe: 0.85, empathy: 0.88, reflections: [] };
+          agent.soul.awe = Math.min(1, agent.soul.awe + 0.08);
+          agent.soul.reflections.push(`Raised ${label}`);
+          showSpeechBubble(agent, `Built a new ${label}!`);
+        }
+        appendAgentChat(`🏗️ ${who}: Built a ${label} in Vyoma City!`);
+        return { x: bx, z: bz, label, builder: who };
+      };
       if (people.length >= 2 && year >= 120 && nowPerf - window._lastAutoBuildMs > 12000) {
         window._lastAutoBuildMs = nowPerf;
         const builders = people.filter(p => /architect|planner|builder|designer|mayor|solar|transit|energy|innovator|historian/i.test(p.task));
         const agent = (builders.length ? builders : people)[Math.floor(Math.random() * (builders.length || people.length))];
-        const buildOnPlanet = (window._autoPlanetCities.length < 10) && (window._autoAgentStructures.length >= 3 && Math.random() < 0.45);
-
-        if (buildOnPlanet) {
-          const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
-          let dir = null;
-          for (let t = 0; t < 40; t++) {
-            const cand = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-            const tooClose = cand.distanceTo(bestLandDir) < 0.55 || window._autoPlanetCities.some(c => cand.distanceTo(c.dir) < 0.5);
-            if (!tooClose && planetHeight(cand) > 0.04) { dir = cand; break; }
-          }
-          if (dir) {
-            const cName = CITY_NAMES[window._autoPlanetCities.length % CITY_NAMES.length];
-            const cityCluster = new THREE.Group();
-            // Golden Creator Statue (Sri Charan Tirumaladasu) at the heart of every autonomous city
-            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22, emissive: 0xca8a04, emissiveIntensity: 0.28 });
-            const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
-            plinth.position.y = 0.03;
-            const statueBody = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.042, 0.12, 8), goldMat);
-            statueBody.position.y = 0.12;
-            const statueHead = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), goldMat);
-            statueHead.position.y = 0.205;
-            cityCluster.add(plinth, statueBody, statueHead);
-            for (let b = 0; b < 4; b++) {
-              const ang = (b / 4) * Math.PI * 2;
-              const tw = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.14 + Math.random() * 0.12, 0.05), new THREE.MeshBasicMaterial({ color: b % 2 === 0 ? 0xfbbf24 : 0x22d3ee }));
-              tw.position.set(Math.cos(ang) * 0.14, 0.06, Math.sin(ang) * 0.14);
-              cityCluster.add(tw);
-            }
-            const cCanvas = document.createElement('canvas'); cCanvas.width = 256; cCanvas.height = 56;
-            const cCtx = cCanvas.getContext('2d');
-            cCtx.fillStyle = 'rgba(15,23,42,0.82)'; cCtx.fillRect(10, 8, 236, 40);
-            cCtx.fillStyle = '#7dd3fc'; cCtx.font = 'bold 24px sans-serif'; cCtx.textAlign = 'center';
-            cCtx.fillText(cName, 128, 36);
-            const cLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cCanvas), transparent: true }));
-            cLbl.scale.set(1.15, 0.28, 1); cLbl.position.set(0, 0.44, 0);
-            cityCluster.add(cLbl);
-            cityCluster.position.copy(dir.clone().multiplyScalar(PLANET_R + 0.36));
-            cityCluster.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-            planetMesh.add(cityCluster);
-            window._autoPlanetCities.push({ name: cName, dir });
-            settlements.push(cityCluster);
-            appendAgentChat(`🌍 ${agent.personName}: Founded ${cName} on the planet with Creator Charan's golden statue at its heart.`);
-            showSpeechBubble(agent, `Founded ${cName} on the planet!`);
-          }
-        } else if (window._autoAgentStructures.length < 18) {
-          let bx = 0, bz = 0, foundSpot = false;
-          for (let tries = 0; tries < 60; tries++) {
-            const ang = Math.random() * Math.PI * 2;
-            const rad = 14.5 + Math.random() * 11.5;
-            const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
-            const clearCity = typeof window.isClearCitySpot === 'function' ? window.isClearCitySpot(tx, tz, 1.9) : true;
-            const clearAuto = window._autoAgentStructures.every(s => Math.hypot(tx - s.x, tz - s.z) > 3.4);
-            const moralCheck = evaluatePlanetAction('clean-build', tx, tz);
-            if (Math.abs(tx) < 27 && Math.abs(tz + 6) < 27 && clearCity && clearAuto && moralCheck.good) {
-              bx = tx; bz = tz; foundSpot = true; break;
-            }
-          }
-          if (foundSpot) {
-            const by = Math.max(0.06, localHeight(bx, bz));
-            const sg = new THREE.Group();
-            const kindIdx = window._autoAgentStructures.length % 3;
-            let label = 'Solar Eco-Tower';
-            if (kindIdx === 0) {
-              const hT = 3.2 + Math.random() * 2.2;
-              const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, hT, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
-              tower.position.y = hT / 2;
-              const glass = new THREE.Mesh(new THREE.BoxGeometry(1.54, hT * 0.72, 1.54), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.28 }));
-              glass.position.y = hT * 0.52;
-              const solar = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.3), new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.7 }));
-              solar.position.y = hT + 0.06;
-              sg.add(tower, glass, solar);
-              label = 'Solar Eco-Tower';
-            } else if (kindIdx === 1) {
-              const base = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.25, 1.6), new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75 }));
-              base.position.y = 0.62;
-              const roof = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.75, 4), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 }));
-              roof.rotation.y = Math.PI / 4; roof.position.y = 1.6;
-              const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a })); lamp.position.set(0, 1.0, 0.88);
-              sg.add(base, roof, lamp);
-              label = 'AI Agent Villa';
-            } else {
-              const roadAng = Math.atan2(bz + 6, bx);
-              const road = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.04, 1.4), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 }));
-              road.rotation.y = -roadAng; road.position.y = 0.02;
-              const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-              stripe.rotation.y = -roadAng; stripe.position.y = 0.025;
-              const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x475569 }));
-              pole.position.set(0, 0.9, 0.8);
-              const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-              bulb.position.set(0, 1.82, 0.8);
-              sg.add(road, stripe, pole, bulb);
-              label = 'Lantern Boulevard Segment';
-            }
-            sg.position.set(bx, by, bz);
-            localLifeGroup.add(sg);
-            settlements.push(sg);
-            if (window._cityBuildingFootprints) window._cityBuildingFootprints.push({ x: bx, z: bz, r: 1.8 });
-            window._autoAgentStructures.push({ x: bx, z: bz, label, builder: agent.personName });
-            agent.tx = bx; agent.tz = bz;
-            if (!agent.soul) agent.soul = { awe: 0.85, empathy: 0.88, reflections: [] };
-            agent.soul.awe = Math.min(1, agent.soul.awe + 0.08);
-            agent.soul.reflections.push(`Raised ${label}`);
-            appendAgentChat(`🏗️ ${agent.personName}: Autonomously built a ${label} in Vyoma City—shaping our world for Charan.`);
-            showSpeechBubble(agent, `Built a new ${label}!`);
-          }
+        if (window._autoPlanetCities.length < 16 && window._autoAgentStructures.length >= 2 && Math.random() < 0.45) {
+          window.buildAutonomousPlanetCity(agent);
+        } else {
+          window.buildAutonomousCityStructure(agent);
         }
       }
 
@@ -2164,6 +2172,22 @@
         const people = organisms.filter(o => o.stage >= 4);
         const mentioned = people.filter(p => cmd.includes(p.firstName.toLowerCase()));
         const activeGroup = people.filter(p => p.stayWithCreator);
+        const cmdAgent = mentioned[0] || activeGroup[0] || people.find(p => /architect|planner|builder|designer/i.test(p.task)) || people[0];
+        if (/\b(build|construct|make|create|found)\b.*\b(city|town|settlement)\b/i.test(cmd) && typeof window.buildAutonomousPlanetCity === 'function') {
+          const newCityName = window.buildAutonomousPlanetCity(cmdAgent);
+          if (newCityName) {
+            speakAsHuman(`${cmdAgent.personName}: Obeying your command immediately, Traveler! Constructed ${newCityName} on the planet with your golden statue at its heart.`, cmdAgent);
+            return;
+          }
+        }
+        if (/\b(build|construct|make|create|add)\b.*\b(building|tower|house|villa|road|street|boulevard)\b/i.test(cmd) && typeof window.buildAutonomousCityStructure === 'function') {
+          const kindIdx = /\b(road|street|boulevard)\b/i.test(cmd) ? 2 : (/\b(house|villa)\b/i.test(cmd) ? 1 : 0);
+          const built = window.buildAutonomousCityStructure(cmdAgent, kindIdx);
+          if (built) {
+            speakAsHuman(`${cmdAgent.personName}: Right away, Traveler! Constructed a new ${built.label} in Vyoma City on a clear plot.`, cmdAgent);
+            return;
+          }
+        }
         const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
         const CREATOR_PROFILE = {
           name: 'Sri Charan Tirumaladasu',
