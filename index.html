@@ -2858,10 +2858,10 @@
       const uTaperCyl = window._uTaperCylGeo || (window._uTaperCylGeo = new THREE.CylinderGeometry(0.54, 0.32, 1, 8));
       if (!window._bioTorsoGeo) {
         window._bioTorsoGeo = new THREE.LatheGeometry([
-          new THREE.Vector2(0.08, -0.50), new THREE.Vector2(0.36, -0.38),
+          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.36, -0.38),
           new THREE.Vector2(0.43, -0.15), new THREE.Vector2(0.43, 0.08),
           new THREE.Vector2(0.44, 0.28), new THREE.Vector2(0.38, 0.42),
-          new THREE.Vector2(0.16, 0.50)
+          new THREE.Vector2(0.0, 0.50)
         ], 14);
       }
       let tail = null;
@@ -3243,12 +3243,19 @@
       { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.38 }
     ].forEach((sp) => {
       const bGeo = window._bioTorsoGeo;
-      const hGeo = new THREE.SphereGeometry(0.5, 8, 6);
-      const lGeo = new THREE.CylinderGeometry(0.5, 0.35, 1, 6);
+      const hGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(0.0, -0.45), new THREE.Vector2(0.34, -0.30),
+        new THREE.Vector2(0.42, -0.05), new THREE.Vector2(0.30, 0.25),
+        new THREE.Vector2(0.18, 0.52), new THREE.Vector2(0.0, 0.58)
+      ], 10);
+      const lGeo = new THREE.CylinderGeometry(0.48, 0.30, 1, 6);
+      const tGeo = new THREE.ConeGeometry(0.35, 1, 6);
       const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
+      const accM = new THREE.MeshStandardMaterial({ color: sp.accent, roughness: 0.7 });
       const bInst = new THREE.InstancedMesh(bGeo, bMat, sp.count);
       const hInst = new THREE.InstancedMesh(hGeo, bMat, sp.count);
       const lInst = new THREE.InstancedMesh(lGeo, bMat, sp.count * 4);
+      const eInst = new THREE.InstancedMesh(tGeo, accM, sp.count * 3); // 2 horns/ears + 1 tail per animal
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
@@ -3265,12 +3272,12 @@
           });
         }
       }
-      localWorldGroup.add(bInst, hInst, lInst);
-      _outerHerds.push({ sp, bInst, hInst, lInst, members });
+      localWorldGroup.add(bInst, hInst, lInst, eInst);
+      _outerHerds.push({ sp, bInst, hInst, lInst, eInst, members });
     });
     window.updateOuterHerds = function (tick) {
       for (let hi = 0; hi < _outerHerds.length; hi++) {
-        const { sp, bInst, hInst, lInst, members } = _outerHerds[hi];
+        const { sp, bInst, hInst, lInst, eInst, members } = _outerHerds[hi];
         const legH = sp.h * 0.52;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
@@ -3290,11 +3297,26 @@
           _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.92, sp.h * 0.52);
           _herdDummy.updateMatrix();
           bInst.setMatrixAt(i, _herdDummy.matrix);
-          _herdDummy.position.set(m.x + sinY * sp.w * 0.48, yBody + sp.h * 0.24, m.z + cosY * sp.w * 0.48);
-          _herdDummy.rotation.set(0, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.54, sp.d * 0.50, sp.d * 0.72);
+          const hx = m.x + sinY * sp.w * 0.48, hz = m.z + cosY * sp.w * 0.48, hy = yBody + sp.h * 0.24;
+          _herdDummy.position.set(hx, hy, hz);
+          _herdDummy.rotation.set(Math.PI * 0.62, 0, -yaw);
+          _herdDummy.scale.set(sp.d * 0.52, sp.d * 0.95, sp.d * 0.48);
           _herdDummy.updateMatrix();
           hInst.setMatrixAt(i, _herdDummy.matrix);
+          // 2 Horns/Ears + 1 Tail
+          let ei = i * 3;
+          for (const side of [-1, 1]) {
+            _herdDummy.position.set(hx + side * sp.d * 0.18 * cosY, hy + sp.d * 0.26, hz - side * sp.d * 0.18 * sinY);
+            _herdDummy.rotation.set(0, yaw, side * -0.45);
+            _herdDummy.scale.set(sp.d * 0.14, sp.d * 0.48, sp.d * 0.14);
+            _herdDummy.updateMatrix();
+            eInst.setMatrixAt(ei++, _herdDummy.matrix);
+          }
+          _herdDummy.position.set(m.x - sinY * sp.w * 0.48, yBody - sp.h * 0.10, m.z - cosY * sp.w * 0.48);
+          _herdDummy.rotation.set(-Math.PI + 0.35, yaw, 0);
+          _herdDummy.scale.set(sp.d * 0.14, sp.w * 0.36, sp.d * 0.14);
+          _herdDummy.updateMatrix();
+          eInst.setMatrixAt(ei++, _herdDummy.matrix);
           const lxOff = sp.d * 0.24, lzOff = sp.w * 0.26;
           let li = i * 4;
           for (const [sx, sz] of [[-lxOff, lzOff], [lxOff, lzOff], [-lxOff, -lzOff], [lxOff, -lzOff]]) {
@@ -3310,6 +3332,7 @@
         bInst.instanceMatrix.needsUpdate = true;
         hInst.instanceMatrix.needsUpdate = true;
         lInst.instanceMatrix.needsUpdate = true;
+        eInst.instanceMatrix.needsUpdate = true;
       }
     };
     window.updateOuterHerds(0);
