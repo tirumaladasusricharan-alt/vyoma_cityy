@@ -2797,7 +2797,7 @@
         cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
         cx.fillStyle = accHex;
         if (def.kind === 'Tiger' || def.kind === 'Zebra') {
-          for (let y = 4; y < 64; y += 10) cx.fillRect(0, y, 64, 4);
+          for (let x = 2; x < 64; x += 9) cx.fillRect(x, 0, 3.5, 64);
         } else if (def.kind === 'Fish' && def.col === 0xf97316) {
           cx.fillStyle = '#ffffff'; cx.fillRect(16, 0, 10, 64); cx.fillRect(42, 0, 8, 64);
           cx.fillStyle = '#0f172a'; cx.fillRect(14, 0, 2, 64); cx.fillRect(26, 0, 2, 64);
@@ -2974,9 +2974,9 @@
         tail.scale.setScalar(def.d * 0.34);
         tail.position.set(0, bodyY, -def.w * 0.42);
       } else {
-        tail.rotation.x = def.isBird ? Math.PI / 2 : (def.kind === 'Deer' ? 0.5 : 0.42);
-        tail.scale.set(def.d * 0.14, def.kind === 'Deer' ? def.w * 0.18 : def.w * 0.44, def.d * 0.14);
-        tail.position.set(0, bodyY - (def.isBird ? 0 : def.d * 0.05), -def.w * 0.50);
+        tail.rotation.x = def.isBird ? -Math.PI / 2 : (def.kind === 'Deer' ? 0.5 : -Math.PI + 0.38);
+        tail.scale.set(def.d * 0.12, def.kind === 'Deer' ? def.w * 0.16 : def.w * 0.42, def.d * 0.12);
+        tail.position.set(0, bodyY - (def.isBird ? 0 : def.d * 0.10), -def.w * 0.46);
       }
       ag.add(neck, head, snout, tail);
 
@@ -3066,8 +3066,8 @@
         const legMat = isGroundBird ? beakMat : coatMat;
         for (const [lx, lz] of legCoords) {
           if (!isGroundBird) {
-            const haunch = new THREE.Mesh(uSph, coatMat); haunch.scale.set(def.d * 0.28, legH * 0.42, def.d * 0.34);
-            haunch.position.set(lx * 0.92, bodyY - torsoH * 0.14, lz);
+            const haunch = new THREE.Mesh(uSph, coatMat); haunch.scale.set(def.d * 0.22, legH * 0.34, def.d * 0.26);
+            haunch.position.set(lx * 0.68, bodyY - torsoH * 0.20, lz);
             ag.add(haunch);
           }
           const upper = new THREE.Mesh(uTaperCyl, legMat); upper.scale.set(def.d * 0.20, legH * 0.54, def.d * 0.20);
