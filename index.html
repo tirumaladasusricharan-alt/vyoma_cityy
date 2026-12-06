@@ -454,7 +454,7 @@
     localWorldGroup.visible = false;
     scene.add(localWorldGroup);
 
-    const surfGeo = new THREE.PlaneGeometry(380, 380, 150, 150);
+    const surfGeo = new THREE.PlaneGeometry(900, 900, 180, 180);
     surfGeo.rotateX(-Math.PI / 2);
     const sPos = surfGeo.attributes.position;
     const sCols = [];
@@ -462,7 +462,7 @@
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
       if (distCity < 32.0) return Math.max(0.06, base * Math.max(0, (distCity - 26) / 6.0));
-      // Himalayan-style icy mountain belt (68..112), then vast flat plains beyond (112+)
+      // Himalayan-style icy mountain belt (52..112), then infinite flat plains beyond (112+)
       if (distCity > 112.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 112.0) / 14.0);
         return 0.65 + (base * 0.25) + plainBlend * 6.0;
@@ -486,7 +486,7 @@
     localWorldGroup.add(surfTerrain);
 
     const surfWater = new THREE.Mesh(
-      new THREE.PlaneGeometry(380, 380),
+      new THREE.PlaneGeometry(900, 900),
       new THREE.MeshStandardMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.76, roughness: 0.08, metalness: 0.25, side: THREE.DoubleSide })
     );
     surfWater.rotation.x = -Math.PI / 2;
@@ -2176,7 +2176,7 @@
       if (cmd.includes('surface') || cmd.includes('land')) { setViewMode('surface'); appendChat('Landed on Surface!', 'bot'); return; }
       if (cmd.includes('micro')) { document.getElementById('btnMicro').click(); return; }
       if (cmd.includes('ocean') || cmd.includes('water')) { setGeoPhase('oceans'); appendChat('Oceans formed at 22°C!', 'bot'); return; }
-      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird|rabbit|duck|fox|peacock|wolf|bear|tiger|lion|elephant|giraffe|zebra|hawk|eagle|butterfly|fish|koi|turtle|shark|whale|dolphin)\b/i);
+      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird|rabbit|duck|fox|peacock|wolf|bear|tiger|lion|cheetah|elephant|giraffe|zebra|rhino|rhinoceros|goat|leopard|crocodile|hippo|hippopotamus|hawk|eagle|butterfly|fish|koi|turtle|shark|whale|dolphin)\b/i);
       if (/\b(city lights|lights everywhere|add.*lights|illuminate|brighten)\b/i.test(cmd)) {
         const bulbMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a });
         const poleMatExtra = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
@@ -2567,29 +2567,35 @@
       { kind: 'Cow', zone: 'wild', col: 0x451a03, w: 0.65, h: 0.45, d: 0.34 },
       { kind: 'Sheep', zone: 'wild', col: 0xe2e8f0, w: 0.44, h: 0.32, d: 0.28 },
       { kind: 'Sheep', zone: 'wild', col: 0xcbd5e1, w: 0.44, h: 0.32, d: 0.28 },
-      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0xb45309, w: 0.55, h: 0.46, d: 0.26 },
-      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0x92400e, w: 0.55, h: 0.46, d: 0.26 },
-      { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.38, h: 0.24, d: 0.18 },
-      { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.24, h: 0.17, d: 0.14 },
-      { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.42, h: 0.32, d: 0.22 },
-      { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.56, h: 0.38, d: 0.24 },
-      { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 0.78, h: 0.54, d: 0.44 },
-      { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 0.68, h: 0.42, d: 0.28 },
-      { kind: 'Lion', zone: 'wild', col: 0xd97706, accent: 0x78350f, w: 0.70, h: 0.44, d: 0.30 },
-      { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 1.05, h: 0.85, d: 0.56 },
-      { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 0.62, h: 1.15, d: 0.28 },
-      { kind: 'Zebra', zone: 'wild', col: 0xf8fafc, accent: 0x0f172a, w: 0.62, h: 0.46, d: 0.28 },
-      { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.36, h: 0.16, d: 0.52 },
-      { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.42, h: 0.18, d: 0.62 },
-      // Aquatic Fishes & Marine Life (Reef, Pelagic, Sharks, Whales, Dolphins & Fountain Koi)
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.36, h: 0.16, d: 0.12 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.34, h: 0.15, d: 0.11 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x94a3b8, accent: 0x38bdf8, w: 0.42, h: 0.14, d: 0.10 },
-      { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.30, h: 0.14, d: 0.10 },
-      { kind: 'Dolphin', zone: 'water', isFish: true, col: 0x60a5fa, accent: 0xe0f2fe, w: 0.95, h: 0.30, d: 0.26 },
-      { kind: 'Shark', zone: 'water', isFish: true, col: 0x475569, accent: 0xcbd5e1, w: 1.35, h: 0.42, d: 0.34 },
-      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 2.6, h: 0.78, d: 0.72 },
-      { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.46, h: 0.16, d: 0.34 },
+      { kind: 'Deer', zone: 'wild', hasLongEars: true, col: 0xb45309, w: 0.72, h: 0.58, d: 0.34 },
+      { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.48, h: 0.30, d: 0.22 },
+      { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.28, h: 0.20, d: 0.16 },
+      { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.52, h: 0.40, d: 0.28 },
+      { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.68, h: 0.46, d: 0.28 },
+      { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 0.92, h: 0.66, d: 0.52 },
+      { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 0.85, h: 0.52, d: 0.34 },
+      { kind: 'Lion', zone: 'wild', col: 0xd97706, accent: 0x78350f, w: 0.88, h: 0.55, d: 0.36 },
+      { kind: 'Cheetah', zone: 'wild', col: 0xfacc15, accent: 0x1e293b, w: 0.80, h: 0.48, d: 0.28 },
+      { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 1.45, h: 1.15, d: 0.78 },
+      { kind: 'Rhinoceros', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 1.25, h: 0.82, d: 0.62 },
+      { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 0.72, h: 1.45, d: 0.34 },
+      { kind: 'Zebra', zone: 'wild', col: 0xf8fafc, accent: 0x0f172a, w: 0.78, h: 0.56, d: 0.34 },
+      // Mountain Range Species (Himalayan Slopes & Icy Peaks)
+      { kind: 'Mountain Goat', zone: 'mountain', hasLongEars: true, col: 0xf8fafc, accent: 0x94a3b8, w: 0.66, h: 0.52, d: 0.32 },
+      { kind: 'Snow Leopard', zone: 'mountain', col: 0xe2e8f0, accent: 0x475569, w: 0.82, h: 0.48, d: 0.32 },
+      { kind: 'Hawk', zone: 'wild', isBird: true, flyY: 6.8, col: 0x78350f, w: 0.42, h: 0.18, d: 0.58 },
+      { kind: 'Eagle', zone: 'wild', isBird: true, flyY: 9.2, col: 0x451a03, accent: 0xf8fafc, w: 0.48, h: 0.20, d: 0.68 },
+      // Forest Water & Ocean Species (Crocodiles, Hippopotamuses, Whales, Sharks, Dolphins & Fishes)
+      { kind: 'Crocodile', zone: 'water', isFish: true, surfaceSwim: true, col: 0x3f6212, accent: 0x84cc16, w: 1.35, h: 0.22, d: 0.42 },
+      { kind: 'Hippopotamus', zone: 'water', isFish: true, surfaceSwim: true, col: 0x57534e, accent: 0xa8a29e, w: 1.35, h: 0.68, d: 0.78 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0xf97316, accent: 0xffffff, w: 0.44, h: 0.20, d: 0.14 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x2563eb, accent: 0xfacc15, w: 0.42, h: 0.18, d: 0.14 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x94a3b8, accent: 0x38bdf8, w: 0.50, h: 0.18, d: 0.12 },
+      { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.38, h: 0.16, d: 0.12 },
+      { kind: 'Dolphin', zone: 'water', isFish: true, col: 0x60a5fa, accent: 0xe0f2fe, w: 1.25, h: 0.38, d: 0.32 },
+      { kind: 'Shark', zone: 'water', isFish: true, col: 0x475569, accent: 0xcbd5e1, w: 1.75, h: 0.52, d: 0.42 },
+      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 3.4, h: 0.98, d: 0.92 },
+      { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.56, h: 0.20, d: 0.42 },
       { kind: 'Koi', zone: 'fountain', isFish: true, col: 0xf97316, accent: 0xfef08a, w: 0.22, h: 0.09, d: 0.08 }
     ];
     function spawnAnimal(def, ax, az, extraOpts = {}) {
@@ -2683,25 +2689,40 @@
         });
       } else if (def.zone === 'water') {
         let spawned = 0, tries = 0;
-        while (spawned < 4 && tries < 200) {
+        while (spawned < 4 && tries < 260) {
           tries++;
-          const wx = (Math.random() - 0.5) * 72, wz = (Math.random() - 0.5) * 72;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 33.5 + Math.random() * 24.0;
+          const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           const hW = localHeight(wx, wz);
-          if (Math.hypot(wx, wz + 6) >= 32.5 && hW < -0.52) {
-            spawnAnimal(def, wx, wz, { swimY: Math.max(hW + 0.22, -0.45 - Math.random() * 0.55) });
+          if (hW < -0.45) {
+            const swimY = def.surfaceSwim ? -0.26 : Math.max(hW + 0.24, -0.48 - Math.random() * 0.55);
+            spawnAnimal(def, wx, wz, { swimY });
+            spawned++;
+          }
+        }
+      } else if (def.zone === 'mountain') {
+        let spawned = 0, tries = 0;
+        while (spawned < 4 && tries < 240) {
+          tries++;
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 58.0 + Math.random() * 44.0;
+          const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
+          if (localHeight(wx, wz) >= 2.2) {
+            spawnAnimal(def, wx, wz);
             spawned++;
           }
         }
       } else if (def.zone === 'wild') {
         let spawned = 0, tries = 0;
-        const targetCount = 2;
-        while (spawned < targetCount && tries < 220) {
+        const targetCount = 4;
+        while (spawned < targetCount && tries < 280) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const inPlains = (spawned % 2 === 1);
-          const rad = inPlains ? (118.0 + Math.random() * 48.0) : (28.0 + Math.random() * 42.0);
+          const inPlains = (spawned >= 2);
+          const rad = inPlains ? (116.0 + Math.random() * 52.0) : (27.5 + Math.random() * 26.0);
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
-          if (Math.abs(wx) < 172 && Math.abs(wz) < 172 && (def.isBird || localHeight(wx, wz) >= 0.08)) {
+          if (Math.abs(wx) < 175 && Math.abs(wz) < 175 && (def.isBird || localHeight(wx, wz) >= 0.08)) {
             spawnAnimal(def, wx, wz);
             spawned++;
           }
