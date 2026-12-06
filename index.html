@@ -36,6 +36,14 @@
       gap: 10px;
       overflow-y: auto;
       z-index: 10;
+      transition: width 0.2s ease, padding 0.2s ease;
+    }
+    #sidebar.collapsed {
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      border-right: none;
+      overflow: hidden;
     }
     h1 { font-size: 1.06rem; font-weight: 700; color: var(--accent); }
     .subtitle { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
@@ -149,9 +157,12 @@
 </head>
 <body>
   <aside id="sidebar">
-    <div>
-      <h1>Vyoma City 3D</h1>
-      <div class="subtitle">City View · 30 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
+      <div>
+        <h1>Vyoma City 3D</h1>
+        <div class="subtitle">City View · 30 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
+      </div>
+      <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:3px 8px;font-size:0.75rem;flex-shrink:0;">◀</button>
     </div>
 
     <!-- 1. COSMOS-Style Command & Human Chat -->
@@ -244,6 +255,7 @@
   </aside>
 
   <main id="viewport">
+    <button id="btnExpandSidebar" onclick="toggleSidebar(false)" title="Expand left panel" style="display:none;position:absolute;top:12px;left:12px;z-index:25;background:rgba(15,23,42,0.88);border:1px solid var(--accent);color:var(--accent);padding:6px 11px;border-radius:8px;font-weight:600;">▶ Panel</button>
     <div id="microOverlay"><div id="microScale">10 µm · Phase-Contrast Lens</div></div>
     <div id="hud">
       View: <strong id="hudScale">Orbit</strong> |
@@ -1955,6 +1967,16 @@
     }
 
     let awaitingSpeciesTraits = false;
+    function toggleSidebar(collapse) {
+      const sb = document.getElementById('sidebar');
+      const expBtn = document.getElementById('btnExpandSidebar');
+      const isCollapsed = typeof collapse === 'boolean' ? collapse : !sb.classList.contains('collapsed');
+      sb.classList.toggle('collapsed', isCollapsed);
+      if (expBtn) expBtn.style.display = isCollapsed ? 'inline-block' : 'none';
+      window.dispatchEvent(new Event('resize'));
+      setTimeout(() => window.dispatchEvent(new Event('resize')), 220);
+    }
+
     function visitSpot(x, z, label) {
       setViewMode('surface');
       walkX = x; walkZ = z; walkYaw = 0; walkPitch = 0;
