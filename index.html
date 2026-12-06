@@ -313,8 +313,9 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.02, 1000);
     const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const _isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(_isMobile ? 1 : Math.min(window.devicePixelRatio, 1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
     container.appendChild(renderer.domElement);
@@ -1986,14 +1987,15 @@
       if (typeof cityAnimals !== 'undefined') {
         const nowH = new Date().getHours() + new Date().getMinutes() / 60;
         const isDaytime = nowH >= 6 && nowH < 18.5;
+        const maxVis = _isMobile ? 115 : 175;
         for (let aIdx = 0; aIdx < cityAnimals.length; aIdx++) {
           const a = cityAnimals[aIdx];
           const dayVis = (a.isBird || a.isButterfly) ? isDaytime : true;
           const dist = Math.hypot(a.x - walkX, a.z - walkZ);
-          a.mesh.visible = dayVis && dist < 260;
+          a.mesh.visible = dayVis && dist < maxVis;
           if (!a.mesh.visible) continue;
-          // AAA Distance LOD: animals >120m from player update kinematics every 3rd tick for smooth FPS
-          if (dist > 120 && ((year + aIdx) % 3 !== 0)) continue;
+          // AAA Distance LOD: animals >70m from player update kinematics every 3rd tick for smooth FPS
+          if (dist > 70 && ((year + aIdx) % 3 !== 0)) continue;
           if (a.isFish) {
             if (a.fountainCenter) {
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
@@ -2020,15 +2022,17 @@
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
-            // Smooth pairwise separation so herd/pack animals never overlap or glitch!
-            for (let oi = Math.max(0, aIdx - 12); oi < Math.min(cityAnimals.length, aIdx + 12); oi++) {
-              if (oi === aIdx) continue;
-              const o = cityAnimals[oi];
-              if (o.isFish || o.isBird || o.isButterfly) continue;
-              const dx = a.x - o.x, dz = a.z - o.z, d2 = dx * dx + dz * dz;
-              if (d2 > 0.001 && d2 < 2.25) {
-                const inv = 1 / Math.sqrt(d2), push = (1.5 - Math.sqrt(d2)) * 0.18;
-                a.x += dx * inv * push; a.z += dz * inv * push;
+            // Smooth pairwise separation near camera so herd/pack animals never overlap or glitch!
+            if (dist < 45) {
+              for (let oi = Math.max(0, aIdx - 8); oi < Math.min(cityAnimals.length, aIdx + 8); oi++) {
+                if (oi === aIdx) continue;
+                const o = cityAnimals[oi];
+                if (o.isFish || o.isBird || o.isButterfly) continue;
+                const dx = a.x - o.x, dz = a.z - o.z, d2 = dx * dx + dz * dz;
+                if (d2 > 0.001 && d2 < 2.25) {
+                  const inv = 1 / Math.sqrt(d2), push = (1.5 - Math.sqrt(d2)) * 0.18;
+                  a.x += dx * inv * push; a.z += dz * inv * push;
+                }
               }
             }
             const minBound = a.isPredator ? 120.0 : 31.0;
@@ -2092,7 +2096,7 @@
         }
       }
       if (typeof _waterWaveTex !== 'undefined') { _waterWaveTex.offset.x += 0.0012; _waterWaveTex.offset.y += 0.0008; }
-      if (typeof window.updateOuterHerds === 'function' && (year % 2 === 0)) window.updateOuterHerds(year);
+      if (typeof window.updateOuterHerds === 'function' && (year % (_isMobile ? 4 : 2) === 0)) window.updateOuterHerds(year);
       if (year % 30 === 0) updateTelemetry();
     }
 
@@ -2984,11 +2988,11 @@
       const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : def.h * 0.48);
       const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : def.h * 0.55));
 
-      const isSleek = /Lion|Tiger|Cheetah|Snow Leopard|Wolf|Fox|Deer|Mountain Goat|Dog|Cat|Zebra/.test(def.kind);
+      const isSleek = /Lion|Tiger|Cheetah|Snow Leopard|Wolf|Fox|Deer|Mountain Goat|Dog|Cat|Zebra|Giraffe/.test(def.kind);
       // Sleek Athletic Torso for Felines/Canines/Ungulates vs Heavy Torso for Bears/Rhinos/Elephants!
       const body = new THREE.Mesh(isSleek ? window._sleekTorsoGeo : window._bioTorsoGeo, coatMat);
       body.rotation.x = Math.PI / 2;
-      body.scale.set(def.d * (isRhino ? 1.04 : 0.92), def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : 1.15));
+      body.scale.set(def.d * (isRhino ? 1.04 : (isSleek ? 0.84 : 0.92)), def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : (isSleek ? 0.94 : 1.15)));
       body.position.y = bodyY;
       ag.add(body);
 
@@ -3279,7 +3283,49 @@
         }
       }
     });
-    // GPU-Instanced Outer Plains Herds matching exact inner animal geometry (torsos, necks, heads, muzzles, ears, eyes, noses, tapered legs, hooves & tails!)
+    // Outer Plains Herds (Beyond the Mountains: Deer, Giraffes, Elephants, Rhinos, Zebras, Cows, Sheep, Hippos & Crocodiles!)
+    [
+      { kind: 'Deer', count: 4, spread: 5.5 },
+      { kind: 'Giraffe', count: 3, spread: 6.0 },
+      { kind: 'Elephant', count: 3, spread: 7.0 },
+      { kind: 'Rhinoceros', count: 2, spread: 5.5 },
+      { kind: 'Zebra', count: 4, spread: 5.5 },
+      { kind: 'Cow', count: 4, spread: 5.0 },
+      { kind: 'Sheep', count: 4, spread: 4.0 }
+    ].forEach((oh) => {
+      const def = ANIMAL_DEFS.find(d => d.kind === oh.kind && d.zone === 'wild');
+      if (!def) return;
+      for (let g = 0; g < 2; g++) {
+        let hx = 0, hz = 0, found = false;
+        for (let tries = 0; tries < 180 && !found; tries++) {
+          const ang = Math.PI * (0.48 + Math.random() * 1.04);
+          const rad = 132 + Math.random() * 65;
+          const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
+          const ty = groundY(tx, tz);
+          if (tx > -265 && ty >= 0.14 && ty < 2.0) { hx = tx; hz = tz; found = true; }
+        }
+        if (!found) continue;
+        const hAng = Math.random() * 6.28, hvx = Math.cos(hAng) * 0.018, hvz = Math.sin(hAng) * 0.018;
+        for (let i = 0; i < oh.count; i++) {
+          const ax = hx + (Math.random() - 0.5) * oh.spread, az = hz + (Math.random() - 0.5) * oh.spread;
+          if (groundY(ax, az) >= 0.12) {
+            spawnAnimal(def, ax, az);
+            const spw = cityAnimals[cityAnimals.length - 1];
+            if (spw) { spw.vx = hvx; spw.vz = hvz; }
+          }
+        }
+      }
+    });
+    // Western Ocean Shoreline Hippos & Crocodiles (beyond the 100km forest!)
+    ['Hippopotamus', 'Crocodile'].forEach((wk) => {
+      const def = ANIMAL_DEFS.find(d => d.kind === wk);
+      if (!def) return;
+      for (let i = 0; i < 3; i++) {
+        const wx = -295 - Math.random() * 25, wz = -120 + i * 110 + (Math.random() - 0.5) * 30;
+        if (localHeight(wx, wz) < -0.4) spawnAnimal(def, wx, wz, { swimY: -0.26 });
+      }
+    });
+    // GPU-Instanced Outer Plains Herds matching sleek inner animal geometry (zero Bear-barrel look, 2.4m spacing!)
     const _outerHerds = [];
     const _herdDummy = new THREE.Object3D();
     const _herdSph = window._uSphGeo || new THREE.SphereGeometry(0.5, 10, 8);
@@ -3288,13 +3334,13 @@
     const _herdWhite = window._sharedWhiteMat || new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
     const _herdDark = window._sharedDarkMat || new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
     [
-      { name: 'Wildebeest', count: 120, herds: 6, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.56, hasHorns: true },
-      { name: 'Zebra', count: 60, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.52, hasHorns: false },
-      { name: 'Gazelle', count: 60, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.38, hasHorns: true }
+      { name: 'Wildebeest', count: 60, herds: 4, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.52, hasHorns: true },
+      { name: 'Zebra', count: 36, herds: 3, col: 0xf8fafc, accent: 0x0f172a, w: 1.35, h: 1.02, d: 0.46, hasHorns: false },
+      { name: 'Gazelle', count: 36, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.36, hasHorns: true }
     ].forEach((sp) => {
       const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
       const accM = new THREE.MeshStandardMaterial({ color: sp.accent, roughness: 0.65 });
-      const bInst = new THREE.InstancedMesh(window._bioTorsoGeo, bMat, sp.count);
+      const bInst = new THREE.InstancedMesh(window._sleekTorsoGeo, bMat, sp.count);
       const hInst = new THREE.InstancedMesh(_herdSph, bMat, sp.count * 4); // head + muzzle + 2 ears
       const nInst = new THREE.InstancedMesh(_herdCyl, bMat, sp.count * 5); // 1 neck + 4 tapered legs
       const wInst = new THREE.InstancedMesh(_herdSph, _herdWhite, sp.count * 2); // 2 eye sclerae
