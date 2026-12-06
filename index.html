@@ -407,7 +407,7 @@
     const spaceSunCore = new THREE.Mesh(new THREE.SphereGeometry(3.6, 32, 32), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
     const spaceSunGlow = new THREE.Mesh(new THREE.SphereGeometry(4.8, 32, 32), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28 }));
     spaceSun.add(spaceSunCore, spaceSunGlow);
-    spaceSun.position.set(-24, 9, -18);
+    spaceSun.position.set(-14, 15, -22);
     spaceGroup.add(spaceSun);
 
     // Glowing Vyoma City Beacon on Earth (positioned by real-world time: opposite Sun at night!)
@@ -1862,8 +1862,9 @@
       ['modeSpace', 'modeOrbit', 'modeSurface', 'modeUnderwater'].forEach(id => document.getElementById(id).classList.remove('active'));
       const map = { space: 'modeSpace', orbit: 'modeOrbit', surface: 'modeSurface', underwater: 'modeUnderwater' };
       document.getElementById(map[mode]).classList.add('active');
-      if (mode === 'space') orbitDist = 38.0;
-      if (mode === 'orbit') orbitDist = 25.0;
+      const isPortrait = container.clientWidth < container.clientHeight;
+      if (mode === 'space') orbitDist = isPortrait ? 44.0 : 38.0;
+      if (mode === 'orbit') orbitDist = isPortrait ? 31.0 : 25.0;
     }
 
     document.getElementById('modeSpace').onclick = () => setViewMode('space');
