@@ -2694,7 +2694,12 @@
       if (hudTimeEl) hudTimeEl.textContent = `${rt.timeLabel} · ${rt.phase}`;
       const scObj = localLifeGroup.getObjectByName('surfaceClouds');
       if (scObj) {
-        scObj.visible = !rt.stars;
+        scObj.visible = true;
+        const cMat = scObj.children[0]?.children[0]?.material;
+        if (cMat) {
+          cMat.color.setHex(rt.stars ? 0x94a3b8 : 0xffffff);
+          cMat.opacity = rt.stars ? 0.45 : 0.92;
+        }
         scObj.children.forEach((c, idx) => { c.position.x += 0.008 * (1 + (idx % 3) * 0.2); if (c.position.x > 34) c.position.x = -34; });
       }
 
