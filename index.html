@@ -479,18 +479,18 @@
     const sPos = surfGeo.attributes.position;
     const sCols = [];
     const _outerPonds = [
-      { x: 152, z: -6, r: 14.5 },
-      { x: -162, z: 95, r: 14.0 },
-      { x: 25, z: -162, r: 14.5 },
-      { x: -15, z: 156, r: 14.0 }
+      { x: 188, z: -6, r: 14.5 },
+      { x: -192, z: 105, r: 14.0 },
+      { x: 28, z: -192, r: 14.5 },
+      { x: -18, z: 188, r: 14.0 }
     ];
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
-      if (distCity < 44.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 38) / 6.0));
-      // Himalayan-style icy mountain belt (84..136), then 100km Forest & Plains (-140..-285), then Deep Western Ocean (x < -285)!
-      if (distCity > 136.0) {
-        const plainBlend = Math.max(0, 1.0 - (distCity - 136.0) / 14.0);
+      if (distCity < 58.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 52) / 6.0));
+      // Himalayan-style icy mountain belt (112..162), then Forest & Plains (-166..-285), then Deep Western Ocean (x < -285)!
+      if (distCity > 162.0) {
+        const plainBlend = Math.max(0, 1.0 - (distCity - 162.0) / 14.0);
         let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
         for (let pi = 0; pi < _outerPonds.length; pi++) {
           const p = _outerPonds[pi], dp = Math.hypot(x - p.x, z - p.z);
@@ -505,7 +505,7 @@
         }
         return hPlain;
       }
-      const mtnEnvelope = distCity > 84.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 84.0) / 52.0)) * Math.PI) : 0;
+      const mtnEnvelope = distCity > 112.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 112.0) / 50.0)) * Math.PI) : 0;
       const ridge = mtnEnvelope * (9.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 8.5 + Math.sin(x * 0.15 - z * 0.11) * 3.8);
       return Math.max(0.28, 0.95 + base * 0.42) + ridge;
     }
@@ -514,7 +514,7 @@
       const h = localHeight(sx, sz);
       sPos.setY(i, h);
       const distC = Math.hypot(sx, sz + 6);
-      const colHex = h < -0.15 ? 0xd6c28b : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 140 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
+      const colHex = h < -0.15 ? 0xd6c28b : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 166 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
       const c = new THREE.Color(colHex);
       sCols.push(c.r, c.g, c.b);
     }
@@ -547,7 +547,7 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      if (Math.hypot(x, z + 6) < 38.0) return 0.06;
+      if (Math.hypot(x, z + 6) < 52.0) return 0.06;
       const gx = Math.max(0, Math.min(95, Math.floor((x + 450) / 9.375)));
       const gz = Math.max(0, Math.min(95, Math.floor((z + 450) / 9.375)));
       const fx = Math.max(0, Math.min(1, (x + 450) / 9.375 - gx));
@@ -625,16 +625,16 @@
         tries++;
         let fx, fz;
         if (placed % 4 === 0) {
-          const ang = Math.random() * 6.28, rad = 46 + Math.random() * 34;
+          const ang = Math.random() * 6.28, rad = 60 + Math.random() * 48;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         } else if (placed % 3 !== 0) {
-          // Dense 100km Western Forest belt (-142..-280) leading right up to the Western Ocean!
-          fx = -142.0 - Math.random() * 138.0;
+          // Dense 100km Western Forest belt (-166..-280) leading right up to the Western Ocean!
+          fx = -166.0 - Math.random() * 114.0;
           fz = -240.0 + Math.random() * 480.0;
         } else {
           // Outer Plains Groves beyond the mountains
           const ang = Math.PI * (0.45 + Math.random() * 1.1);
-          const rad = 144 + Math.random() * 130;
+          const rad = 170 + Math.random() * 110;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         }
         const fy = groundY(fx, fz);
@@ -664,7 +664,7 @@
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
     for (let m = 0; m < 28; m++) {
       const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const rad = 94 + Math.random() * 24;
+      const rad = 122 + Math.random() * 26;
       const mx = Math.cos(ang) * rad, mz = -6 + Math.sin(ang) * rad;
       const my = groundY(mx, mz);
       const mh = 12 + Math.random() * 14;
@@ -685,8 +685,8 @@
     // Surface & seafloor rocks (strictly outside Vyoma City roads & buildings)
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
     for (let i = 0; i < 60; i++) {
-      const rx = (Math.random() - 0.5) * 120, rz = (Math.random() - 0.5) * 120;
-      if (Math.hypot(rx, rz + 6) < 46.0) continue;
+      const rx = (Math.random() - 0.5) * 150, rz = (Math.random() - 0.5) * 150;
+      if (Math.hypot(rx, rz + 6) < 60.0) continue;
       const ry = localHeight(rx, rz);
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.45, 0), matRock);
       rk.position.set(rx, ry + 0.12, rz);
@@ -1106,23 +1106,24 @@
         if (Math.abs(tx - cx) < 2.8 || Math.abs(tz - cz) < 2.8) return false;
         if (Math.abs(Math.abs(tx - cx) - 12.5) < 1.35 || Math.abs(Math.abs(tz - cz) - 12.5) < 1.35) return false;
         if (Math.abs(Math.abs(tx - cx) - 26.0) < 1.45 || Math.abs(Math.abs(tz - cz) - 26.0) < 1.45) return false;
+        if (Math.abs(Math.abs(tx - cx) - 40.0) < 1.45 || Math.abs(Math.abs(tz - cz) - 40.0) < 1.45) return false;
         return window._cityBuildingFootprints.every(b => Math.hypot(tx - b.x, tz - b.z) >= b.r + clearance);
       };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-      const w1 = new THREE.Mesh(new THREE.BoxGeometry(78, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 78), walkMat); w2.position.set(cx, 0.03, cz);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(106, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 106), walkMat); w2.position.set(cx, 0.03, cz);
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const laneWhite = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(76, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 76), roadMat); r2.position.set(cx, 0.05, cz);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(104, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 104), roadMat); r2.position.set(cx, 0.05, cz);
       for (const off of [-0.09, 0.09]) {
-        const s1 = new THREE.Mesh(new THREE.BoxGeometry(76, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
-        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 76), stripeMat); s2.position.set(cx + off, 0.055, cz);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(104, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 104), stripeMat); s2.position.set(cx + off, 0.055, cz);
         localLifeGroup.add(s1, s2);
       }
-      for (let d = -36; d <= 36; d += 2.2) {
+      for (let d = -50; d <= 50; d += 2.2) {
         if (Math.abs(d) < 2.2) continue;
         for (const lOff of [-0.9, 0.9]) {
           const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.08), laneWhite); d1.position.set(cx + d, 0.056, cz + lOff);
@@ -1130,10 +1131,10 @@
           localLifeGroup.add(d1, d2);
         }
       }
-      // Outer Ring Avenues (inner & expanded outer grid)
-      for (const rOff of [-12.5, 12.5, -26.0, 26.0]) {
-        const rx = new THREE.Mesh(new THREE.BoxGeometry(72, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
-        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, 72), roadMat); rz.position.set(cx + rOff, 0.048, cz);
+      // Outer Ring Avenues (inner, mid & outer expanded grid)
+      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0]) {
+        const rx = new THREE.Mesh(new THREE.BoxGeometry(100, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
+        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, 100), roadMat); rz.position.set(cx + rOff, 0.048, cz);
         localLifeGroup.add(rx, rz);
       }
       localLifeGroup.add(w1, w2, r1, r2);
@@ -1512,7 +1513,9 @@
           }
         });
       }
-      // Grand Expanded Vyoma City District: Skyscrapers, Shopping Malls, Museums & Residential Towers/Houses
+      // Grand Expanded Vyoma City District: Walkable Skyscrapers, Shopping Malls, Museums & Residential Towers/Houses
+      window._elevators = [];
+      window._cityExploreSpots = [];
       const _gUnitBox = new THREE.BoxGeometry(1, 1, 1);
       const _gUnitCyl = new THREE.CylinderGeometry(1, 1, 1, 12);
       const _gUnitDome = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
@@ -1526,79 +1529,119 @@
       const _gBeaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const _gRoofDark = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
       const _gHouseRoof = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
-      const placeGrand = (bx, bz, rClear, fn) => {
-        if (!window.isClearCitySpot(bx, bz, rClear)) return;
-        const g = new THREE.Group();
-        g.position.set(bx, Math.max(0.06, localHeight(bx, bz)), bz);
-        fn(g);
-        localLifeGroup.add(g);
-        window._cityBuildingFootprints.push({ x: bx, z: bz, r: rClear });
-      };
-      // 1) Towering Skyscrapers (8 grand glass-and-steel towers)
-      [[-20, -20], [20, -20], [-20, 20], [20, 20], [-33, -7], [33, -7], [-7, -33], [7, 33]].forEach(([ox, oz], idx) => {
-        placeGrand(cx + ox, cz + oz, 2.5, (g) => {
-          const w = 3.2 + (idx % 2) * 0.6, h = 13.5 + (idx % 4) * 2.8, mat = _gSkyMats[idx % _gSkyMats.length];
-          const base = new THREE.Mesh(_gUnitBox, mat); base.scale.set(w, h, w); base.position.y = h * 0.5;
-          const crown = new THREE.Mesh(_gUnitBox, mat); crown.scale.set(w * 0.68, 2.2, w * 0.68); crown.position.y = h + 1.1;
-          const spire = new THREE.Mesh(_gUnitCyl, trimMat); spire.scale.set(0.07, 2.6, 0.07); spire.position.y = h + 3.4;
-          const beacon = new THREE.Mesh(_gBeaconSph, _gBeaconMat); beacon.position.y = h + 4.75;
-          g.add(base, crown, spire, beacon);
-          for (let f = 1.4; f < h - 0.6; f += 1.25) {
-            const band = new THREE.Mesh(_gUnitBox, (Math.floor(f) + idx) % 2 === 0 ? glassCool : glassWarm);
-            band.scale.set(w + 0.06, 0.42, w + 0.06); band.position.y = f;
-            g.add(band);
+      const _gElevPadMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+      const _gDeskMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+      const _gSofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6 });
+      // 1) Towering Walkable Skyscrapers (12 grand glass-and-steel towers with lobby interiors & rooftop access)
+      [[-20, -20], [20, -20], [-20, 20], [20, 20], [-33, -7], [33, -7], [-7, -33], [7, 33], [-34, -34], [34, -34], [-34, 34], [34, 34]].forEach(([ox, oz], idx) => {
+        const bx = cx + ox, bz = cz + oz, w = 3.6 + (idx % 2) * 0.7, h = 16.5 + (idx % 4) * 3.4;
+        if (!window.isClearCitySpot(bx, bz, 2.8)) return;
+        const by = Math.max(0.06, localHeight(bx, bz));
+        const mat = _gSkyMats[idx % _gSkyMats.length];
+        const label = `Skyscraper #${idx + 1}`;
+        buildWalkableRoom({
+          x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0,
+          propsFn: (g) => {
+            const desk = new THREE.Mesh(_gUnitBox, _gDeskMat); desk.scale.set(1.2, 0.55, 0.5); desk.position.set(0.5, 0.32, -w * 0.25);
+            const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(1.0, 0.38, 0.5); sofa.position.set(-0.8, 0.24, -w * 0.2);
+            const elevPad = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevPad.scale.set(0.95, 0.08, 0.95); elevPad.position.set(0, 0.09, -w * 0.32);
+            const upperH = h - 2.3;
+            const upper = new THREE.Mesh(_gUnitBox, mat); upper.scale.set(w, upperH, w); upper.position.y = 2.3 + upperH * 0.5;
+            const crown = new THREE.Mesh(_gUnitBox, mat); crown.scale.set(w * 0.68, 2.5, w * 0.68); crown.position.y = h + 1.25;
+            const spire = new THREE.Mesh(_gUnitCyl, trimMat); spire.scale.set(0.08, 3.0, 0.08); spire.position.y = h + 3.9;
+            const beacon = new THREE.Mesh(_gBeaconSph, _gBeaconMat); beacon.position.y = h + 5.45;
+            g.add(desk, sofa, elevPad, upper, crown, spire, beacon);
+            for (let f = 2.7; f < h - 0.5; f += 1.25) {
+              const band = new THREE.Mesh(_gUnitBox, (Math.floor(f) + idx) % 2 === 0 ? glassCool : glassWarm);
+              band.scale.set(w + 0.06, 0.44, w + 0.06); band.position.y = f;
+              g.add(band);
+            }
           }
         });
+        window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 1.0, roofY: by + h + 0.08, name: label, kind: 'skyscraper' });
+        window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.08, label });
       });
-      // 2) Grand Shopping Malls (3 sprawling multi-bay retail complexes)
-      [[-32, 18], [32, 18], [18, -32]].forEach(([ox, oz], idx) => {
-        placeGrand(cx + ox, cz + oz, 3.2, (g) => {
-          const hall = new THREE.Mesh(_gUnitBox, _gMallMat); hall.scale.set(6.2, 3.2, 4.4); hall.position.y = 1.6;
-          const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.4, 1.5, 1.9); atrium.position.y = 3.2;
-          const front = new THREE.Mesh(_gUnitBox, glassWarm); front.scale.set(5.4, 2.1, 4.48); front.position.y = 1.2;
-          const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(3.8, 0.45, 0.14); sign.position.set(0, 2.95, 2.28);
-          g.add(hall, atrium, front, sign);
-          if (idx === 2) g.rotation.y = Math.PI * 0.5;
-        });
-      });
-      // 3) Grand Cultural Museums (2 neoclassical colonnaded rotundas)
-      [[-18, -32], [32, -20]].forEach(([ox, oz]) => {
-        placeGrand(cx + ox, cz + oz, 3.0, (g) => {
-          const plinth = new THREE.Mesh(_gUnitBox, _gMarbleMat); plinth.scale.set(5.6, 0.45, 4.6); plinth.position.y = 0.22;
-          const hall = new THREE.Mesh(_gUnitBox, _gMarbleMat); hall.scale.set(4.8, 2.8, 3.8); hall.position.y = 1.85;
-          const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(1.85, 1.65, 1.85); dome.position.y = 3.25;
-          g.add(plinth, hall, dome);
-          for (let c = -1.9; c <= 1.9; c += 0.95) {
-            const col = new THREE.Mesh(_gUnitCyl, _gMarbleMat); col.scale.set(0.16, 2.7, 0.16); col.position.set(c, 1.8, 2.08);
-            g.add(col);
+      // 2) Grand Walkable Shopping Malls (4 sprawling multi-bay retail complexes)
+      [[-32, 18], [32, 18], [18, -32], [-18, 32]].forEach(([ox, oz], idx) => {
+        const bx = cx + ox, bz = cz + oz;
+        if (!window.isClearCitySpot(bx, bz, 3.8)) return;
+        const by = Math.max(0.06, localHeight(bx, bz));
+        const label = `Grand Mall #${idx + 1}`;
+        buildWalkableRoom({
+          x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1,
+          propsFn: (g) => {
+            const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.9, 1.8, 2.2); atrium.position.y = 3.4;
+            const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(4.4, 0.52, 0.14); sign.position.set(0, 3.05, 2.68);
+            const c1 = new THREE.Mesh(_gUnitBox, _gSofaMat); c1.scale.set(1.8, 0.7, 0.8); c1.position.set(-1.8, 0.4, -0.8);
+            const c2 = new THREE.Mesh(_gUnitBox, _gGoldDome); c2.scale.set(1.8, 0.7, 0.8); c2.position.set(1.8, 0.4, -0.8);
+            g.add(atrium, sign, c1, c2);
           }
         });
+        window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
       });
-      // 4) Residential Apartment Towers, Mid-Rises & Suburban Houses (expanded outer neighborhoods)
-      for (let rIdx = 0; rIdx < 24; rIdx++) {
-        const ang = (rIdx / 24) * Math.PI * 2 + 0.13;
-        const rad = 28.5 + (rIdx % 3) * 3.8;
+      // 3) Grand Walkable Cultural Museums (3 neoclassical colonnaded rotundas)
+      [[-18, -32], [32, -20], [-46, -12]].forEach(([ox, oz], idx) => {
+        const bx = cx + ox, bz = cz + oz;
+        if (!window.isClearCitySpot(bx, bz, 3.5)) return;
+        const by = Math.max(0.06, localHeight(bx, bz));
+        const label = `Cultural Museum #${idx + 1}`;
+        buildWalkableRoom({
+          x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9,
+          propsFn: (g) => {
+            const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(2.1, 1.9, 2.1); dome.position.y = 3.2;
+            const ped = new THREE.Mesh(_gUnitBox, _gMarbleMat); ped.scale.set(0.9, 0.8, 0.9); ped.position.set(0, 0.45, -0.4);
+            const art = new THREE.Mesh(_gBeaconSph, _gGoldDome); art.scale.set(3.2, 3.2, 3.2); art.position.set(0, 1.25, -0.4);
+            g.add(dome, ped, art);
+            for (let c = -2.2; c <= 2.2; c += 1.1) {
+              const col = new THREE.Mesh(_gUnitCyl, _gMarbleMat); col.scale.set(0.18, 3.1, 0.18); col.position.set(c, 1.6, 2.35);
+              g.add(col);
+            }
+          }
+        });
+        window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
+      });
+      // 4) Walkable Residential Apartment Towers & Suburban Houses (expanded outer neighborhoods)
+      for (let rIdx = 0; rIdx < 36; rIdx++) {
+        const ang = (rIdx / 36) * Math.PI * 2 + 0.09;
+        const rad = 28.5 + (rIdx % 4) * 5.2;
         const bx = cx + Math.cos(ang) * rad, bz = cz + Math.sin(ang) * rad;
         const isTower = (rIdx % 2 === 0);
-        placeGrand(bx, bz, isTower ? 2.1 : 1.7, (g) => {
-          const mat = _gResMats[rIdx % _gResMats.length];
-          if (isTower) {
-            const h = 6.2 + (rIdx % 4) * 1.9, w = 2.6;
-            const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(w, h, w); body.position.y = h * 0.5;
-            const roof = new THREE.Mesh(_gUnitBox, _gRoofDark); roof.scale.set(w + 0.16, 0.22, w + 0.16); roof.position.y = h + 0.11;
-            g.add(body, roof);
-            for (let f = 1.0; f < h - 0.5; f += 1.05) {
-              const win = new THREE.Mesh(_gUnitBox, (Math.floor(f) + rIdx) % 2 === 0 ? glassWarm : glassCool);
-              win.scale.set(w + 0.05, 0.36, w + 0.05); win.position.y = f;
-              g.add(win);
+        if (!window.isClearCitySpot(bx, bz, isTower ? 2.2 : 1.8)) continue;
+        const by = Math.max(0.06, localHeight(bx, bz));
+        const mat = _gResMats[rIdx % _gResMats.length];
+        if (isTower) {
+          const h = 7.4 + (rIdx % 4) * 2.1, w = 2.8;
+          const label = `Apartment Tower #${rIdx + 1}`;
+          buildWalkableRoom({
+            x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9,
+            propsFn: (g) => {
+              const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(0.9, 0.35, 0.45); sofa.position.set(-0.6, 0.22, -0.5);
+              const elevPad = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevPad.scale.set(0.7, 0.07, 0.7); elevPad.position.set(0.6, 0.09, -0.6);
+              const upperH = h - 2.1;
+              const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(w, upperH, w); body.position.y = 2.1 + upperH * 0.5;
+              const roof = new THREE.Mesh(_gUnitBox, _gRoofDark); roof.scale.set(w + 0.16, 0.22, w + 0.16); roof.position.y = h + 0.11;
+              g.add(sofa, elevPad, body, roof);
+              for (let f = 2.5; f < h - 0.5; f += 1.05) {
+                const win = new THREE.Mesh(_gUnitBox, (Math.floor(f) + rIdx) % 2 === 0 ? glassWarm : glassCool);
+                win.scale.set(w + 0.05, 0.36, w + 0.05); win.position.y = f;
+                g.add(win);
+              }
             }
-          } else {
-            const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(2.3, 1.8, 2.1); body.position.y = 0.9;
-            const roof = new THREE.Mesh(_gUnitBox, _gHouseRoof); roof.scale.set(2.55, 0.45, 2.35); roof.position.y = 2.0;
-            const win = new THREE.Mesh(_gUnitBox, glassWarm); win.scale.set(2.34, 0.55, 1.1); win.position.y = 1.0;
-            g.add(body, roof, win);
-          }
-        });
+          });
+          window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 0.9, roofY: by + h + 0.22, name: label, kind: 'apartment' });
+          window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.22, label });
+        } else {
+          const label = `Suburban House #${rIdx + 1}`;
+          buildWalkableRoom({
+            x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b,
+            propsFn: (g) => {
+              const bed = new THREE.Mesh(_gUnitBox, _gSofaMat); bed.scale.set(0.85, 0.28, 0.65); bed.position.set(-0.45, 0.18, -0.45);
+              const roof = new THREE.Mesh(_gUnitBox, _gHouseRoof); roof.scale.set(2.55, 0.35, 2.35); roof.position.y = 2.02;
+              g.add(bed, roof);
+            }
+          });
+          window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
+        }
       }
       // Planet-Wide Volumetric Clouds across City, Mountains, 100km Forest, Ocean & Savanna Plains (1 draw call!)
       const _gCloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.90 });
@@ -1844,43 +1887,93 @@
             } else if (/botanist|water|park|fountain/.test(roleL)) {
               wp = [5.2, -0.8, 'Working at Central Park'];
             }
-            const phase = Math.floor((year + i * 70) / 360) % 2;
-            if (phase === 0) {
-              const wx = wp[0] + ((i % 3) - 1) * 0.35;
-              const wz = wp[1] + ((i % 2) - 0.5) * 0.35;
-              const wdx = wx - o.x, wdz = wz - o.z;
+            const nowH = new Date().getHours() + new Date().getMinutes() / 60;
+            const isDaytime = nowH >= 6.0 && nowH < 18.5;
+            const spots = window._cityExploreSpots || [];
+            const phase = Math.floor((year + i * 70) / 360) % (isDaytime ? 3 : 2);
+            o.roamRoofY = null;
+            o.inVehicle = false;
+            if (phase === 0 || (phase === 1 && spots.length > 0)) {
+              let tx = wp[0] + ((i % 3) - 1) * 0.35, tz = wp[1] + ((i % 2) - 0.5) * 0.35, act = wp[2];
+              if (phase === 1 && spots.length > 0) {
+                const sp = spots[(i * 7 + Math.floor(year / 360)) % spots.length];
+                tx = sp.x; tz = sp.z;
+                const goRoof = sp.roofY > 0 && ((i + Math.floor(year / 360)) % 2 === 0);
+                act = goRoof ? `Viewing city from ${sp.label} Rooftop` : `Exploring inside ${sp.label}`;
+                if (goRoof && Math.hypot(tx - o.x, tz - o.z) < 0.8) o.roamRoofY = sp.roofY;
+              }
+              const wdx = tx - o.x, wdz = tz - o.z;
               const wd = Math.hypot(wdx, wdz) || 1;
               if (wd > 0.35) {
-                o.x += (wdx / wd) * 0.045;
-                o.z += (wdz / wd) * 0.045;
+                o.x += (wdx / wd) * 0.055;
+                o.z += (wdz / wd) * 0.055;
                 o.worldMesh.rotation.y = Math.atan2(wdx, wdz);
-                o.currentActivity = `Heading to ${wp[2].replace('Working inside ', '').replace('Working at ', '')}`;
+                o.currentActivity = `Heading to ${act.replace('Working inside ', '').replace('Working at ', '')}`;
               } else {
-                o.currentActivity = wp[2];
+                o.currentActivity = act;
+              }
+            } else if (phase === 2 && isDaytime) {
+              // Daytime-only exploration of inner fields (60..108m) and outer plains (170..230m) using comfortable vehicles
+              if (!o.vehicleMesh) {
+                const vg = new THREE.Group();
+                const vCol = [0x0ea5e9, 0xf59e0b, 0x10b981, 0x6366f1, 0xec4899][i % 5];
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.24, 1.28), new THREE.MeshStandardMaterial({ color: vCol, roughness: 0.25, metalness: 0.65 }));
+                body.position.y = 0.2;
+                const cab = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.66), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.55, roughness: 0.1 }));
+                cab.position.set(0, 0.42, -0.04);
+                const wGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.1, 10); wGeo.rotateZ(Math.PI * 0.5);
+                const wMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+                [[-0.34, 0.13, 0.4], [0.34, 0.13, 0.4], [-0.34, 0.13, -0.4], [0.34, 0.13, -0.4]].forEach(([wx, wy, wz]) => {
+                  const wh = new THREE.Mesh(wGeo, wMat); wh.position.set(wx, wy, wz); vg.add(wh);
+                });
+                vg.add(body, cab);
+                localLifeGroup.add(vg);
+                o.vehicleMesh = vg;
+              }
+              const fieldAng = (i * 2.39996 + Math.floor(year / 360) * 0.9) % (Math.PI * 2);
+              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 12) : (64 + (i % 6) * 7);
+              const fx = Math.cos(fieldAng) * fieldRad, fz = -6 + Math.sin(fieldAng) * fieldRad;
+              const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
+              o.inVehicle = true;
+              if (fd > 1.2) {
+                o.x += (fdx / fd) * 0.16;
+                o.z += (fdz / fd) * 0.16;
+                o.worldMesh.rotation.y = Math.atan2(fdx, fdz);
+                o.currentActivity = fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
+              } else {
+                o.currentActivity = fieldRad > 150 ? 'Parked & observing Outer Plains' : 'Parked in Inner Green Fields';
               }
             } else {
-              const nowH = new Date().getHours() + new Date().getMinutes() / 60;
-              const isNightTime = nowH >= 19.5 || nowH < 5.5;
+              o.inVehicle = false;
               const isNightPatrol = /observatory|paramedic|energy/i.test(roleL);
-              const maxX = (isNightTime && !isNightPatrol) ? 10 : 20;
-              const minZ = (isNightTime && !isNightPatrol) ? -16 : -20;
-              const maxZ = (isNightTime && !isNightPatrol) ? 4 : 20;
+              const maxX = isDaytime ? 46 : (isNightPatrol ? 46 : 26);
+              const minZ = isDaytime ? -52 : (isNightPatrol ? -52 : -30);
+              const maxZ = isDaytime ? 40 : (isNightPatrol ? 40 : 18);
               o.x += o.vx; o.z += o.vz;
               if (o.x > maxX || o.x < -maxX) { o.vx *= -1; o.x = Math.max(-maxX, Math.min(maxX, o.x)); }
               if (o.z > maxZ || o.z < minZ) { o.vz *= -1; o.z = Math.max(minZ, Math.min(maxZ, o.z)); }
               o.worldMesh.rotation.y = Math.atan2(o.vx, o.vz);
-              o.currentActivity = isNightTime && isNightPatrol ? 'Night perimeter patrol' : o.trait;
+              o.currentActivity = !isDaytime ? (isNightPatrol ? 'Night city patrol' : 'Resting inside city at night') : o.trait;
             }
           } else {
+            o.inVehicle = false;
             o.x += o.vx; o.z += o.vz;
-            if (Math.abs(o.x) > 20) o.vx *= -1;
-            if (Math.abs(o.z) > 20) o.vz *= -1;
+            if (Math.abs(o.x) > 46) o.vx *= -1;
+            if (Math.abs(o.z) > 46) o.vz *= -1;
             o.worldMesh.rotation.y = Math.atan2(o.vx, o.vz);
           }
         }
         if (o.stage >= 3) {
-          const bounce = (o.stage >= 4 && !o.stayWithCreator) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
-          o.y = Math.max(0.0, localHeight(o.x, o.z)) + bounce;
+          const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
+          const baseY = o.roamRoofY ? o.roamRoofY : Math.max(0.0, localHeight(o.x, o.z));
+          o.y = baseY + (o.inVehicle ? 0.28 : 0) + bounce;
+          if (o.vehicleMesh) {
+            o.vehicleMesh.visible = !!o.inVehicle;
+            if (o.inVehicle) {
+              o.vehicleMesh.position.set(o.x, baseY, o.z);
+              o.vehicleMesh.rotation.y = o.worldMesh.rotation.y;
+            }
+          }
         }
         o.worldMesh.position.set(o.x, o.y, o.z);
         // Lively human arm/leg gestures: active work motions indoors, friendly wave with Creator, natural walk swing
@@ -2214,7 +2307,7 @@
                 }
               }
             }
-            const minBound = a.isPredator ? 142.0 : 45.0;
+            const minBound = a.isPredator ? 168.0 : 59.0;
             // Predators in the outer plains actively chase Gazelles/Deer (Cheetahs) or Wildebeest/Zebras (Lions/Tigers/Wolves)!
             if (a.isPredator && (year + aIdx) % 8 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length >= 3) {
               const preyPool = (a.kind === 'Cheetah') ? _outerHerds[2].members : _outerHerds[aIdx % 2].members;
@@ -2248,7 +2341,7 @@
               a.x = nx; a.z = nz;
             }
           } else {
-            if (Math.abs(nx) > 34 || Math.abs(nz + 6) > 34) {
+            if (Math.abs(nx) > 46 || Math.abs(nz + 6) > 46) {
               if (!a.turnCooldown || year > a.turnCooldown) {
                 a.vx *= -1; a.vz *= -1;
                 a.turnCooldown = year + 16;
@@ -2287,7 +2380,7 @@
     // 6. FIRST-PERSON WALKING & SWIMMING CAMERA
     // =========================================================
     let orbitTheta = 0.6, orbitPhi = 1.1, orbitDist = 26.0;
-    let walkX = 0, walkZ = 6, walkYaw = 0, walkPitch = 0;
+    let walkX = 0, walkZ = 6, walkYaw = 0, walkPitch = 0, walkRoofY = null, currentRoofBuilding = null;
     let dragging = false, lastX = 0, lastY = 0;
     const keysHeld = {};
 
@@ -2329,7 +2422,20 @@
 
     window.addEventListener('keydown', (e) => {
       if (document.activeElement === document.getElementById('promptInput')) return;
-      keysHeld[e.key.toLowerCase()] = true;
+      const k = e.key.toLowerCase();
+      keysHeld[k] = true;
+      if (k === 'e' && viewMode === 'surface') {
+        if (walkRoofY !== null) {
+          walkRoofY = null; currentRoofBuilding = null;
+          appendChat('🛗 Returned to the ground floor.', 'bot');
+        } else if (window._elevators && window._elevators.length) {
+          const el = window._elevators.find(b => Math.hypot(walkX - b.x, walkZ - b.z) <= b.r + 2.4);
+          if (el) {
+            walkRoofY = el.roofY; currentRoofBuilding = el; walkX = el.x; walkZ = el.z; walkPitch = -0.15;
+            appendChat(`🛗 Took elevator to ${el.name} rooftop (${el.roofY.toFixed(1)}m)! Press E to return down.`, 'bot');
+          }
+        }
+      }
     });
     window.addEventListener('keyup', (e) => { keysHeld[e.key.toLowerCase()] = false; });
 
@@ -2352,7 +2458,7 @@
       const isPortrait = container.clientWidth < container.clientHeight;
       if (mode === 'space') orbitDist = isPortrait ? 44.0 : 38.0;
       if (mode === 'orbit') orbitDist = isPortrait ? 31.0 : 25.0;
-      if (mode === 'mountain') { walkX = 0; walkZ = 96; walkYaw = 0; walkPitch = -0.34; }
+      if (mode === 'mountain') { walkX = 0; walkZ = 124; walkYaw = 0; walkPitch = -0.32; }
     }
 
     document.getElementById('modeSpace').onclick = () => setViewMode('space');
@@ -3403,7 +3509,7 @@
           tries++;
           const inDeepOcean = (spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
-          const rad = 46.0 + Math.random() * 32.0;
+          const rad = 60.0 + Math.random() * 44.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
@@ -3418,7 +3524,7 @@
         while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 86.0 + Math.random() * 42.0;
+          const rad = 114.0 + Math.random() * 44.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
@@ -3428,7 +3534,7 @@
       } else if (def.zone === 'wild') {
         const isPredator = /Lion|Tiger|Cheetah|Wolf|Bear|Fox/.test(def.kind);
         let spawned = 0, tries = 0;
-        const targetCount = 1;
+        const targetCount = isPredator ? 1 : 2;
         while (spawned < targetCount && tries < 280) {
           tries++;
           let wx, wz;
@@ -3436,16 +3542,16 @@
             // Carnivores & outer wildlife spawn ONLY beyond the mountain ring (Outer Plains & Western Forest!)
             const inWest = (Math.random() < 0.65);
             if (inWest) {
-              wx = -144.0 - Math.random() * 175.0;
+              wx = -168.0 - Math.random() * 150.0;
               wz = -210.0 + Math.random() * 420.0;
             } else {
               const ang = Math.PI * (0.45 + Math.random() * 1.1);
-              const rad = 144.0 + Math.random() * 130.0;
+              const rad = 170.0 + Math.random() * 105.0;
               wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
             }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 46.0 + Math.random() * 32.0;
+            const rad = 60.0 + Math.random() * 44.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
           const gy = groundY(wx, wz);
@@ -3455,26 +3561,26 @@
           }
         }
       } else {
-        spawnAnimal(def, (Math.random() - 0.5) * 34, -6 + (Math.random() - 0.5) * 34);
+        spawnAnimal(def, (Math.random() - 0.5) * 44, -6 + (Math.random() - 0.5) * 44);
       }
     });
     // Flocks, Groups & Herds of Herbivorous Animals Roaming the Inner Plains (lightweight counts)
     [
-      { kind: 'Sheep', count: 3, spread: 3.2 },
-      { kind: 'Cow', count: 3, spread: 4.2 },
-      { kind: 'Deer', count: 3, spread: 4.5 },
-      { kind: 'Elephant', count: 2, spread: 6.2 },
-      { kind: 'Giraffe', count: 2, spread: 5.0 },
-      { kind: 'Rabbit', count: 3, spread: 2.6 },
-      { kind: 'Ostrich', count: 3, spread: 4.5 }
+      { kind: 'Sheep', count: 4, spread: 3.6 },
+      { kind: 'Cow', count: 4, spread: 4.5 },
+      { kind: 'Deer', count: 4, spread: 4.8 },
+      { kind: 'Elephant', count: 3, spread: 6.5 },
+      { kind: 'Giraffe', count: 3, spread: 5.5 },
+      { kind: 'Rabbit', count: 4, spread: 3.0 },
+      { kind: 'Ostrich', count: 4, spread: 4.8 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
       if (!def) return;
-      for (let g = 0; g < 2; g++) {
+      for (let g = 0; g < 4; g++) {
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 46.0 + Math.random() * 30.0;
+          const rad = 60.0 + Math.random() * 46.0;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (ty >= 0.12 && ty <= 2.15 && Math.abs(groundY(tx + 3, tz) - ty) < 0.65 && Math.abs(groundY(tx, tz + 3) - ty) < 0.65) {
@@ -3501,17 +3607,17 @@
     });
     // Outer Plains Herds (Herbivores in herds; Rhinos/Peacocks/Bears/Foxes single!)
     [
-      { kind: 'Deer', count: 4, spread: 5.5, groups: 2 },
-      { kind: 'Giraffe', count: 3, spread: 6.0, groups: 2 },
-      { kind: 'Elephant', count: 3, spread: 7.5, groups: 2 },
-      { kind: 'Rhinoceros', count: 1, spread: 0, groups: 2 },
-      { kind: 'Cow', count: 3, spread: 5.0, groups: 2 },
-      { kind: 'Sheep', count: 3, spread: 4.0, groups: 2 },
-      { kind: 'Rabbit', count: 3, spread: 3.0, groups: 2 },
-      { kind: 'Ostrich', count: 3, spread: 5.5, groups: 2 },
-      { kind: 'Peacock', count: 1, spread: 0, groups: 2 },
-      { kind: 'Bear', count: 1, spread: 0, groups: 2 },
-      { kind: 'Fox', count: 1, spread: 0, groups: 2 }
+      { kind: 'Deer', count: 5, spread: 6.0, groups: 4 },
+      { kind: 'Giraffe', count: 4, spread: 6.5, groups: 4 },
+      { kind: 'Elephant', count: 4, spread: 8.0, groups: 3 },
+      { kind: 'Rhinoceros', count: 1, spread: 0, groups: 3 },
+      { kind: 'Cow', count: 4, spread: 5.5, groups: 4 },
+      { kind: 'Sheep', count: 4, spread: 4.5, groups: 4 },
+      { kind: 'Rabbit', count: 4, spread: 3.4, groups: 4 },
+      { kind: 'Ostrich', count: 4, spread: 6.0, groups: 4 },
+      { kind: 'Peacock', count: 1, spread: 0, groups: 3 },
+      { kind: 'Bear', count: 1, spread: 0, groups: 3 },
+      { kind: 'Fox', count: 1, spread: 0, groups: 3 }
     ].forEach((oh) => {
       const def = ANIMAL_DEFS.find(d => d.kind === oh.kind && d.zone === 'wild');
       if (!def) return;
@@ -3519,7 +3625,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 180 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 144 + Math.random() * 72;
+          const rad = 170 + Math.random() * 88;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (tx > -270 && ty >= 0.14 && ty < 2.1) { hx = tx; hz = tz; found = true; }
@@ -3589,7 +3695,7 @@
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
         const ang = (h % 2 === 0) ? (Math.PI * (0.55 + (h / sp.herds) * 0.9)) : (-0.75 + (h / sp.herds) * 1.5);
-        const rad = 144 + (h % 3) * 28;
+        const rad = 170 + (h % 3) * 28;
         const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
         const moveAng = Math.random() * 6.28;
         const hvx = Math.cos(moveAng) * 0.085, hvz = Math.sin(moveAng) * 0.085;
@@ -3614,7 +3720,7 @@
           const nx = m.x + m.vx, nz = m.z + m.vz;
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
-          if (dC < 140 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
+          if (dC < 166 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
             if (!m.cd || tick > m.cd) {
               m.vx *= -1; m.vz *= -1;
               m.cd = tick + 24;
@@ -3757,9 +3863,9 @@
     gTuftInst.frustumCulled = rockInst.frustumCulled = false;
     gTuftInst.instanceMatrix.needsUpdate = true; rockInst.instanceMatrix.needsUpdate = true;
     localWorldGroup.add(gTuftInst, rockInst);
-    const skySun = new THREE.Mesh(new THREE.SphereGeometry(3.0, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
-    const skyMoon = new THREE.Mesh(new THREE.SphereGeometry(2.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
-    const moonHalo = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.8, 32), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false }));
+    const skySun = new THREE.Mesh(new THREE.SphereGeometry(8.5, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfef08a, fog: false }));
+    const skyMoon = new THREE.Mesh(new THREE.SphereGeometry(7.2, 24, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    const moonHalo = new THREE.Mesh(new THREE.RingGeometry(7.6, 10.8, 32), new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false }));
     skyMoon.add(moonHalo);
     localWorldGroup.add(skySun, skyMoon);
 
@@ -3770,9 +3876,9 @@
       const sunAngle = ((h - 6) / 24) * Math.PI * 2; // 6:00 sunrise (0), 12:00 zenith (PI/2), 18:00 sunset (PI)
       const sunY = Math.sin(sunAngle) * 58;
       const sunX = Math.cos(sunAngle) * 58;
-      // Keep Sun (day) & Moon (night) clearly visible in the sky above the city skyline
-      skySun.position.set(walkX + Math.cos(sunAngle) * 14, Math.max(-18, 12 + Math.sin(sunAngle) * 14), walkZ - 48);
-      skyMoon.position.set(walkX - Math.cos(sunAngle) * 12, Math.max(-18, 14 + Math.max(0, -Math.sin(sunAngle)) * 11), walkZ - 48);
+      // Keep Sun (day) & Moon (night) high in the distant sky well above skyscrapers and mountains
+      skySun.position.set(walkX + Math.cos(sunAngle) * 95, Math.max(-40, 72 + Math.sin(sunAngle) * 64), walkZ - 260);
+      skyMoon.position.set(walkX - Math.cos(sunAngle) * 95, Math.max(-40, 74 + Math.max(0, -Math.sin(sunAngle)) * 58), walkZ - 260);
       skyMoon.lookAt(camera.position);
       skySun.visible = sunY > -4;
       skyMoon.visible = -sunY > -4;
@@ -3849,10 +3955,14 @@
         hemiLight.color.setHex(rt.hemiSky);
         hemiLight.intensity = rt.hemiInt;
         surfWater.material.color.setHex(planetTemp > 150 ? 0xea580c : (planetTemp <= 0 ? 0xe2e8f0 : (rt.phase === 'Night' ? 0x0c4a6e : 0x0ea5e9)));
-        const eyeY = isMtn ? Math.max(29.0, groundY(walkX, walkZ) + 12.0) : Math.max(0.55, localHeight(walkX, walkZ) + 0.75);
+        if (walkRoofY !== null && currentRoofBuilding && Math.hypot(walkX - currentRoofBuilding.x, walkZ - currentRoofBuilding.z) > currentRoofBuilding.r + 1.8) {
+          walkRoofY = null; currentRoofBuilding = null;
+        }
+        const nearElev = (!isMtn && walkRoofY === null && window._elevators) ? window._elevators.find(b => Math.hypot(walkX - b.x, walkZ - b.z) <= b.r + 2.4) : null;
+        const eyeY = isMtn ? Math.max(32.0, groundY(walkX, walkZ) + 12.0) : (walkRoofY !== null ? walkRoofY + 0.85 : Math.max(0.55, localHeight(walkX, walkZ) + 0.75));
         camera.position.set(walkX, eyeY, walkZ);
         camera.lookAt(walkX - Math.sin(walkYaw) * 12, eyeY + Math.sin(walkPitch) * 10, walkZ - Math.cos(walkYaw) * 12);
-        document.getElementById('hudScale').textContent = isMtn ? 'Mountain View' : 'Ground Surface';
+        document.getElementById('hudScale').textContent = isMtn ? 'Mountain View' : (walkRoofY !== null ? `Rooftop: ${currentRoofBuilding.name} (E: Down)` : (nearElev ? `Ground (E: ${nearElev.name} Rooftop)` : 'Ground Surface'));
       } else {
         spaceGroup.visible = true; localWorldGroup.visible = false; microGroup.visible = false; starPoints.visible = true; lowerStarPoints.visible = true;
         starPoints.position.set(0, 0, 0);
