@@ -1936,9 +1936,27 @@
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
               if (fd > 1.2) {
-                o.x += (fdx / fd) * 0.16;
-                o.z += (fdz / fd) * 0.16;
-                o.worldMesh.rotation.y = Math.atan2(fdx, fdz);
+                const inCity = Math.hypot(o.x, o.z + 6) < 54.0;
+                if (inCity) {
+                  // Inside Vyoma City: drive strictly along the paved boulevard & ring road grid
+                  const roadLines = [-40, -26, -12.5, 0, 12.5, 26, 40];
+                  const nearX = roadLines.reduce((a, b) => Math.abs(b - o.x) < Math.abs(a - o.x) ? b : a, 0);
+                  const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
+                  let mx = 0, mz = 0;
+                  if (Math.abs(o.z - nearZ) <= Math.abs(o.x - nearX) && Math.abs(fdx) > 0.5) {
+                    o.z += (nearZ - o.z) * 0.45;
+                    if (Math.abs(o.z - nearZ) < 0.75) { mx = Math.sign(fdx) * 0.16; o.x += mx; }
+                  } else {
+                    o.x += (nearX - o.x) * 0.45;
+                    if (Math.abs(o.x - nearX) < 0.75) { mz = Math.sign(fdz) * 0.16; o.z += mz; }
+                  }
+                  if (mx || mz) o.worldMesh.rotation.y = Math.atan2(mx, mz);
+                } else {
+                  // Outside city: roam freely across inner & outer plains without roads
+                  o.x += (fdx / fd) * 0.16;
+                  o.z += (fdz / fd) * 0.16;
+                  o.worldMesh.rotation.y = Math.atan2(fdx, fdz);
+                }
                 o.currentActivity = fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
               } else {
                 o.currentActivity = fieldRad > 150 ? 'Parked & observing Outer Plains' : 'Parked in Inner Green Fields';
