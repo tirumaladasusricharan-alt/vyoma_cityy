@@ -1304,6 +1304,28 @@
           g.add(winL, winR);
         }
         if (propsFn) propsFn(g);
+        // Every walkable building includes a dedicated AI Assistant Bot to assist citizen agents & Creator
+        if (!window._buildingBots) window._buildingBots = [];
+        const _bBodyGeo = window._botBodyGeo || (window._botBodyGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.36, 10));
+        const _bHeadGeo = window._botHeadGeo || (window._botHeadGeo = new THREE.BoxGeometry(0.20, 0.16, 0.16));
+        const _bArmGeo = window._botArmGeo || (window._botArmGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8));
+        const _bAntGeo = window._botAntGeo || (window._botAntGeo = new THREE.CylinderGeometry(0.01, 0.015, 0.12, 6));
+        const _bEyeGeo = window._botEyeGeo || (window._botEyeGeo = new THREE.BoxGeometry(0.14, 0.045, 0.03));
+        const _bShellMat = window._botShellMat || (window._botShellMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.15, roughness: 0.25, metalness: 0.6 }));
+        const _bVisorMat = window._botVisorMat || (window._botVisorMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+        const _bDarkMat = window._botDarkMat || (window._botDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 }));
+        const bot = new THREE.Group();
+        const bBody = new THREE.Mesh(_bBodyGeo, _bShellMat); bBody.position.y = 0.26;
+        const bHead = new THREE.Mesh(_bHeadGeo, _bShellMat); bHead.position.y = 0.54;
+        const bVisor = new THREE.Mesh(_bEyeGeo, _bVisorMat); bVisor.position.set(0, 0.54, 0.082);
+        const bAnt = new THREE.Mesh(_bAntGeo, _bDarkMat); bAnt.position.y = 0.67;
+        const bArmL = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmL.position.set(-0.15, 0.28, 0); bArmL.rotation.z = 0.2;
+        const bArmR = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmR.position.set(0.15, 0.28, 0); bArmR.rotation.z = -0.2;
+        bot.add(bBody, bHead, bVisor, bAnt, bArmL, bArmR);
+        const botOx = -w * 0.26, botOz = d * 0.16;
+        bot.position.set(botOx, 0.08, botOz);
+        g.add(bot);
+        window._buildingBots.push({ mesh: bot, x: x + botOx, z: z + botOz, bx: x, bz: z, r: Math.hypot(w, d) * 0.5 + 0.5, phase: Math.random() * 6.28, lastAssist: -999 });
         g.position.set(x, y, z);
         localLifeGroup.add(g);
         settlements.push(g);
@@ -2415,6 +2437,28 @@
           const st = window._indoorStaff[si];
           st.mesh.rotation.y = Math.sin(year * 0.04 + st.phase) * (st.isShopper ? 1.2 : 0.35);
           if (st.isShopper) st.mesh.position.x = st.bx + Math.sin(year * 0.03 + st.phase) * 0.45;
+        }
+      }
+      if (window._buildingBots && (viewMode === 'surface' || viewMode === 'mountain')) {
+        for (let bi = 0; bi < window._buildingBots.length; bi++) {
+          const bt = window._buildingBots[bi];
+          bt.mesh.position.y = 0.08 + Math.abs(Math.sin(year * 0.14 + bt.phase)) * 0.06;
+          // Assistant bot turns toward any citizen agent or Creator inside its building and assists agents
+          let focus = null;
+          for (let pi = 0; pi < people.length; pi++) {
+            const p = people[pi];
+            if (Math.hypot(p.x - bt.bx, p.z - bt.bz) < bt.r) {
+              focus = p;
+              if (year - bt.lastAssist > 720 && year % 240 === 0) {
+                bt.lastAssist = year;
+                appendAgentChat(`🤖 Building Bot: Assisting ${p.personName} (${p.task}) with indoor supplies & data.`);
+              }
+              break;
+            }
+          }
+          if (focus) bt.mesh.rotation.y = Math.atan2(focus.x - bt.x, focus.z - bt.z);
+          else if (Math.hypot(walkX - bt.bx, walkZ - bt.bz) < bt.r + 1.0) bt.mesh.rotation.y = Math.atan2(walkX - bt.x, walkZ - bt.z);
+          else bt.mesh.rotation.y = Math.sin(year * 0.04 + bt.phase) * 0.5;
         }
       }
       lastPhysMs = performance.now() - t0;
