@@ -1950,11 +1950,13 @@
                   const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
                   let mx = 0, mz = 0;
                   if (Math.abs(o.z - nearZ) <= Math.abs(o.x - nearX) && Math.abs(fdx) > 0.5) {
-                    o.z += (nearZ - o.z) * 0.45;
-                    if (Math.abs(o.z - nearZ) < 0.75) { mx = Math.sign(fdx) * 0.16; o.x += mx; }
+                    const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
+                    o.z += (laneZ - o.z) * 0.45;
+                    if (Math.abs(o.z - laneZ) < 0.75) { mx = Math.sign(fdx) * 0.16; o.x += mx; }
                   } else {
-                    o.x += (nearX - o.x) * 0.45;
-                    if (Math.abs(o.x - nearX) < 0.75) { mz = Math.sign(fdz) * 0.16; o.z += mz; }
+                    const laneX = nearX + (fdz >= 0 ? -0.68 : 0.68);
+                    o.x += (laneX - o.x) * 0.45;
+                    if (Math.abs(o.x - laneX) < 0.75) { mz = Math.sign(fdz) * 0.16; o.z += mz; }
                   }
                   if (mx || mz) o.worldMesh.rotation.y = Math.atan2(mx, mz);
                 } else {
@@ -3344,9 +3346,9 @@
           [-1, 1].forEach(s => {
             const flp = new THREE.Mesh(uCone, coatMat); flp.scale.set(0.07, 0.26, 0.11); flp.rotation.z = s * 0.45; flp.position.set(s * 0.19, 0.34, 0);
             const ft = new THREE.Mesh(uSph, beakMat); ft.scale.set(0.09, 0.04, 0.14); ft.position.set(s * 0.08, 0.03, 0.06);
-            ag.add(flp, ft);
+            const eye = new THREE.Mesh(uSph, darkMat); eye.scale.setScalar(0.035); eye.position.set(s * 0.06, 0.67, 0.12);
+            ag.add(flp, ft, eye);
           });
-          addEyes(0.67, 0.13, 0.06);
           ag.add(body, belly, head, beak);
         } else {
           const body = new THREE.Mesh(uSph, coatMat); body.scale.set(0.46, 0.38, 1.05); body.position.set(0, 0.22, -0.05);
@@ -3355,9 +3357,9 @@
           const snout = new THREE.Mesh(uSph, accMat); snout.scale.set(0.16, 0.12, 0.18); snout.position.set(0, 0.54, 0.66);
           [-1, 1].forEach(s => {
             const flp = new THREE.Mesh(uCone, coatMat); flp.scale.set(0.14, 0.34, 0.08); flp.rotation.z = s * 1.15; flp.position.set(s * 0.26, 0.12, 0.22);
-            ag.add(flp);
+            const eye = new THREE.Mesh(uSph, darkMat); eye.scale.setScalar(0.04); eye.position.set(s * 0.07, 0.62, 0.63);
+            ag.add(flp, eye);
           });
-          addEyes(0.62, 0.64, 0.07);
           ag.add(body, neck, head, snout);
         }
         ag.position.set(ax, Math.max(0.06, localHeight(ax, az)), az);
