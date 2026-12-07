@@ -2684,10 +2684,15 @@
               ? `${p.personName}: Hey Boss! Doing pretty good—just ${nowAct}. What's on your mind?`
               : `${p.personName}: ${sig.greet}—glad you walked over to talk with one of ${CREATOR_PROFILE.firstName}'s AI souls.`;
           }
-          if (isCity) {
+          if (isCity || /\b(world|herd|lion|ostrich|pond|ocean|wildlife)\b/i.test(raw)) {
             return isCosmos
-              ? `${p.personName}: Vyoma City is glowing today, Boss—the Café, fountains, and skyline feel so alive!`
-              : `${p.personName}: Vyoma City breathes because ${CREATOR_PROFILE.firstName} gave us both walls and wonder—${sig.vibe}.`;
+              ? `${p.personName}: Everything's thriving, Boss! Pets are happy in Vyoma City, Snow Leopards & Mountain Goats are on the peaks, and out in the savanna Deer, Elephant, Giraffe & Ostrich herds are drinking at the 4 ponds while Lion prides and solitary Tigers & Cheetahs patrol!`
+              : `${p.personName}: From ${p.task.toLowerCase()} here in Vyoma, Traveler, the whole world looks alive—${sig.vibe}. City pets, alpine goats, savanna herds, and pond wildlife are all thriving!`;
+          }
+          if (raw.trim().split(/\s+/).length <= 2 && raw.toLowerCase().includes(p.firstName.toLowerCase())) {
+            return isCosmos
+              ? `${p.personName}: Hey Boss! I'm right here—what's on your mind?`
+              : `${p.personName}: Yes, Traveler? ${sig.greet}. How can I help you from ${p.task.toLowerCase()} today?`;
           }
           const isOrder = /\b(add|put|turn on|lights|illuminate|brighten|build|make|create|change|obey|order)\b/i.test(raw);
           if (isOrder) {
@@ -2744,8 +2749,11 @@
         const nearest = [...people].sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ))[0];
         const target = mentioned[0] || nearbyGroup[0] || nearest;
         target.stayWithCreator = true;
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 4500);
         fetch(`${apiBase}/api/people/converse`, {
           method: 'POST',
+          signal: ctrl.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             speaker: target.personName,
@@ -2756,12 +2764,12 @@
             settlements: settlements.length
           })
         })
-        .then(r => r.ok ? r.json() : null)
+        .then(r => { clearTimeout(tid); return r.ok ? r.json() : null; })
         .then(d => {
           const reply = d && d.lines ? d.lines.join(' ') : makeNaturalReply(target, null);
           speakAsHuman(reply, target, false, d && d.audio_b64 ? d.audio_b64 : null);
         })
-        .catch(() => speakAsHuman(makeNaturalReply(target, null), target));
+        .catch(() => { clearTimeout(tid); speakAsHuman(makeNaturalReply(target, null), target); });
       }
       else { appendChat(`Applied "${raw}" to Vyoma.`, 'bot'); }
       updateTelemetry();

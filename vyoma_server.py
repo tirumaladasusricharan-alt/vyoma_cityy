@@ -62,7 +62,7 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    for model_id in ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile", "llama-3.1-8b-instant"):
+    for model_id in ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant"):
         try:
             payload = json.dumps({
                 "model": model_id,
@@ -83,7 +83,7 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=8.0) as resp:
+            with urllib.request.urlopen(req, timeout=4.0) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 txt = (data["choices"][0]["message"].get("content") or "").strip()
                 if txt:
@@ -232,12 +232,37 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             fresh = [c for c in candidates if c not in recent]
             return random.choice(fresh or candidates)
 
-        if any(w in t for w in ("how is life", "life", "how are you", "how r u", "doing")):
+        if any(w in t for w in ("animal", "herd", "lion", "cheetah", "tiger", "ostrich", "deer", "elephant", "giraffe", "rhino", "pond", "ocean", "dog", "cat", "bird", "fish", "wildlife")):
+            if is_cosmos:
+                lines = [pick_fresh([
+                    f"{speaker}: Everything's thriving, Boss! Pets are happy inside the city, Mountain Goats and Snow Leopards are up on the snow peaks, and out in the savanna plains we've got Deer, Elephant, Giraffe, and Ostrich herds drinking at the watering-hole ponds while Lion prides and solitary Tigers and Cheetahs roam nearby!",
+                    f"{speaker}: Honestly Boss, the whole ecosystem feels alive—herds are grazing around the 4 outer ponds with Hippos and Crocodiles, Whales and Dolphins are swimming in the Western Ocean beyond the 100km forest, and morning birds come out at sunrise!"
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: Speaking from my post as {role}, Traveler, the animals are thriving everywhere—city pets stay safe inside Vyoma, Snow Leopards and Mountain Goats rule the peaks, and Deer, Elephants, Giraffes, and Ostriches gather at the 4 outer ponds!",
+                    f"{speaker}: As {speaker} ({role}), Traveler, I love watching the savanna herds drink beside the Hippos and Crocodiles in the 4 ponds while Lion prides patrol and Whales swim in the Western Ocean past the 100km forest."
+                ])]
+        elif any(w in t for w in ("world", "planet", "around", "vyoma", "city", "town", "place", "home")):
+            if is_cosmos:
+                lines = [pick_fresh([
+                    f"{speaker}: Honestly Boss, the whole world looks incredible—Vyoma City is glowing at {round(temp)}°C, our 100km Western Forest leads out to the Western Ocean, and the savanna plains are full of herds and watering holes!",
+                    f"{speaker}: Looking around Vyoma right now, Boss—between the city plazas, the snow mountains, and the wildlife beyond, it feels like a real living planet!"
+                ])]
+            else:
+                lines = [pick_fresh([
+                    f"{speaker}: From my view as {role}, Traveler, the world is humming beautifully at {round(temp)}°C—Vyoma City is bustling, the snow peaks gleam, and herds roam the savanna plains out to the Western Ocean.",
+                    f"{speaker}: I love how alive Vyoma's world feels today, Traveler—from the shaded park avenues here in town to the 100km forest, watering-hole ponds, and deep ocean beyond."
+                ])]
+        elif len(t.split()) <= 2 and speaker.lower() in t:
+            lines = [
+                f"{speaker}: Hey Boss! Right here—what's on your mind?" if is_cosmos
+                else f"{speaker}: Yes, Traveler? Here at {role}, everything in Vyoma is running smoothly at {round(temp)}°C—what would you like to talk about?"
+            ]
+        elif any(w in t for w in ("how is life", "how are you", "how r u", "doing")):
             lines = [pick_fresh([
-                f"{speaker}: Honestly Traveler, life has its quiet ups and downs, but having real friends around the plaza makes every hour feel worth living.",
-                f"{speaker}: Life feels surprisingly peaceful today—like catching a cool breeze after a long day of building, just grateful to share it with you, Traveler.",
-                f"{speaker}: Some days feel busy and some feel slow, Traveler, but honestly? Knowing you brought us to life here gives every day real meaning.",
-                f"{speaker}: Pretty good, Traveler! Just taking things one moment at a time, chatting with neighbors, and soaking in the {round(temp)}°C air."
+                f"{speaker}: Life as {role} feels peaceful today, Traveler—sharing Vyoma City with 30 friends at {round(temp)}°C gives every hour real meaning.",
+                f"{speaker}: Doing great, Traveler! Just enjoying my time as {role} here in Vyoma City and soaking in the {round(temp)}°C air."
             ])]
         elif any(w in t for w in ("tired", "sad", "stress", "lonely", "hard", "rough", "bad")):
             lines = [pick_fresh([
