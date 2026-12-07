@@ -967,11 +967,18 @@
           g.add(cross);
         }
 
-        // Rounded Shoulders + Tapered Arms + Hands
+        // Rounded Shoulders + Elbows + Tapered Arms + Hands + Collar & Belt
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.026, 12), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45 }));
+        belt.scale.set(1.04, 1.0, 0.68); belt.position.y = 0.31;
+        const collar = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.014, 6, 12), whiteMat);
+        collar.rotation.x = Math.PI / 2; collar.position.y = 0.565;
+        g.add(belt, collar);
         for (const side of [-1, 1]) {
           const sh = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), shirtMat);
           sh.position.set(side * 0.118, 0.535, 0);
-          g.add(sh);
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), skin);
+          ear.scale.set(0.65, 1.25, 0.75); ear.position.set(side * 0.095, 0.715, 0.005);
+          g.add(sh, ear);
         }
         const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.025, 0.20, 8), shirtMat); armL.position.set(-0.132, 0.45, 0); armL.rotation.z = 0.08;
         const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.025, 0.20, 8), shirtMat); armR.position.set(0.132, 0.45, 0); armR.rotation.z = -0.08;
@@ -991,6 +998,8 @@
           brow.scale.set(0.030, 0.008, 0.010); brow.position.set(side * 0.036, 0.754, 0.093);
           g.add(sclera, iris, brow);
         }
+        const chin = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 8), skin);
+        chin.scale.set(0.95, 0.75, 0.85); chin.position.set(0, 0.652, 0.032);
         const nose = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 6), skin);
         nose.scale.set(0.85, 1.15, 1.25); nose.position.set(0, 0.706, 0.102);
         const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.111, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
@@ -999,11 +1008,16 @@
         hairBack.position.set(0, gender === 'female' ? 0.69 : 0.74, -0.042);
         const bangs = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.34), hair);
         bangs.position.set(0, 0.762, 0.040); bangs.rotation.x = 0.42;
-        g.add(handL, handR, nose, hairBack, bangs);
+        g.add(handL, handR, chin, nose, hairBack, bangs);
         if (profile.glasses) {
-          const gl = new THREE.Mesh(geoBox, darkEyeMat);
-          gl.scale.set(0.15, 0.022, 0.018); gl.position.set(0, 0.732, 0.104);
-          g.add(gl);
+          for (const side of [-1, 1]) {
+            const rim = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.004, 6, 12), darkEyeMat);
+            rim.position.set(side * 0.036, 0.732, 0.102);
+            g.add(rim);
+          }
+          const bridge = new THREE.Mesh(geoBox, darkEyeMat);
+          bridge.scale.set(0.028, 0.005, 0.006); bridge.position.set(0, 0.735, 0.104);
+          g.add(bridge);
         }
         const mouth = new THREE.Mesh(new THREE.SphereGeometry(0.017, 8, 6), mouthMat); mouth.name = 'mouth'; mouth.scale.set(1.25, 0.45, 0.5); mouth.position.set(0, 0.672, 0.095);
 
@@ -1265,7 +1279,7 @@
       // Helper: Hollow Walkable Building Room with GTA V Storefront Windows, Entrance Canopy & Trim
       const _roomGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.68 });
       const _roomTrimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.65 });
-      function buildWalkableRoom({ x, y = 0, z, w, h, d, wallCol, floorCol = 0xe2e8f0, roofCol, propsFn }) {
+      function buildWalkableRoom({ x, y = 0, z, w, h, d, wallCol, floorCol = 0xe2e8f0, roofCol, sign = '', propsFn }) {
         const g = new THREE.Group();
         const wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.42, side: THREE.DoubleSide, emissive: wallCol, emissiveIntensity: 0.22 });
         const floorMat = new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.55 });
@@ -1304,28 +1318,55 @@
           g.add(winL, winR);
         }
         if (propsFn) propsFn(g);
-        // Every walkable building includes a dedicated AI Assistant Bot to assist citizen agents & Creator
+        if (sign) {
+          const sCvs = document.createElement('canvas'); sCvs.width = 256; sCvs.height = 56;
+          const sx = sCvs.getContext('2d');
+          sx.fillStyle = '#0f172a'; sx.fillRect(0, 0, 256, 56);
+          sx.strokeStyle = '#38bdf8'; sx.lineWidth = 4; sx.strokeRect(3, 3, 250, 50);
+          sx.fillStyle = '#f8fafc'; sx.font = 'bold 24px sans-serif'; sx.textAlign = 'center';
+          sx.fillText(sign.slice(0, 20), 128, 36);
+          const sMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sCvs) });
+          const sBoard = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.85, 2.4), 0.38, 0.06), sMat);
+          sBoard.position.set(0, h - 0.14, d / 2 + 0.12);
+          g.add(sBoard);
+        }
+        // Every walkable building includes a real Robot with an LED digital face performing tasks & assisting agents
         if (!window._buildingBots) window._buildingBots = [];
-        const _bBodyGeo = window._botBodyGeo || (window._botBodyGeo = new THREE.CylinderGeometry(0.11, 0.14, 0.36, 10));
-        const _bHeadGeo = window._botHeadGeo || (window._botHeadGeo = new THREE.BoxGeometry(0.20, 0.16, 0.16));
-        const _bArmGeo = window._botArmGeo || (window._botArmGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.22, 8));
-        const _bAntGeo = window._botAntGeo || (window._botAntGeo = new THREE.CylinderGeometry(0.01, 0.015, 0.12, 6));
-        const _bEyeGeo = window._botEyeGeo || (window._botEyeGeo = new THREE.BoxGeometry(0.14, 0.045, 0.03));
-        const _bShellMat = window._botShellMat || (window._botShellMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.15, roughness: 0.25, metalness: 0.6 }));
+        if (!window._botFaceMat) {
+          const fc = document.createElement('canvas'); fc.width = 64; fc.height = 48;
+          const fx = fc.getContext('2d');
+          fx.fillStyle = '#020617'; fx.fillRect(0, 0, 64, 48);
+          fx.fillStyle = '#22d3ee';
+          fx.beginPath(); fx.arc(20, 20, 6, 0, Math.PI * 2); fx.arc(44, 20, 6, 0, Math.PI * 2); fx.fill();
+          fx.strokeStyle = '#38bdf8'; fx.lineWidth = 3;
+          fx.beginPath(); fx.arc(32, 26, 10, 0.25, Math.PI - 0.25); fx.stroke();
+          window._botFaceMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(fc) });
+        }
+        const _bBaseGeo = window._botBaseGeo || (window._botBaseGeo = new THREE.CylinderGeometry(0.16, 0.19, 0.10, 12));
+        const _bBodyGeo = window._botBodyGeo || (window._botBodyGeo = new THREE.BoxGeometry(0.24, 0.28, 0.18));
+        const _bHeadGeo = window._botHeadGeo || (window._botHeadGeo = new THREE.BoxGeometry(0.22, 0.17, 0.18));
+        const _bArmGeo = window._botArmGeo || (window._botArmGeo = new THREE.CylinderGeometry(0.028, 0.024, 0.22, 8));
+        const _bAntGeo = window._botAntGeo || (window._botAntGeo = new THREE.CylinderGeometry(0.01, 0.014, 0.13, 6));
+        const _bCoreGeo = window._botCoreGeo || (window._botCoreGeo = new THREE.SphereGeometry(0.045, 8, 8));
+        const _bFaceGeo = window._botFaceGeo || (window._botFaceGeo = new THREE.PlaneGeometry(0.18, 0.13));
+        const _bShellMat = window._botShellMat || (window._botShellMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.22, metalness: 0.72 }));
         const _bVisorMat = window._botVisorMat || (window._botVisorMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-        const _bDarkMat = window._botDarkMat || (window._botDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.7 }));
+        const _bDarkMat = window._botDarkMat || (window._botDarkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.75 }));
         const bot = new THREE.Group();
+        const bBase = new THREE.Mesh(_bBaseGeo, _bDarkMat); bBase.position.y = 0.05;
         const bBody = new THREE.Mesh(_bBodyGeo, _bShellMat); bBody.position.y = 0.26;
-        const bHead = new THREE.Mesh(_bHeadGeo, _bShellMat); bHead.position.y = 0.54;
-        const bVisor = new THREE.Mesh(_bEyeGeo, _bVisorMat); bVisor.position.set(0, 0.54, 0.082);
-        const bAnt = new THREE.Mesh(_bAntGeo, _bDarkMat); bAnt.position.y = 0.67;
-        const bArmL = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmL.position.set(-0.15, 0.28, 0); bArmL.rotation.z = 0.2;
-        const bArmR = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmR.position.set(0.15, 0.28, 0); bArmR.rotation.z = -0.2;
-        bot.add(bBody, bHead, bVisor, bAnt, bArmL, bArmR);
-        const botOx = -w * 0.26, botOz = d * 0.16;
+        const bCore = new THREE.Mesh(_bCoreGeo, _bVisorMat); bCore.position.set(0, 0.27, 0.095);
+        const bHead = new THREE.Mesh(_bHeadGeo, _bShellMat); bHead.position.y = 0.51;
+        const bFace = new THREE.Mesh(_bFaceGeo, window._botFaceMat); bFace.position.set(0, 0.51, 0.094);
+        const bAnt = new THREE.Mesh(_bAntGeo, _bDarkMat); bAnt.position.y = 0.65;
+        const bTip = new THREE.Mesh(_bCoreGeo, _bVisorMat); bTip.scale.setScalar(0.65); bTip.position.y = 0.72;
+        const bArmL = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmL.position.set(-0.16, 0.28, 0.02); bArmL.rotation.z = 0.22;
+        const bArmR = new THREE.Mesh(_bArmGeo, _bDarkMat); bArmR.position.set(0.16, 0.28, 0.02); bArmR.rotation.z = -0.22;
+        bot.add(bBase, bBody, bCore, bHead, bFace, bAnt, bTip, bArmL, bArmR);
+        const botOx = -w * 0.24, botOz = d * 0.14;
         bot.position.set(botOx, 0.08, botOz);
         g.add(bot);
-        window._buildingBots.push({ mesh: bot, x: x + botOx, z: z + botOz, bx: x, bz: z, r: Math.hypot(w, d) * 0.5 + 0.5, phase: Math.random() * 6.28, lastAssist: -999 });
+        window._buildingBots.push({ mesh: bot, armL: bArmL, armR: bArmR, baseOx: botOx, baseOz: botOz, x: x + botOx, z: z + botOz, bx: x, bz: z, r: Math.hypot(w, d) * 0.5 + 0.5, roamR: Math.max(0.25, w * 0.22), phase: Math.random() * 6.28, lastAssist: -999, building: sign || 'Building' });
         g.position.set(x, y, z);
         localLifeGroup.add(g);
         settlements.push(g);
@@ -1335,7 +1376,7 @@
 
       // Medical Hospital with Walkable Interior, Helipad, Glass Windows & Detailed Clinic Room
       buildWalkableRoom({
-        x: cx + 5.6, z: cz - 3.6, w: 3.4, h: 2.3, d: 2.8, wallCol: 0xf8fafc, floorCol: 0xdbeafe, roofCol: 0xe2e8f0,
+        x: cx + 5.6, z: cz - 3.6, w: 3.4, h: 2.3, d: 2.8, wallCol: 0xf8fafc, floorCol: 0xdbeafe, roofCol: 0xe2e8f0, sign: 'MEDICAL CLINIC',
         propsFn: (g) => {
           const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
           crossH.position.set(0, 1.95, 1.46);
@@ -1371,7 +1412,7 @@
 
       // Modern Glass Café & Neon Salon (Detailed Natural Interiors)
       buildWalkableRoom({
-        x: cx - 4.6, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0x78350f, floorCol: 0xd6d3d1, roofCol: 0x451a03,
+        x: cx - 4.6, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0x78350f, floorCol: 0xd6d3d1, roofCol: 0x451a03, sign: 'VYOMA CAFÉ',
         propsFn: (g) => {
           const awning = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 0.8), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
           awning.position.set(0, 1.6, 1.55);
@@ -1395,7 +1436,7 @@
         }
       });
       buildWalkableRoom({
-        x: cx - 4.6, z: cz - 3.6, w: 2.7, h: 2.0, d: 2.4, wallCol: 0xe11d48, floorCol: 0xfce7f3, roofCol: 0x9f1239,
+        x: cx - 4.6, z: cz - 3.6, w: 2.7, h: 2.0, d: 2.4, wallCol: 0xe11d48, floorCol: 0xfce7f3, roofCol: 0x9f1239, sign: 'NEON SALON',
         propsFn: (g) => {
           const neon = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.14, 2.46), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
           neon.position.y = 1.92;
@@ -1415,7 +1456,7 @@
 
       // Additional Walkable City Buildings on Expanded Land (Library, Bakery & Tech Hub)
       buildWalkableRoom({
-        x: cx - 13.5, z: cz - 3.6, w: 3.0, h: 2.2, d: 2.6, wallCol: 0x1d4ed8, floorCol: 0xe2e8f0, roofCol: 0x1e3a8a,
+        x: cx - 13.5, z: cz - 3.6, w: 3.0, h: 2.2, d: 2.6, wallCol: 0x1d4ed8, floorCol: 0xe2e8f0, roofCol: 0x1e3a8a, sign: 'CITY LIBRARY',
         propsFn: (g) => {
           const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.3, 0.35), new THREE.MeshStandardMaterial({ color: 0x78350f }));
           shelf.position.set(0, 0.68, -0.95);
@@ -1425,7 +1466,7 @@
         }
       });
       buildWalkableRoom({
-        x: cx + 13.5, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0xd97706, floorCol: 0xfef3c7, roofCol: 0x92400e,
+        x: cx + 13.5, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0xd97706, floorCol: 0xfef3c7, roofCol: 0x92400e, sign: 'ARTISAN BAKERY',
         propsFn: (g) => {
           const oven = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.5), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
           oven.position.set(-0.55, 0.45, -0.8);
@@ -1435,7 +1476,7 @@
         }
       });
       buildWalkableRoom({
-        x: cx - 5.0, z: cz + 13.5, w: 3.2, h: 2.2, d: 2.6, wallCol: 0x0f766e, floorCol: 0xcbd5e1, roofCol: 0x115e59,
+        x: cx - 5.0, z: cz + 13.5, w: 3.2, h: 2.2, d: 2.6, wallCol: 0x0f766e, floorCol: 0xcbd5e1, roofCol: 0x115e59, sign: 'TECH HUB',
         propsFn: (g) => {
           for (const sx of [-0.75, 0.75]) {
             const rack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.25, 0.4), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
@@ -1600,34 +1641,6 @@
       const _gWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
       const _gLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
       const _gArtMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
-      const spawnIndoorPerson = (px, py, pz, shirtCol, skinCol, isShopper = false) => {
-        const pg = new THREE.Group();
-        const sMat = new THREE.MeshStandardMaterial({ color: shirtCol, emissive: shirtCol, emissiveIntensity: 0.18, roughness: 0.45 });
-        const skMat = new THREE.MeshStandardMaterial({ color: skinCol, emissive: skinCol, emissiveIntensity: 0.15, roughness: 0.55 });
-        const pMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
-        const hMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
-        const eMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-        const torso = new THREE.Mesh(_gUnitCyl, sMat); torso.scale.set(0.14, 0.34, 0.10); torso.position.y = 0.50;
-        const head = new THREE.Mesh(_gBeaconSph, skMat); head.scale.set(1.0, 1.08, 1.0); head.position.y = 0.81;
-        const hair = new THREE.Mesh(_gUnitDome, hMat); hair.scale.set(0.118, 0.125, 0.118); hair.position.y = 0.825;
-        [-1, 1].forEach(s => {
-          const arm = new THREE.Mesh(_gUnitCyl, sMat); arm.scale.set(0.036, 0.28, 0.036); arm.position.set(s * 0.17, 0.49, 0); arm.rotation.z = s * 0.12;
-          const hand = new THREE.Mesh(_gBeaconSph, skMat); hand.scale.setScalar(0.32); hand.position.set(s * 0.19, 0.34, 0);
-          const leg = new THREE.Mesh(_gUnitCyl, pMat); leg.scale.set(0.048, 0.33, 0.048); leg.position.set(s * 0.065, 0.175, 0);
-          const shoe = new THREE.Mesh(_gUnitBox, hMat); shoe.scale.set(0.08, 0.05, 0.14); shoe.position.set(s * 0.065, 0.025, 0.025);
-          const eye = new THREE.Mesh(_gBeaconSph, eMat); eye.scale.setScalar(0.16); eye.position.set(s * 0.038, 0.825, 0.098);
-          pg.add(arm, hand, leg, shoe, eye);
-        });
-        pg.add(torso, head, hair);
-        pg.position.set(px, py, pz);
-        localLifeGroup.add(pg);
-        window._indoorStaff.push({ mesh: pg, bx: px, bz: pz, isShopper, phase: Math.random() * 6.28 });
-      };
-      // Populate Café, Medical Clinic, Salon & Temple with active indoor staff & visitors
-      [[cx - 4.6, cz + 3.6, 0x78350f], [cx + 5.6, cz - 3.6, 0x0284c7], [cx - 4.6, cz - 3.6, 0xe11d48], [cx + 13.0, cz - 2.0, 0xf59e0b]].forEach(([sx, sz, col], idx) => {
-        spawnIndoorPerson(sx - 0.5, 0.08, sz - 0.5, col, 0xe8b996, false);
-        spawnIndoorPerson(sx + 0.5, 0.08, sz + 0.3, [0x10b981, 0x6366f1, 0xec4899, 0x38bdf8][idx], 0xf2c6a5, true);
-      });
       // 1) Towering GTA V Skyscrapers (12 stepped glass-and-steel towers with pilasters, rooftop helipads & furnished lobbies)
       [[-20, -20], [20, -20], [-20, 20], [20, 20], [-33, -7], [33, -7], [-7, -33], [7, 33], [-34, -34], [34, -34], [-34, 34], [34, 34]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz, w = 3.6 + (idx % 2) * 0.7, h = 16.5 + (idx % 4) * 3.4;
@@ -1636,7 +1649,7 @@
         const mat = _gSkyMats[idx % _gSkyMats.length];
         const label = `Skyscraper #${idx + 1}`;
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0,
+          x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0, sign: `SKYSCRAPER #${idx + 1}`,
           propsFn: (g) => {
             const desk = new THREE.Mesh(_gUnitBox, _gMarbleMat); desk.scale.set(1.3, 0.58, 0.52); desk.position.set(0.55, 0.33, -w * 0.25);
             const mon = new THREE.Mesh(_gUnitBox, _gMallSign); mon.scale.set(0.45, 0.26, 0.05); mon.position.set(0.55, 0.72, -w * 0.25);
@@ -1664,18 +1677,17 @@
             }
           }
         });
-        if (idx < 6) spawnIndoorPerson(bx + 0.55, by + 0.08, bz - 0.4, 0x0f172a, 0xd99b72, false);
         window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 1.0, roofY: by + h + 0.08, name: label, kind: 'skyscraper' });
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.08, label });
       });
-      // 2) Grand GTA V Shopping Malls (4 multi-bay retail complexes with boutiques, shoppers & staff)
+      // 2) Grand GTA V Shopping Malls (4 multi-bay retail complexes with boutiques)
       [[-32, 18], [32, 18], [18, -32], [-18, 32]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.8)) return;
         const by = Math.max(0.06, localHeight(bx, bz));
         const label = `Grand Mall #${idx + 1}`;
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1,
+          x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1, sign: `GRAND MALL #${idx + 1}`,
           propsFn: (g) => {
             const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.9, 1.8, 2.2); atrium.position.y = 3.4;
             const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(4.6, 0.55, 0.16); sign.position.set(0, 3.05, 2.68);
@@ -1690,20 +1702,16 @@
             g.add(atrium, sign, portico, c1, c2, rack1, rack2, planter, palm);
           }
         });
-        spawnIndoorPerson(bx - 2.0, by + 0.08, bz - 1.6, 0x3b82f6, 0xe8b996, false);
-        spawnIndoorPerson(bx + 2.0, by + 0.08, bz - 1.6, 0xec4899, 0xf2c6a5, false);
-        spawnIndoorPerson(bx - 1.1, by + 0.08, bz + 0.6, 0x10b981, 0xd99b72, true);
-        spawnIndoorPerson(bx + 1.1, by + 0.08, bz + 0.9, 0xf59e0b, 0xf6d0b1, true);
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
       });
-      // 3) Grand Cultural Museums (3 neoclassical colonnaded rotundas with artifacts, paintings & curators)
+      // 3) Grand Cultural Museums (3 neoclassical colonnaded rotundas with artifacts & paintings)
       [[-18, -32], [32, -20], [-46, -12]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.5)) return;
         const by = Math.max(0.06, localHeight(bx, bz));
         const label = `Cultural Museum #${idx + 1}`;
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9,
+          x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9, sign: `MUSEUM #${idx + 1}`,
           propsFn: (g) => {
             const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(2.1, 1.9, 2.1); dome.position.y = 3.2;
             const steps = new THREE.Mesh(_gUnitBox, _gMarbleMat); steps.scale.set(2.4, 0.16, 0.9); steps.position.set(0, 0.08, 2.45);
@@ -1720,8 +1728,6 @@
             }
           }
         });
-        spawnIndoorPerson(bx - 0.8, by + 0.08, bz + 0.3, 0x6366f1, 0xf2c6a5, false);
-        spawnIndoorPerson(bx + 1.0, by + 0.08, bz + 0.5, 0x0ea5e9, 0xe8b996, true);
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
       });
       // 4) Walkable Residential Apartment Towers (with balconies) & Detailed Suburban Houses
@@ -1737,7 +1743,7 @@
           const h = 7.4 + (rIdx % 4) * 2.1, w = 2.8;
           const label = `Apartment Tower #${rIdx + 1}`;
           buildWalkableRoom({
-            x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9,
+            x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9, sign: `APARTMENT #${rIdx + 1}`,
             propsFn: (g) => {
               const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(0.95, 0.36, 0.48); sofa.position.set(-0.6, 0.22, -0.5);
               const table = new THREE.Mesh(_gUnitBox, _gWoodMat); table.scale.set(0.55, 0.20, 0.34); table.position.set(-0.6, 0.14, 0.05);
@@ -1759,7 +1765,7 @@
         } else {
           const label = `Suburban House #${rIdx + 1}`;
           buildWalkableRoom({
-            x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b,
+            x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b, sign: `HOUSE #${rIdx + 1}`,
             propsFn: (g) => {
               const bed = new THREE.Mesh(_gUnitBox, _gSofaMat); bed.scale.set(0.85, 0.28, 0.65); bed.position.set(-0.5, 0.18, -0.48);
               const tv = new THREE.Mesh(_gUnitBox, _gDeskMat); tv.scale.set(0.7, 0.42, 0.06); tv.position.set(0.45, 0.95, -0.95);
@@ -2432,18 +2438,18 @@
         appendAgentChat(`✨ ${soulAgent.personName}: ${thought}`);
       }
 
-      if (window._indoorStaff && (viewMode === 'surface' || viewMode === 'mountain')) {
-        for (let si = 0; si < window._indoorStaff.length; si++) {
-          const st = window._indoorStaff[si];
-          st.mesh.rotation.y = Math.sin(year * 0.04 + st.phase) * (st.isShopper ? 1.2 : 0.35);
-          if (st.isShopper) st.mesh.position.x = st.bx + Math.sin(year * 0.03 + st.phase) * 0.45;
-        }
-      }
       if (window._buildingBots && (viewMode === 'surface' || viewMode === 'mountain')) {
         for (let bi = 0; bi < window._buildingBots.length; bi++) {
           const bt = window._buildingBots[bi];
-          bt.mesh.position.y = 0.08 + Math.abs(Math.sin(year * 0.14 + bt.phase)) * 0.06;
-          // Assistant bot turns toward any citizen agent or Creator inside its building and assists agents
+          // Robot performs indoor tasks by gliding near counters/desks and gesturing with its robot arms
+          const taskT = year * 0.035 + bt.phase;
+          bt.mesh.position.x = bt.baseOx + Math.sin(taskT) * bt.roamR;
+          bt.mesh.position.z = bt.baseOz + Math.cos(taskT * 0.8) * (bt.roamR * 0.65);
+          bt.mesh.position.y = 0.08 + Math.abs(Math.sin(year * 0.14 + bt.phase)) * 0.04;
+          if (bt.armL && bt.armR) {
+            bt.armL.rotation.x = -0.45 + Math.sin(year * 0.2 + bt.phase) * 0.35;
+            bt.armR.rotation.x = -0.45 - Math.sin(year * 0.2 + bt.phase) * 0.35;
+          }
           let focus = null;
           for (let pi = 0; pi < people.length; pi++) {
             const p = people[pi];
@@ -2451,14 +2457,14 @@
               focus = p;
               if (year - bt.lastAssist > 720 && year % 240 === 0) {
                 bt.lastAssist = year;
-                appendAgentChat(`🤖 Building Bot: Assisting ${p.personName} (${p.task}) with indoor supplies & data.`);
+                appendAgentChat(`🤖 ${bt.building} Bot: Assisting ${p.personName} (${p.task}) with building tasks.`);
               }
               break;
             }
           }
-          if (focus) bt.mesh.rotation.y = Math.atan2(focus.x - bt.x, focus.z - bt.z);
-          else if (Math.hypot(walkX - bt.bx, walkZ - bt.bz) < bt.r + 1.0) bt.mesh.rotation.y = Math.atan2(walkX - bt.x, walkZ - bt.z);
-          else bt.mesh.rotation.y = Math.sin(year * 0.04 + bt.phase) * 0.5;
+          if (focus) bt.mesh.rotation.y = Math.atan2(focus.x - (bt.bx + bt.mesh.position.x), focus.z - (bt.bz + bt.mesh.position.z));
+          else if (Math.hypot(walkX - bt.bx, walkZ - bt.bz) < bt.r + 1.0) bt.mesh.rotation.y = Math.atan2(walkX - (bt.bx + bt.mesh.position.x), walkZ - (bt.bz + bt.mesh.position.z));
+          else bt.mesh.rotation.y = Math.atan2(Math.cos(taskT), -Math.sin(taskT * 0.8));
         }
       }
       lastPhysMs = performance.now() - t0;
