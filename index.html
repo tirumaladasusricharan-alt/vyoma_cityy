@@ -1899,20 +1899,24 @@
             o.roamRoofY = null;
             o.inVehicle = false;
             if (phase === 0 || (phase === 1 && spots.length > 0)) {
-              let tx = wp[0] + ((i % 3) - 1) * 0.35, tz = wp[1] + ((i % 2) - 0.5) * 0.35, act = wp[2];
+              let bx = wp[0], bz = wp[1], act = wp[2];
               if (phase === 1 && spots.length > 0) {
                 const sp = spots[(i * 7 + Math.floor(year / 360)) % spots.length];
-                tx = sp.x; tz = sp.z;
+                bx = sp.x; bz = sp.z;
                 const goRoof = sp.roofY > 0 && ((i + Math.floor(year / 360)) % 2 === 0);
                 act = goRoof ? `Viewing city from ${sp.label} Rooftop` : `Exploring inside ${sp.label}`;
-                if (goRoof && Math.hypot(tx - o.x, tz - o.z) < 0.8) o.roamRoofY = sp.roofY;
+                if (goRoof && Math.hypot(bx - o.x, bz - o.z) < 0.85) o.roamRoofY = sp.roofY;
               }
-              // Approach building from its open +Z front doorway instead of walking through back/side walls
-              if (!o.roamRoofY && o.z < tz - 0.15 && Math.abs(o.x - tx) < 2.8) {
-                tx = tx + (o.x >= tx ? 2.6 : -2.6);
-                tz = tz + 2.4;
-              } else if (!o.roamRoofY && Math.hypot(tx - o.x, tz - o.z) > 1.8 && o.z < tz + 1.6) {
-                tz = tz + 2.2;
+              let tx = bx + ((i % 3) - 1) * 0.28, tz = bz + ((i % 2) - 0.5) * 0.25;
+              // Route pedestrians around outside walls to the open +Z front doorway before walking inside
+              if (!o.roamRoofY && Math.hypot(bx - o.x, bz - o.z) > 1.2) {
+                if (o.z < bz + 0.5 && Math.abs(o.x - bx) > 0.6) {
+                  tx = bx + (o.x >= bx ? 3.2 : -3.2);
+                  tz = bz + 3.6;
+                } else if (Math.abs(o.x - bx) > 0.55 && o.z < bz + 3.6) {
+                  tx = bx;
+                  tz = bz + 3.6;
+                }
               }
               const wdx = tx - o.x, wdz = tz - o.z;
               const wd = Math.hypot(wdx, wdz) || 1;
@@ -2001,17 +2005,18 @@
           }
         }
         if (o.stage >= 3) {
-          // Solid building-wall collision: prevent pedestrians & cars from walking/driving through walls
+          // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
           if (!o.roamRoofY && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
               const b = window._cityBuildingFootprints[bi];
               const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
-              if (bd < b.r) {
-                const viaFrontDoor = !o.inVehicle && Math.abs(bdx) < 0.58 && bdz >= -0.15;
+              const minR = o.inVehicle ? (b.r + 0.9) : b.r;
+              if (bd < minR) {
+                const viaFrontDoor = !o.inVehicle && Math.abs(bdx) < 0.72 && bdz >= -0.35;
                 if (!viaFrontDoor) {
                   const inv = 1 / (bd || 1);
-                  o.x = b.x + bdx * inv * (b.r + 0.14);
-                  o.z = b.z + bdz * inv * (b.r + 0.14);
+                  o.x = b.x + bdx * inv * (minR + 0.16);
+                  o.z = b.z + bdz * inv * (minR + 0.16);
                   o.vx *= -1; o.vz *= -1;
                 }
               }
