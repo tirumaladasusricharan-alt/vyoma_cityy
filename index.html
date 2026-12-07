@@ -1262,23 +1262,27 @@
         localLifeGroup.add(sg);
       })(cx + 2.4, cz + 2.4);
 
-      // Helper: Hollow Walkable Building Room (open front doorway so Creator can walk inside!)
+      // Helper: Hollow Walkable Building Room with GTA V Storefront Windows, Entrance Canopy & Trim
+      const _roomGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.68 });
+      const _roomTrimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.65 });
       function buildWalkableRoom({ x, y = 0, z, w, h, d, wallCol, floorCol = 0xe2e8f0, roofCol, propsFn }) {
         const g = new THREE.Group();
-        const wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.4, side: THREE.DoubleSide, emissive: wallCol, emissiveIntensity: 0.28 });
-        const floorMat = new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.6 });
+        const wallMat = new THREE.MeshStandardMaterial({ color: wallCol, roughness: 0.42, side: THREE.DoubleSide, emissive: wallCol, emissiveIntensity: 0.22 });
+        const floorMat = new THREE.MeshStandardMaterial({ color: floorCol, roughness: 0.55 });
         const t = 0.12;
         const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), floorMat);
         floor.position.y = 0.04;
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.14, d + 0.1), new THREE.MeshStandardMaterial({ color: roofCol || wallCol, roughness: 0.35 }));
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, 0.16, d + 0.18), new THREE.MeshStandardMaterial({ color: roofCol || wallCol, roughness: 0.35 }));
         roof.position.y = h;
+        const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.26, 0.1, d + 0.26), _roomTrimMat);
+        cornice.position.y = h + 0.08;
         const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), wallMat);
         back.position.set(0, h / 2, -d / 2);
         const left = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
         left.position.set(-w / 2, h / 2, 0);
         const right = new THREE.Mesh(new THREE.BoxGeometry(t, h, d), wallMat);
         right.position.set(w / 2, h / 2, 0);
-        // Front wall split with a wide open doorway (1.3 units wide)
+        // Front wall split with a wide open doorway (1.3 units wide) + entrance awning & recessed windows
         const sideW = Math.max(0.3, (w - 1.3) / 2);
         const fL = new THREE.Mesh(new THREE.BoxGeometry(sideW, h, t), wallMat);
         fL.position.set(-w / 2 + sideW / 2, h / 2, d / 2);
@@ -1286,9 +1290,19 @@
         fR.position.set(w / 2 - sideW / 2, h / 2, d / 2);
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.45, t), wallMat);
         lintel.position.set(0, h - 0.22, d / 2);
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.08, 0.55), _roomTrimMat);
+        awning.position.set(0, h - 0.38, d / 2 + 0.26);
         const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
         lamp.position.set(0, h - 0.18, 0);
-        g.add(floor, roof, back, left, right, fL, fR, lintel, lamp);
+        g.add(floor, roof, cornice, back, left, right, fL, fR, lintel, awning, lamp);
+        if (sideW > 0.45) {
+          const wWin = sideW * 0.68, hWin = h * 0.52;
+          const winL = new THREE.Mesh(new THREE.BoxGeometry(wWin, hWin, 0.06), _roomGlassMat);
+          winL.position.set(-w / 2 + sideW / 2, h * 0.52, d / 2 + 0.04);
+          const winR = new THREE.Mesh(new THREE.BoxGeometry(wWin, hWin, 0.06), _roomGlassMat);
+          winR.position.set(w / 2 - sideW / 2, h * 0.52, d / 2 + 0.04);
+          g.add(winL, winR);
+        }
         if (propsFn) propsFn(g);
         g.position.set(x, y, z);
         localLifeGroup.add(g);
@@ -1534,26 +1548,55 @@
           }
         });
       }
-      // Grand Expanded Vyoma City District: Walkable Skyscrapers, Shopping Malls, Museums & Residential Towers/Houses
+      // Grand Expanded Vyoma City District: GTA V-Style Walkable Skyscrapers, Shopping Malls, Museums & Residential Towers/Houses
       window._elevators = [];
       window._cityExploreSpots = [];
+      window._indoorStaff = [];
       const _gUnitBox = new THREE.BoxGeometry(1, 1, 1);
       const _gUnitCyl = new THREE.CylinderGeometry(1, 1, 1, 12);
       const _gUnitDome = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
       const _gBeaconSph = new THREE.SphereGeometry(0.11, 8, 8);
-      const _gSkyMats = [0x1e293b, 0x0f172a, 0x334155, 0x1e3a8a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, metalness: 0.65 }));
+      // Procedural GTA V Glass Curtain-Wall Texture (<1KB)
+      const _gtaCvs = document.createElement('canvas'); _gtaCvs.width = 64; _gtaCvs.height = 64;
+      const _gtaX = _gtaCvs.getContext('2d');
+      _gtaX.fillStyle = '#0f172a'; _gtaX.fillRect(0, 0, 64, 64);
+      _gtaX.fillStyle = '#38bdf8'; _gtaX.fillRect(4, 4, 24, 24); _gtaX.fillRect(36, 4, 24, 24);
+      _gtaX.fillStyle = '#fef08a'; _gtaX.fillRect(4, 36, 24, 24); _gtaX.fillStyle = '#1e3a8a'; _gtaX.fillRect(36, 36, 24, 24);
+      const _gtaTex = new THREE.CanvasTexture(_gtaCvs); _gtaTex.wrapS = _gtaTex.wrapT = THREE.RepeatWrapping; _gtaTex.repeat.set(3, 6);
+      const _gSkyMats = [0x1e293b, 0x0f172a, 0x334155, 0x1e3a8a].map(c => new THREE.MeshStandardMaterial({ color: c, map: _gtaTex, roughness: 0.18, metalness: 0.72 }));
       const _gResMats = [0xf1f5f9, 0xfef3c7, 0xe2e8f0, 0xfde68a, 0xdbeafe, 0xfecdd3].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
-      const _gMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.1 });
+      const _gMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.12 });
       const _gGoldDome = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.78 });
-      const _gMallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.2 });
+      const _gMallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.22 });
       const _gMallSign = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
       const _gBeaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
       const _gRoofDark = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
       const _gHouseRoof = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
       const _gElevPadMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      const _gDeskMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
-      const _gSofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6 });
-      // 1) Towering Walkable Skyscrapers (12 grand glass-and-steel towers with lobby interiors & rooftop access)
+      const _gDeskMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.4 });
+      const _gSofaMat = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.6 });
+      const _gWoodMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
+      const _gLeafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.7 });
+      const _gArtMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 });
+      const spawnIndoorPerson = (px, py, pz, shirtCol, skinCol, isShopper = false) => {
+        const pg = new THREE.Group();
+        const sMat = new THREE.MeshStandardMaterial({ color: shirtCol, roughness: 0.55 });
+        const skMat = new THREE.MeshStandardMaterial({ color: skinCol, roughness: 0.6 });
+        const pMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+        const torso = new THREE.Mesh(_gUnitBox, sMat); torso.scale.set(0.24, 0.36, 0.14); torso.position.y = 0.52;
+        const head = new THREE.Mesh(_gBeaconSph, skMat); head.scale.setScalar(1.05); head.position.y = 0.82;
+        const legs = new THREE.Mesh(_gUnitBox, pMat); legs.scale.set(0.20, 0.34, 0.12); legs.position.y = 0.18;
+        pg.add(torso, head, legs);
+        pg.position.set(px, py, pz);
+        localLifeGroup.add(pg);
+        window._indoorStaff.push({ mesh: pg, bx: px, bz: pz, isShopper, phase: Math.random() * 6.28 });
+      };
+      // Populate Café, Medical Clinic, Salon & Temple with active indoor staff & visitors
+      [[cx - 4.6, cz + 3.6, 0x78350f], [cx + 5.6, cz - 3.6, 0x0284c7], [cx - 4.6, cz - 3.6, 0xe11d48], [cx + 13.0, cz - 2.0, 0xf59e0b]].forEach(([sx, sz, col], idx) => {
+        spawnIndoorPerson(sx - 0.5, 0.08, sz - 0.5, col, 0xe8b996, false);
+        spawnIndoorPerson(sx + 0.5, 0.08, sz + 0.3, [0x10b981, 0x6366f1, 0xec4899, 0x38bdf8][idx], 0xf2c6a5, true);
+      });
+      // 1) Towering GTA V Skyscrapers (12 stepped glass-and-steel towers with pilasters, rooftop helipads & furnished lobbies)
       [[-20, -20], [20, -20], [-20, 20], [20, 20], [-33, -7], [33, -7], [-7, -33], [7, 33], [-34, -34], [34, -34], [-34, 34], [34, 34]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz, w = 3.6 + (idx % 2) * 0.7, h = 16.5 + (idx % 4) * 3.4;
         if (!window.isClearCitySpot(bx, bz, 2.8)) return;
@@ -1563,26 +1606,37 @@
         buildWalkableRoom({
           x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0,
           propsFn: (g) => {
-            const desk = new THREE.Mesh(_gUnitBox, _gDeskMat); desk.scale.set(1.2, 0.55, 0.5); desk.position.set(0.5, 0.32, -w * 0.25);
-            const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(1.0, 0.38, 0.5); sofa.position.set(-0.8, 0.24, -w * 0.2);
-            const elevPad = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevPad.scale.set(0.95, 0.08, 0.95); elevPad.position.set(0, 0.09, -w * 0.32);
+            const desk = new THREE.Mesh(_gUnitBox, _gMarbleMat); desk.scale.set(1.3, 0.58, 0.52); desk.position.set(0.55, 0.33, -w * 0.25);
+            const mon = new THREE.Mesh(_gUnitBox, _gMallSign); mon.scale.set(0.45, 0.26, 0.05); mon.position.set(0.55, 0.72, -w * 0.25);
+            const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(1.1, 0.38, 0.52); sofa.position.set(-0.85, 0.24, -w * 0.18);
+            const table = new THREE.Mesh(_gUnitBox, _gWoodMat); table.scale.set(0.6, 0.22, 0.38); table.position.set(-0.85, 0.15, -w * 0.02);
+            const pot = new THREE.Mesh(_gUnitCyl, _gWoodMat); pot.scale.set(0.16, 0.26, 0.16); pot.position.set(w * 0.34, 0.18, w * 0.25);
+            const plant = new THREE.Mesh(_gBeaconSph, _gLeafMat); plant.scale.set(2.4, 2.8, 2.4); plant.position.set(w * 0.34, 0.52, w * 0.25);
+            const elevDoor = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevDoor.scale.set(0.95, 1.8, 0.08); elevDoor.position.set(0, 0.94, -w * 0.45);
             const upperH = h - 2.3;
             const upper = new THREE.Mesh(_gUnitBox, mat); upper.scale.set(w, upperH, w); upper.position.y = 2.3 + upperH * 0.5;
-            const crown = new THREE.Mesh(_gUnitBox, mat); crown.scale.set(w * 0.68, 2.5, w * 0.68); crown.position.y = h + 1.25;
+            // Corner architectural pilasters & stepped Art-Deco crown + rooftop helipad
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([px, pz]) => {
+              const fin = new THREE.Mesh(_gUnitBox, _roomTrimMat); fin.scale.set(0.24, h, 0.24); fin.position.set(px * w * 0.5, h * 0.5, pz * w * 0.5);
+              g.add(fin);
+            });
+            const crown = new THREE.Mesh(_gUnitBox, mat); crown.scale.set(w * 0.72, 2.5, w * 0.72); crown.position.y = h + 1.25;
+            const hvac = new THREE.Mesh(_gUnitBox, _gRoofDark); hvac.scale.set(w * 0.28, 0.55, w * 0.28); hvac.position.set(-w * 0.22, h + 0.32, w * 0.22);
             const spire = new THREE.Mesh(_gUnitCyl, trimMat); spire.scale.set(0.08, 3.0, 0.08); spire.position.y = h + 3.9;
             const beacon = new THREE.Mesh(_gBeaconSph, _gBeaconMat); beacon.position.y = h + 5.45;
-            g.add(desk, sofa, elevPad, upper, crown, spire, beacon);
+            g.add(desk, mon, sofa, table, pot, plant, elevDoor, upper, crown, hvac, spire, beacon);
             for (let f = 2.7; f < h - 0.5; f += 1.25) {
               const band = new THREE.Mesh(_gUnitBox, (Math.floor(f) + idx) % 2 === 0 ? glassCool : glassWarm);
-              band.scale.set(w + 0.06, 0.44, w + 0.06); band.position.y = f;
+              band.scale.set(w + 0.08, 0.44, w + 0.08); band.position.y = f;
               g.add(band);
             }
           }
         });
+        if (idx < 6) spawnIndoorPerson(bx + 0.55, by + 0.08, bz - 0.4, 0x0f172a, 0xd99b72, false);
         window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 1.0, roofY: by + h + 0.08, name: label, kind: 'skyscraper' });
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.08, label });
       });
-      // 2) Grand Walkable Shopping Malls (4 sprawling multi-bay retail complexes)
+      // 2) Grand GTA V Shopping Malls (4 multi-bay retail complexes with boutiques, shoppers & staff)
       [[-32, 18], [32, 18], [18, -32], [-18, 32]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.8)) return;
@@ -1592,15 +1646,25 @@
           x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1,
           propsFn: (g) => {
             const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.9, 1.8, 2.2); atrium.position.y = 3.4;
-            const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(4.4, 0.52, 0.14); sign.position.set(0, 3.05, 2.68);
-            const c1 = new THREE.Mesh(_gUnitBox, _gSofaMat); c1.scale.set(1.8, 0.7, 0.8); c1.position.set(-1.8, 0.4, -0.8);
-            const c2 = new THREE.Mesh(_gUnitBox, _gGoldDome); c2.scale.set(1.8, 0.7, 0.8); c2.position.set(1.8, 0.4, -0.8);
-            g.add(atrium, sign, c1, c2);
+            const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(4.6, 0.55, 0.16); sign.position.set(0, 3.05, 2.68);
+            const portico = new THREE.Mesh(_gUnitBox, _roomTrimMat); portico.scale.set(2.6, 0.14, 1.2); portico.position.set(0, 2.7, 3.1);
+            // Boutique counters, POS monitors, clothing/display racks & central indoor palm
+            const c1 = new THREE.Mesh(_gUnitBox, _gDeskMat); c1.scale.set(2.0, 0.72, 0.75); c1.position.set(-2.0, 0.4, -1.2);
+            const c2 = new THREE.Mesh(_gUnitBox, _gGoldDome); c2.scale.set(2.0, 0.72, 0.75); c2.position.set(2.0, 0.4, -1.2);
+            const rack1 = new THREE.Mesh(_gUnitBox, _gArtMat); rack1.scale.set(1.4, 1.1, 0.45); rack1.position.set(-2.1, 0.6, 0.6);
+            const rack2 = new THREE.Mesh(_gUnitBox, _gSofaMat); rack2.scale.set(1.4, 1.1, 0.45); rack2.position.set(2.1, 0.6, 0.6);
+            const planter = new THREE.Mesh(_gUnitCyl, _gWoodMat); planter.scale.set(0.45, 0.35, 0.45); planter.position.set(0, 0.22, -0.2);
+            const palm = new THREE.Mesh(_gBeaconSph, _gLeafMat); palm.scale.set(4.5, 5.2, 4.5); palm.position.set(0, 0.95, -0.2);
+            g.add(atrium, sign, portico, c1, c2, rack1, rack2, planter, palm);
           }
         });
+        spawnIndoorPerson(bx - 2.0, by + 0.08, bz - 1.6, 0x3b82f6, 0xe8b996, false);
+        spawnIndoorPerson(bx + 2.0, by + 0.08, bz - 1.6, 0xec4899, 0xf2c6a5, false);
+        spawnIndoorPerson(bx - 1.1, by + 0.08, bz + 0.6, 0x10b981, 0xd99b72, true);
+        spawnIndoorPerson(bx + 1.1, by + 0.08, bz + 0.9, 0xf59e0b, 0xf6d0b1, true);
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
       });
-      // 3) Grand Walkable Cultural Museums (3 neoclassical colonnaded rotundas)
+      // 3) Grand Cultural Museums (3 neoclassical colonnaded rotundas with artifacts, paintings & curators)
       [[-18, -32], [32, -20], [-46, -12]].forEach(([ox, oz], idx) => {
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.5)) return;
@@ -1610,18 +1674,25 @@
           x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9,
           propsFn: (g) => {
             const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(2.1, 1.9, 2.1); dome.position.y = 3.2;
-            const ped = new THREE.Mesh(_gUnitBox, _gMarbleMat); ped.scale.set(0.9, 0.8, 0.9); ped.position.set(0, 0.45, -0.4);
-            const art = new THREE.Mesh(_gBeaconSph, _gGoldDome); art.scale.set(3.2, 3.2, 3.2); art.position.set(0, 1.25, -0.4);
-            g.add(dome, ped, art);
+            const steps = new THREE.Mesh(_gUnitBox, _gMarbleMat); steps.scale.set(2.4, 0.16, 0.9); steps.position.set(0, 0.08, 2.45);
+            [[-1.3, -0.5], [0, -0.5], [1.3, -0.5]].forEach(([px, pz], pi) => {
+              const ped = new THREE.Mesh(_gUnitBox, _gMarbleMat); ped.scale.set(0.7, 0.78, 0.7); ped.position.set(px, 0.44, pz);
+              const art = new THREE.Mesh(_gBeaconSph, pi === 1 ? _gGoldDome : _gMallSign); art.scale.set(2.6, 2.6, 2.6); art.position.set(px, 1.12, pz);
+              g.add(ped, art);
+            });
+            const frame = new THREE.Mesh(_gUnitBox, _gArtMat); frame.scale.set(1.6, 1.1, 0.08); frame.position.set(0, 1.8, -2.06);
+            g.add(dome, steps, frame);
             for (let c = -2.2; c <= 2.2; c += 1.1) {
               const col = new THREE.Mesh(_gUnitCyl, _gMarbleMat); col.scale.set(0.18, 3.1, 0.18); col.position.set(c, 1.6, 2.35);
               g.add(col);
             }
           }
         });
+        spawnIndoorPerson(bx - 0.8, by + 0.08, bz + 0.3, 0x6366f1, 0xf2c6a5, false);
+        spawnIndoorPerson(bx + 1.0, by + 0.08, bz + 0.5, 0x0ea5e9, 0xe8b996, true);
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
       });
-      // 4) Walkable Residential Apartment Towers & Suburban Houses (expanded outer neighborhoods)
+      // 4) Walkable Residential Apartment Towers (with balconies) & Detailed Suburban Houses
       for (let rIdx = 0; rIdx < 36; rIdx++) {
         const ang = (rIdx / 36) * Math.PI * 2 + 0.09;
         const rad = 28.5 + (rIdx % 4) * 5.2;
@@ -1636,16 +1707,18 @@
           buildWalkableRoom({
             x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9,
             propsFn: (g) => {
-              const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(0.9, 0.35, 0.45); sofa.position.set(-0.6, 0.22, -0.5);
-              const elevPad = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevPad.scale.set(0.7, 0.07, 0.7); elevPad.position.set(0.6, 0.09, -0.6);
+              const sofa = new THREE.Mesh(_gUnitBox, _gSofaMat); sofa.scale.set(0.95, 0.36, 0.48); sofa.position.set(-0.6, 0.22, -0.5);
+              const table = new THREE.Mesh(_gUnitBox, _gWoodMat); table.scale.set(0.55, 0.20, 0.34); table.position.set(-0.6, 0.14, 0.05);
+              const elevPad = new THREE.Mesh(_gUnitBox, _gElevPadMat); elevPad.scale.set(0.75, 1.65, 0.08); elevPad.position.set(0.6, 0.86, -1.28);
               const upperH = h - 2.1;
               const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(w, upperH, w); body.position.y = 2.1 + upperH * 0.5;
-              const roof = new THREE.Mesh(_gUnitBox, _gRoofDark); roof.scale.set(w + 0.16, 0.22, w + 0.16); roof.position.y = h + 0.11;
-              g.add(sofa, elevPad, body, roof);
+              const roof = new THREE.Mesh(_gUnitBox, _gRoofDark); roof.scale.set(w + 0.18, 0.22, w + 0.18); roof.position.y = h + 0.11;
+              g.add(sofa, table, elevPad, body, roof);
               for (let f = 2.5; f < h - 0.5; f += 1.05) {
                 const win = new THREE.Mesh(_gUnitBox, (Math.floor(f) + rIdx) % 2 === 0 ? glassWarm : glassCool);
                 win.scale.set(w + 0.05, 0.36, w + 0.05); win.position.y = f;
-                g.add(win);
+                const balc = new THREE.Mesh(_gUnitBox, _roomTrimMat); balc.scale.set(w * 0.55, 0.14, 0.35); balc.position.set(0, f - 0.22, w * 0.5 + 0.15);
+                g.add(win, balc);
               }
             }
           });
@@ -1656,9 +1729,12 @@
           buildWalkableRoom({
             x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b,
             propsFn: (g) => {
-              const bed = new THREE.Mesh(_gUnitBox, _gSofaMat); bed.scale.set(0.85, 0.28, 0.65); bed.position.set(-0.45, 0.18, -0.45);
+              const bed = new THREE.Mesh(_gUnitBox, _gSofaMat); bed.scale.set(0.85, 0.28, 0.65); bed.position.set(-0.5, 0.18, -0.48);
+              const tv = new THREE.Mesh(_gUnitBox, _gDeskMat); tv.scale.set(0.7, 0.42, 0.06); tv.position.set(0.45, 0.95, -0.95);
+              const rug = new THREE.Mesh(_gUnitBox, _gArtMat); rug.scale.set(0.95, 0.03, 0.7); rug.position.set(0.35, 0.09, 0.1);
               const roof = new THREE.Mesh(_gUnitBox, _gHouseRoof); roof.scale.set(2.55, 0.35, 2.35); roof.position.y = 2.02;
-              g.add(bed, roof);
+              const chim = new THREE.Mesh(_gUnitBox, _gRoofDark); chim.scale.set(0.28, 0.65, 0.28); chim.position.set(0.7, 2.35, -0.4);
+              g.add(bed, tv, rug, roof, chim);
             }
           });
           window._cityExploreSpots.push({ x: bx, z: bz, roofY: 0, label });
@@ -2324,6 +2400,13 @@
         appendAgentChat(`✨ ${soulAgent.personName}: ${thought}`);
       }
 
+      if (window._indoorStaff && (viewMode === 'surface' || viewMode === 'mountain')) {
+        for (let si = 0; si < window._indoorStaff.length; si++) {
+          const st = window._indoorStaff[si];
+          st.mesh.rotation.y = Math.sin(year * 0.04 + st.phase) * (st.isShopper ? 1.2 : 0.35);
+          if (st.isShopper) st.mesh.position.x = st.bx + Math.sin(year * 0.03 + st.phase) * 0.45;
+        }
+      }
       lastPhysMs = performance.now() - t0;
       // Animate domestic pets, outside-city wildlife, butterflies, birds & aquatic fishes (with PhysX Distance LOD)
       if (typeof cityAnimals !== 'undefined') {
