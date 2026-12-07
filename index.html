@@ -756,8 +756,23 @@
       drop.position.set((Math.random() - 0.5) * 40, Math.random() * 14, (Math.random() - 0.5) * 40);
       acidRainGroup.add(drop);
     }
-    // Global Synchronized Rain System (falls across BOTH outside plains/mountains/ocean AND inside Vyoma City!)
+    // Global Synchronized Rain System synced to Live Visakhapatnam Weather (17.6868N, 83.2185E)
     let globalRainOverride = null;
+    window._realVspRaining = false;
+    async function syncVisakhapatnamWeather() {
+      try {
+        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=17.6868&longitude=83.2185&current=temperature_2m,precipitation,rain,weather_code,cloud_cover');
+        if (!res.ok) return;
+        const data = await res.json();
+        const cur = data && data.current;
+        if (!cur) return;
+        window._realVspRaining = (cur.rain > 0 || cur.precipitation > 0 || (cur.weather_code >= 51 && cur.weather_code <= 99));
+        window._realVspClouds = cur.cloud_cover;
+        window._realVspTemp = cur.temperature_2m;
+      } catch (e) {}
+    }
+    syncVisakhapatnamWeather();
+    setInterval(syncVisakhapatnamWeather, 300000);
     const _rainCount = 700;
     const _rainGeo = new THREE.BufferGeometry();
     const _rainPos = new Float32Array(_rainCount * 3);
@@ -1675,8 +1690,8 @@
         if (Math.abs(pm.mesh.position.y) > 1.8) pm.vy *= -1;
       }
 
-      // Synchronized Global Rain & Acid Rain (follows camera so rain outside & inside Vyoma City is unified!)
-      const isGlobalRaining = (globalRainOverride !== null) ? globalRainOverride : (Math.sin(year * 0.0012) > 0.78);
+      // Synchronized Global Rain synced to Live Visakhapatnam Weather (rains across planet & city ONLY when Visakhapatnam rains!)
+      const isGlobalRaining = (globalRainOverride !== null) ? globalRainOverride : !!window._realVspRaining;
       window._isGlobalRaining = isGlobalRaining;
       if (isGlobalRaining && (viewMode === 'surface' || viewMode === 'mountain')) {
         globalRainPoints.visible = true;
@@ -2059,10 +2074,10 @@
             if (a.fountainCenter || a.pondCenter) {
               const ctr = a.fountainCenter || a.pondCenter;
               a.orbitAngle = (a.orbitAngle || 0) + a.orbitSpeed;
-              let rad = a.pondCenter ? Math.min(a.orbitR, a.pondCenter.r * 0.42) : a.orbitR;
+              let rad = a.pondCenter ? Math.min(a.orbitR, a.pondCenter.r * 0.34) : a.orbitR;
               let px = ctr.x + Math.cos(a.orbitAngle) * rad, pz = ctr.z + Math.sin(a.orbitAngle) * rad;
-              if (a.pondCenter && groundY(px, pz) > -0.35) {
-                rad *= 0.45;
+              if (a.pondCenter && groundY(px, pz) > -0.40) {
+                rad *= 0.35;
                 px = ctr.x + Math.cos(a.orbitAngle) * rad; pz = ctr.z + Math.sin(a.orbitAngle) * rad;
               }
               a.x = px; a.z = pz;
@@ -2070,13 +2085,13 @@
               a.mesh.rotation.y = -a.orbitAngle;
             } else {
               const nx = a.x + a.vx, nz = a.z + a.vz;
-              const hNext = localHeight(nx, nz);
-              if (Math.abs(nx) > 425 || Math.abs(nz) > 425 || hNext > -0.35) {
+              const hNext = groundY(nx, nz);
+              if (Math.abs(nx) > 425 || Math.abs(nz) > 425 || hNext > -0.42) {
                 a.vx *= -1; a.vz *= -1;
               } else {
                 a.x = nx; a.z = nz;
               }
-              const floorY = localHeight(a.x, a.z) + 0.18;
+              const floorY = groundY(a.x, a.z) + 0.18;
               const targetY = Math.min(-0.38, Math.max(floorY, a.swimY + Math.sin(year * 0.09 + a.phase) * 0.14));
               a.mesh.position.set(a.x, targetY, a.z);
               a.mesh.rotation.y = Math.atan2(a.vx, a.vz);
@@ -3009,11 +3024,25 @@
           const body = new THREE.Mesh(window._bioTorsoGeo, coatMat);
           body.rotation.x = Math.PI / 2; body.scale.set(def.d * 0.92, def.w * 0.78, def.h * 0.95);
           const head = new THREE.Mesh(uSph, coatMat); head.scale.set(def.d * 0.68, def.h * 0.76, def.w * 0.30); head.position.set(0, def.h * 0.14, def.w * 0.42);
-          const snout = new THREE.Mesh(uCyl, accMat); snout.rotation.x = Math.PI / 2;
-          snout.scale.set(def.d * (isCroc ? 0.48 : 0.68), def.w * (isCroc ? 0.38 : 0.22), def.h * 0.45);
-          snout.position.set(0, def.h * 0.04, def.w * (isCroc ? 0.72 : 0.62));
+          const snout = new THREE.Mesh(uSph, isCroc ? coatMat : accMat);
+          snout.scale.set(def.d * (isCroc ? 0.42 : 0.68), def.h * (isCroc ? 0.36 : 0.56), def.w * (isCroc ? 0.42 : 0.28));
+          snout.position.set(0, def.h * 0.04, def.w * (isCroc ? 0.68 : 0.60));
+          for (const side of [-1, 1]) {
+            const sclera = new THREE.Mesh(uSph, whiteMat); sclera.scale.setScalar(def.d * 0.12);
+            sclera.position.set(side * def.d * 0.22, def.h * 0.44, def.w * 0.46);
+            const pupil = new THREE.Mesh(uSph, darkMat); pupil.scale.setScalar(def.d * 0.075);
+            pupil.position.set(side * def.d * 0.23, def.h * 0.45, def.w * 0.50);
+            const nostril = new THREE.Mesh(uSph, darkMat); nostril.scale.setScalar(def.d * 0.055);
+            nostril.position.set(side * def.d * 0.14, def.h * 0.22, def.w * (isCroc ? 0.84 : 0.72));
+            ag.add(sclera, pupil, nostril);
+            if (!isCroc) {
+              const ear = new THREE.Mesh(uSph, coatMat); ear.scale.set(def.d * 0.14, def.h * 0.22, def.d * 0.10);
+              ear.position.set(side * def.d * 0.28, def.h * 0.54, def.w * 0.34);
+              ag.add(ear);
+            }
+          }
           for (const [lx, lz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-            const leg = new THREE.Mesh(uCyl, coatMat); leg.scale.set(def.d * 0.20, def.h * 0.5, def.d * 0.20);
+            const leg = new THREE.Mesh(uTaperCyl, coatMat); leg.scale.set(def.d * 0.22, def.h * 0.52, def.d * 0.22);
             leg.position.set(lx * def.d * 0.40, -def.h * 0.32, lz * def.w * 0.24);
             ag.add(leg);
           }
@@ -3280,8 +3309,8 @@
           const rad = 33.5 + Math.random() * 24.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
-          const hW = localHeight(wx, wz);
-          if (hW < -0.45) {
+          const hW = groundY(wx, wz);
+          if (hW < -0.58 && groundY(wx + 2.5, wz) < -0.45 && groundY(wx - 2.5, wz) < -0.45) {
             const swimY = def.surfaceSwim ? -0.26 : Math.max(hW + 0.24, -0.48 - Math.random() * 0.55);
             spawnAnimal(def, wx, wz, { swimY });
             spawned++;
