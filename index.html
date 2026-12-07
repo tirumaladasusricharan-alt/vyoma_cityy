@@ -2723,6 +2723,7 @@
       const cmd = raw.toLowerCase().trim();
       if (!cmd) return;
       appendChat(raw, 'user');
+      const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
 
       if (awaitingSpeciesTraits) {
         awaitingSpeciesTraits = false;
@@ -2800,7 +2801,6 @@
         appendChat(`✓ Created ${cnt} ${def.kind}${cnt > 1 ? 's' : ''} right in front of you!`, 'bot');
         return;
       }
-      const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
       if (!isAsk && cmd.includes('fish')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 2, species: 'Fish' }); appendChat('Spawned 10 Fish underwater!', 'bot'); }
       else if (!isAsk && (cmd.includes('dino') || (cmd.includes('animal') && /\b(spawn|create|add|make)\b/i.test(cmd)))) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 8; i++) spawnOrganism({ stage: 3, species: 'Dinosaur' }); recolorPlanet(planetTemp); appendChat('Spawned 8 Dinosaurs on land!', 'bot'); }
       else if (!isAsk && (cmd.includes('plant') || cmd.includes('tree')) && /\b(spawn|create|add|seed|plant|make)\b/i.test(cmd)) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 3, species: 'Plant', color: 0x22c55e }); recolorPlanet(planetTemp); appendChat('Seeded plants — land is now turning green!', 'bot'); }
@@ -2942,15 +2942,17 @@
               ? `${p.personName}: Hey Boss! Doing pretty good—just ${nowAct}. What's on your mind?`
               : `${p.personName}: ${sig.greet}—glad you walked over to talk with one of ${CREATOR_PROFILE.firstName}'s AI souls.`;
           }
-          if (isCity || /\b(world|herd|lion|ostrich|pond|ocean|wildlife)\b/i.test(raw)) {
+          if (isCity || /\b(world|herd|lion|ostrich|pond|ocean|wildlife|beach|sea|shark|whale|penguin)\b/i.test(raw)) {
+            const actNow = p.currentActivity ? `Right now I'm ${p.currentActivity.toLowerCase()}.` : '';
             return isCosmos
-              ? `${p.personName}: Everything's thriving, Boss! Pets are happy in Vyoma City, Snow Leopards & Mountain Goats are on the peaks, and out in the savanna Deer, Elephant, Giraffe & Ostrich herds are drinking at the 4 ponds while Lion prides and solitary Tigers & Cheetahs patrol!`
-              : `${p.personName}: From ${p.task.toLowerCase()} here in Vyoma, Traveler, the whole world looks alive—${sig.vibe}. City pets, alpine goats, savanna herds, and pond wildlife are all thriving!`;
+              ? `${p.personName}: Everything's thriving, Boss! ${actNow} City pets are happy, Snow Leopards & Goats roam the peaks, herds graze the inner & outer plains, and Sea Lions, Penguins, Whales & Sharks thrive along the Western Beach and Ocean!`
+              : `${p.personName}: (${p.mood}) ${sig.vibe}, Traveler—${actNow} From ${p.task.toLowerCase()}, I can see the expanded city, inner/outer plains, Western Beach sea lions & penguins, and whales out at sea all thriving!`;
           }
           if (raw.trim().split(/\s+/).length <= 2 && raw.toLowerCase().includes(p.firstName.toLowerCase())) {
+            const actNow = p.currentActivity ? ` Currently: ${p.currentActivity.toLowerCase()}.` : '';
             return isCosmos
-              ? `${p.personName}: Hey Boss! I'm right here—what's on your mind?`
-              : `${p.personName}: Yes, Traveler? ${sig.greet}. How can I help you from ${p.task.toLowerCase()} today?`;
+              ? `${p.personName}: Hey Boss! I'm right here—what's on your mind?${actNow}`
+              : `${p.personName}: Yes, Traveler? ${sig.greet}. How can I help you from ${p.task.toLowerCase()} today?${actNow}`;
           }
           const isOrder = /\b(add|put|turn on|lights|illuminate|brighten|build|make|create|change|obey|order)\b/i.test(raw);
           if (isOrder) {
