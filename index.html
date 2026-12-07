@@ -487,10 +487,10 @@
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
-      if (distCity < 32.0) return Math.max(0.06, base * Math.max(0, (distCity - 26) / 6.0));
-      // Himalayan-style icy mountain belt (52..112), then 100km Forest & Plains (-116..-285), then Deep Western Ocean (x < -285)!
-      if (distCity > 112.0) {
-        const plainBlend = Math.max(0, 1.0 - (distCity - 112.0) / 14.0);
+      if (distCity < 44.0) return Math.max(0.06, base * Math.max(0, (distCity - 38) / 6.0));
+      // Himalayan-style icy mountain belt (84..136), then 100km Forest & Plains (-140..-285), then Deep Western Ocean (x < -285)!
+      if (distCity > 136.0) {
+        const plainBlend = Math.max(0, 1.0 - (distCity - 136.0) / 14.0);
         let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
         for (let pi = 0; pi < _outerPonds.length; pi++) {
           const p = _outerPonds[pi], dp = Math.hypot(x - p.x, z - p.z);
@@ -505,7 +505,7 @@
         }
         return hPlain;
       }
-      const mtnEnvelope = distCity > 52.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 52.0) / 60.0)) * Math.PI) : 0;
+      const mtnEnvelope = distCity > 84.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 84.0) / 52.0)) * Math.PI) : 0;
       const ridge = mtnEnvelope * (9.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 8.5 + Math.sin(x * 0.15 - z * 0.11) * 3.8);
       return base + ridge;
     }
@@ -514,7 +514,7 @@
       const h = localHeight(sx, sz);
       sPos.setY(i, h);
       const distC = Math.hypot(sx, sz + 6);
-      const colHex = h < -0.15 ? 0xd6c28b : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 116 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
+      const colHex = h < -0.15 ? 0xd6c28b : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 140 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
       const c = new THREE.Color(colHex);
       sCols.push(c.r, c.g, c.b);
     }
@@ -547,7 +547,7 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      if (Math.hypot(x, z + 6) < 26.0) return 0.06;
+      if (Math.hypot(x, z + 6) < 38.0) return 0.06;
       const gx = Math.max(0, Math.min(95, Math.floor((x + 450) / 9.375)));
       const gz = Math.max(0, Math.min(95, Math.floor((z + 450) / 9.375)));
       const fx = Math.max(0, Math.min(1, (x + 450) / 9.375 - gx));
@@ -625,16 +625,16 @@
         tries++;
         let fx, fz;
         if (placed % 4 === 0) {
-          const ang = Math.random() * 6.28, rad = 34 + Math.random() * 22;
+          const ang = Math.random() * 6.28, rad = 46 + Math.random() * 34;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         } else if (placed % 3 !== 0) {
-          // Dense 100km Western Forest belt (-118..-280) leading right up to the Western Ocean!
-          fx = -118.0 - Math.random() * 162.0;
+          // Dense 100km Western Forest belt (-142..-280) leading right up to the Western Ocean!
+          fx = -142.0 - Math.random() * 138.0;
           fz = -240.0 + Math.random() * 480.0;
         } else {
           // Outer Plains Groves beyond the mountains
           const ang = Math.PI * (0.45 + Math.random() * 1.1);
-          const rad = 128 + Math.random() * 145;
+          const rad = 144 + Math.random() * 130;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         }
         const fy = groundY(fx, fz);
@@ -664,7 +664,7 @@
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
     for (let m = 0; m < 28; m++) {
       const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const rad = 74 + Math.random() * 24;
+      const rad = 94 + Math.random() * 24;
       const mx = Math.cos(ang) * rad, mz = -6 + Math.sin(ang) * rad;
       const my = groundY(mx, mz);
       const mh = 12 + Math.random() * 14;
@@ -1105,23 +1105,24 @@
         if (localHeight(tx, tz) < 0.05) return false;
         if (Math.abs(tx - cx) < 2.8 || Math.abs(tz - cz) < 2.8) return false;
         if (Math.abs(Math.abs(tx - cx) - 12.5) < 1.35 || Math.abs(Math.abs(tz - cz) - 12.5) < 1.35) return false;
+        if (Math.abs(Math.abs(tx - cx) - 26.0) < 1.45 || Math.abs(Math.abs(tz - cz) - 26.0) < 1.45) return false;
         return window._cityBuildingFootprints.every(b => Math.hypot(tx - b.x, tz - b.z) >= b.r + clearance);
       };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-      const w1 = new THREE.Mesh(new THREE.BoxGeometry(42, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 42), walkMat); w2.position.set(cx, 0.03, cz);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(78, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 78), walkMat); w2.position.set(cx, 0.03, cz);
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const laneWhite = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(41, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 41), roadMat); r2.position.set(cx, 0.05, cz);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(76, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 76), roadMat); r2.position.set(cx, 0.05, cz);
       for (const off of [-0.09, 0.09]) {
-        const s1 = new THREE.Mesh(new THREE.BoxGeometry(41, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
-        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 41), stripeMat); s2.position.set(cx + off, 0.055, cz);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(76, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 76), stripeMat); s2.position.set(cx + off, 0.055, cz);
         localLifeGroup.add(s1, s2);
       }
-      for (let d = -18; d <= 18; d += 2.2) {
+      for (let d = -36; d <= 36; d += 2.2) {
         if (Math.abs(d) < 2.2) continue;
         for (const lOff of [-0.9, 0.9]) {
           const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.08), laneWhite); d1.position.set(cx + d, 0.056, cz + lOff);
@@ -1129,10 +1130,10 @@
           localLifeGroup.add(d1, d2);
         }
       }
-      // Outer Ring Avenues
-      for (const rOff of [-12.5, 12.5]) {
-        const rx = new THREE.Mesh(new THREE.BoxGeometry(36, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
-        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, 36), roadMat); rz.position.set(cx + rOff, 0.048, cz);
+      // Outer Ring Avenues (inner & expanded outer grid)
+      for (const rOff of [-12.5, 12.5, -26.0, 26.0]) {
+        const rx = new THREE.Mesh(new THREE.BoxGeometry(72, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
+        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, 72), roadMat); rz.position.set(cx + rOff, 0.048, cz);
         localLifeGroup.add(rx, rz);
       }
       localLifeGroup.add(w1, w2, r1, r2);
@@ -1508,6 +1509,94 @@
             const table = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.38), new THREE.MeshStandardMaterial({ color: 0x92400e }));
             table.position.set(0.55, 0.22, -0.68);
             g.add(pitched, bed, blanket, pillow, rug, table);
+          }
+        });
+      }
+      // Grand Expanded Vyoma City District: Skyscrapers, Shopping Malls, Museums & Residential Towers/Houses
+      const _gUnitBox = new THREE.BoxGeometry(1, 1, 1);
+      const _gUnitCyl = new THREE.CylinderGeometry(1, 1, 1, 12);
+      const _gUnitDome = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      const _gBeaconSph = new THREE.SphereGeometry(0.11, 8, 8);
+      const _gSkyMats = [0x1e293b, 0x0f172a, 0x334155, 0x1e3a8a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, metalness: 0.65 }));
+      const _gResMats = [0xf1f5f9, 0xfef3c7, 0xe2e8f0, 0xfde68a, 0xdbeafe, 0xfecdd3].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55 }));
+      const _gMarbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.1 });
+      const _gGoldDome = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.25, metalness: 0.78 });
+      const _gMallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.2 });
+      const _gMallSign = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const _gBeaconMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const _gRoofDark = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 });
+      const _gHouseRoof = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 });
+      const placeGrand = (bx, bz, rClear, fn) => {
+        if (!window.isClearCitySpot(bx, bz, rClear)) return;
+        const g = new THREE.Group();
+        g.position.set(bx, Math.max(0.06, localHeight(bx, bz)), bz);
+        fn(g);
+        localLifeGroup.add(g);
+        window._cityBuildingFootprints.push({ x: bx, z: bz, r: rClear });
+      };
+      // 1) Towering Skyscrapers (8 grand glass-and-steel towers)
+      [[-20, -20], [20, -20], [-20, 20], [20, 20], [-33, -7], [33, -7], [-7, -33], [7, 33]].forEach(([ox, oz], idx) => {
+        placeGrand(cx + ox, cz + oz, 2.5, (g) => {
+          const w = 3.2 + (idx % 2) * 0.6, h = 13.5 + (idx % 4) * 2.8, mat = _gSkyMats[idx % _gSkyMats.length];
+          const base = new THREE.Mesh(_gUnitBox, mat); base.scale.set(w, h, w); base.position.y = h * 0.5;
+          const crown = new THREE.Mesh(_gUnitBox, mat); crown.scale.set(w * 0.68, 2.2, w * 0.68); crown.position.y = h + 1.1;
+          const spire = new THREE.Mesh(_gUnitCyl, trimMat); spire.scale.set(0.07, 2.6, 0.07); spire.position.y = h + 3.4;
+          const beacon = new THREE.Mesh(_gBeaconSph, _gBeaconMat); beacon.position.y = h + 4.75;
+          g.add(base, crown, spire, beacon);
+          for (let f = 1.4; f < h - 0.6; f += 1.25) {
+            const band = new THREE.Mesh(_gUnitBox, (Math.floor(f) + idx) % 2 === 0 ? glassCool : glassWarm);
+            band.scale.set(w + 0.06, 0.42, w + 0.06); band.position.y = f;
+            g.add(band);
+          }
+        });
+      });
+      // 2) Grand Shopping Malls (3 sprawling multi-bay retail complexes)
+      [[-32, 18], [32, 18], [18, -32]].forEach(([ox, oz], idx) => {
+        placeGrand(cx + ox, cz + oz, 3.2, (g) => {
+          const hall = new THREE.Mesh(_gUnitBox, _gMallMat); hall.scale.set(6.2, 3.2, 4.4); hall.position.y = 1.6;
+          const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.4, 1.5, 1.9); atrium.position.y = 3.2;
+          const front = new THREE.Mesh(_gUnitBox, glassWarm); front.scale.set(5.4, 2.1, 4.48); front.position.y = 1.2;
+          const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(3.8, 0.45, 0.14); sign.position.set(0, 2.95, 2.28);
+          g.add(hall, atrium, front, sign);
+          if (idx === 2) g.rotation.y = Math.PI * 0.5;
+        });
+      });
+      // 3) Grand Cultural Museums (2 neoclassical colonnaded rotundas)
+      [[-18, -32], [32, -20]].forEach(([ox, oz]) => {
+        placeGrand(cx + ox, cz + oz, 3.0, (g) => {
+          const plinth = new THREE.Mesh(_gUnitBox, _gMarbleMat); plinth.scale.set(5.6, 0.45, 4.6); plinth.position.y = 0.22;
+          const hall = new THREE.Mesh(_gUnitBox, _gMarbleMat); hall.scale.set(4.8, 2.8, 3.8); hall.position.y = 1.85;
+          const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(1.85, 1.65, 1.85); dome.position.y = 3.25;
+          g.add(plinth, hall, dome);
+          for (let c = -1.9; c <= 1.9; c += 0.95) {
+            const col = new THREE.Mesh(_gUnitCyl, _gMarbleMat); col.scale.set(0.16, 2.7, 0.16); col.position.set(c, 1.8, 2.08);
+            g.add(col);
+          }
+        });
+      });
+      // 4) Residential Apartment Towers, Mid-Rises & Suburban Houses (expanded outer neighborhoods)
+      for (let rIdx = 0; rIdx < 24; rIdx++) {
+        const ang = (rIdx / 24) * Math.PI * 2 + 0.13;
+        const rad = 28.5 + (rIdx % 3) * 3.8;
+        const bx = cx + Math.cos(ang) * rad, bz = cz + Math.sin(ang) * rad;
+        const isTower = (rIdx % 2 === 0);
+        placeGrand(bx, bz, isTower ? 2.1 : 1.7, (g) => {
+          const mat = _gResMats[rIdx % _gResMats.length];
+          if (isTower) {
+            const h = 6.2 + (rIdx % 4) * 1.9, w = 2.6;
+            const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(w, h, w); body.position.y = h * 0.5;
+            const roof = new THREE.Mesh(_gUnitBox, _gRoofDark); roof.scale.set(w + 0.16, 0.22, w + 0.16); roof.position.y = h + 0.11;
+            g.add(body, roof);
+            for (let f = 1.0; f < h - 0.5; f += 1.05) {
+              const win = new THREE.Mesh(_gUnitBox, (Math.floor(f) + rIdx) % 2 === 0 ? glassWarm : glassCool);
+              win.scale.set(w + 0.05, 0.36, w + 0.05); win.position.y = f;
+              g.add(win);
+            }
+          } else {
+            const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(2.3, 1.8, 2.1); body.position.y = 0.9;
+            const roof = new THREE.Mesh(_gUnitBox, _gHouseRoof); roof.scale.set(2.55, 0.45, 2.35); roof.position.y = 2.0;
+            const win = new THREE.Mesh(_gUnitBox, glassWarm); win.scale.set(2.34, 0.55, 1.1); win.position.y = 1.0;
+            g.add(body, roof, win);
           }
         });
       }
@@ -2125,7 +2214,7 @@
                 }
               }
             }
-            const minBound = a.isPredator ? 120.0 : 31.0;
+            const minBound = a.isPredator ? 142.0 : 45.0;
             // Predators in the outer plains actively chase Gazelles/Deer (Cheetahs) or Wildebeest/Zebras (Lions/Tigers/Wolves)!
             if (a.isPredator && (year + aIdx) % 8 === 0 && typeof _outerHerds !== 'undefined' && _outerHerds.length >= 3) {
               const preyPool = (a.kind === 'Cheetah') ? _outerHerds[2].members : _outerHerds[aIdx % 2].members;
@@ -2159,7 +2248,7 @@
               a.x = nx; a.z = nz;
             }
           } else {
-            if (Math.abs(nx) > 19 || Math.abs(nz + 4) > 19) {
+            if (Math.abs(nx) > 34 || Math.abs(nz + 6) > 34) {
               if (!a.turnCooldown || year > a.turnCooldown) {
                 a.vx *= -1; a.vz *= -1;
                 a.turnCooldown = year + 16;
@@ -2263,7 +2352,7 @@
       const isPortrait = container.clientWidth < container.clientHeight;
       if (mode === 'space') orbitDist = isPortrait ? 44.0 : 38.0;
       if (mode === 'orbit') orbitDist = isPortrait ? 31.0 : 25.0;
-      if (mode === 'mountain') { walkX = 0; walkZ = 68; walkYaw = 0; walkPitch = -0.34; }
+      if (mode === 'mountain') { walkX = 0; walkZ = 96; walkYaw = 0; walkPitch = -0.34; }
     }
 
     document.getElementById('modeSpace').onclick = () => setViewMode('space');
@@ -3314,7 +3403,7 @@
           tries++;
           const inDeepOcean = (spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
-          const rad = 33.5 + Math.random() * 24.0;
+          const rad = 46.0 + Math.random() * 32.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
@@ -3329,7 +3418,7 @@
         while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 58.0 + Math.random() * 44.0;
+          const rad = 86.0 + Math.random() * 42.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
@@ -3347,16 +3436,16 @@
             // Carnivores & outer wildlife spawn ONLY beyond the mountain ring (Outer Plains & Western Forest!)
             const inWest = (Math.random() < 0.65);
             if (inWest) {
-              wx = -126.0 - Math.random() * 195.0;
+              wx = -144.0 - Math.random() * 175.0;
               wz = -210.0 + Math.random() * 420.0;
             } else {
               const ang = Math.PI * (0.45 + Math.random() * 1.1);
-              const rad = 128.0 + Math.random() * 140.0;
+              const rad = 144.0 + Math.random() * 130.0;
               wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
             }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 33.0 + Math.random() * 20.0;
+            const rad = 46.0 + Math.random() * 32.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
           const gy = groundY(wx, wz);
@@ -3366,7 +3455,7 @@
           }
         }
       } else {
-        spawnAnimal(def, (Math.random() - 0.5) * 18, -4 + (Math.random() - 0.5) * 18);
+        spawnAnimal(def, (Math.random() - 0.5) * 34, -6 + (Math.random() - 0.5) * 34);
       }
     });
     // Flocks, Groups & Herds of Herbivorous Animals Roaming the Inner Plains (lightweight counts)
@@ -3385,7 +3474,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 33.5 + Math.random() * 18.5;
+          const rad = 46.0 + Math.random() * 30.0;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (ty >= 0.12 && ty <= 2.15 && Math.abs(groundY(tx + 3, tz) - ty) < 0.65 && Math.abs(groundY(tx, tz + 3) - ty) < 0.65) {
@@ -3430,7 +3519,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 180 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 134 + Math.random() * 72;
+          const rad = 144 + Math.random() * 72;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (tx > -270 && ty >= 0.14 && ty < 2.1) { hx = tx; hz = tz; found = true; }
@@ -3500,7 +3589,7 @@
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
         const ang = (h % 2 === 0) ? (Math.PI * (0.55 + (h / sp.herds) * 0.9)) : (-0.75 + (h / sp.herds) * 1.5);
-        const rad = 132 + (h % 3) * 28;
+        const rad = 144 + (h % 3) * 28;
         const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
         const moveAng = Math.random() * 6.28;
         const hvx = Math.cos(moveAng) * 0.085, hvz = Math.sin(moveAng) * 0.085;
@@ -3525,7 +3614,7 @@
           const nx = m.x + m.vx, nz = m.z + m.vz;
           const dC = Math.hypot(nx, nz + 6);
           const gy = groundY(nx, nz);
-          if (dC < 126 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
+          if (dC < 140 || dC > 340 || nx < -275 || gy < 0.14 || gy > 2.2) {
             if (!m.cd || tick > m.cd) {
               m.vx *= -1; m.vz *= -1;
               m.cd = tick + 24;
@@ -3760,7 +3849,7 @@
         hemiLight.color.setHex(rt.hemiSky);
         hemiLight.intensity = rt.hemiInt;
         surfWater.material.color.setHex(planetTemp > 150 ? 0xea580c : (planetTemp <= 0 ? 0xe2e8f0 : (rt.phase === 'Night' ? 0x0c4a6e : 0x0ea5e9)));
-        const eyeY = isMtn ? Math.max(25.0, groundY(walkX, walkZ) + 12.0) : Math.max(0.55, localHeight(walkX, walkZ) + 0.75);
+        const eyeY = isMtn ? Math.max(29.0, groundY(walkX, walkZ) + 12.0) : Math.max(0.55, localHeight(walkX, walkZ) + 0.75);
         camera.position.set(walkX, eyeY, walkZ);
         camera.lookAt(walkX - Math.sin(walkYaw) * 12, eyeY + Math.sin(walkPitch) * 10, walkZ - Math.cos(walkYaw) * 12);
         document.getElementById('hudScale').textContent = isMtn ? 'Mountain View' : 'Ground Surface';
