@@ -3442,18 +3442,18 @@
     // Populate Outer Plains Watering-Hole Ponds with Crocodiles, Hippos & Fish (animals come here to drink!)
     _outerPonds.forEach((p, pIdx) => {
       [
-        { kind: 'Crocodile', count: 1, y: -0.22, rScale: 0.45 },
-        { kind: 'Hippopotamus', count: 1, y: -0.24, rScale: 0.36 },
-        { kind: 'Fish', count: 2, y: -0.34, rScale: 0.48 }
+        { kind: 'Crocodile', count: 1, y: -0.22, rScale: 0.32, angOff: 0.0, spd: 0.006 },
+        { kind: 'Hippopotamus', count: 1, y: -0.24, rScale: 0.16, angOff: 2.6, spd: -0.004 },
+        { kind: 'Fish', count: 2, y: -0.34, rScale: 0.28, angOff: 1.2, spd: 0.016 }
       ].forEach((spec) => {
         const def = ANIMAL_DEFS.find(d => d.kind === spec.kind);
         if (!def) return;
         for (let k = 0; k < spec.count; k++) {
-          const ang = (pIdx * 1.4) + (k / spec.count) * Math.PI * 2;
-          const r = p.r * (0.16 + (k % 2) * 0.18) * spec.rScale;
+          const ang = (pIdx * 1.4) + spec.angOff + (k / spec.count) * Math.PI * 2;
+          const r = p.r * spec.rScale;
           spawnAnimal(def, p.x + Math.cos(ang) * r, p.z + Math.sin(ang) * r, {
             pondCenter: p, swimY: spec.y, orbitAngle: ang, orbitR: Math.max(1.2, r),
-            orbitSpeed: spec.kind === 'Fish' ? 0.016 : 0.005
+            orbitSpeed: spec.spd
           });
         }
       });
