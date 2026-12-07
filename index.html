@@ -247,6 +247,7 @@
         <button onclick="inspectCityBuild()">🏙️ City Builds</button>
         <button onclick="inspectPlanetBuild()">🌍 Planet Cities</button>
         <button onclick="visitSpot(-198, -6, '100km Western Forest')">🌲 West Forest</button>
+        <button onclick="visitSpot(-265, -6, 'Golden Western Beach & Ocean')">🏖️ Beach & Sea</button>
       </div>
     </div>
 
@@ -1906,6 +1907,13 @@
                 act = goRoof ? `Viewing city from ${sp.label} Rooftop` : `Exploring inside ${sp.label}`;
                 if (goRoof && Math.hypot(tx - o.x, tz - o.z) < 0.8) o.roamRoofY = sp.roofY;
               }
+              // Approach building from its open +Z front doorway instead of walking through back/side walls
+              if (!o.roamRoofY && o.z < tz - 0.15 && Math.abs(o.x - tx) < 2.8) {
+                tx = tx + (o.x >= tx ? 2.6 : -2.6);
+                tz = tz + 2.4;
+              } else if (!o.roamRoofY && Math.hypot(tx - o.x, tz - o.z) > 1.8 && o.z < tz + 1.6) {
+                tz = tz + 2.2;
+              }
               const wdx = tx - o.x, wdz = tz - o.z;
               const wd = Math.hypot(wdx, wdz) || 1;
               if (wd > 0.35) {
@@ -1942,21 +1950,24 @@
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
               if (fd > 1.2) {
-                const inCity = Math.hypot(o.x, o.z + 6) < 54.0;
+                const inCity = Math.hypot(o.x, o.z + 6) < 57.0;
                 if (inCity) {
-                  // Inside Vyoma City: drive strictly along the paved boulevard & ring road grid
+                  // Inside Vyoma City: stay strictly on paved boulevard & ring road grid (right-hand lane)
                   const roadLines = [-40, -26, -12.5, 0, 12.5, 26, 40];
                   const nearX = roadLines.reduce((a, b) => Math.abs(b - o.x) < Math.abs(a - o.x) ? b : a, 0);
                   const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
+                  const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
+                  const laneX = nearX + (fdz >= 0 ? -0.68 : 0.68);
+                  // Snap to nearest road lane if spawned off-road inside city so cars never cross buildings
+                  if (Math.abs(o.z - laneZ) > 0.9 && Math.abs(o.x - laneX) > 0.9) {
+                    if (Math.abs(o.z - laneZ) <= Math.abs(o.x - laneX)) o.z = laneZ;
+                    else o.x = laneX;
+                  }
                   let mx = 0, mz = 0;
-                  if (Math.abs(o.z - nearZ) <= Math.abs(o.x - nearX) && Math.abs(fdx) > 0.5) {
-                    const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
-                    o.z += (laneZ - o.z) * 0.45;
-                    if (Math.abs(o.z - laneZ) < 0.75) { mx = Math.sign(fdx) * 0.16; o.x += mx; }
+                  if (Math.abs(o.z - laneZ) < 0.8 && (Math.abs(fdx) > 0.5 || Math.abs(o.x - laneX) > 0.8)) {
+                    o.z = laneZ; mx = Math.sign(fdx) * 0.16; o.x += mx;
                   } else {
-                    const laneX = nearX + (fdz >= 0 ? -0.68 : 0.68);
-                    o.x += (laneX - o.x) * 0.45;
-                    if (Math.abs(o.x - laneX) < 0.75) { mz = Math.sign(fdz) * 0.16; o.z += mz; }
+                    o.x = laneX; mz = Math.sign(fdz) * 0.16; o.z += mz;
                   }
                   if (mx || mz) o.worldMesh.rotation.y = Math.atan2(mx, mz);
                 } else {
@@ -1990,6 +2001,22 @@
           }
         }
         if (o.stage >= 3) {
+          // Solid building-wall collision: prevent pedestrians & cars from walking/driving through walls
+          if (!o.roamRoofY && window._cityBuildingFootprints) {
+            for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
+              const b = window._cityBuildingFootprints[bi];
+              const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
+              if (bd < b.r) {
+                const viaFrontDoor = !o.inVehicle && Math.abs(bdx) < 0.58 && bdz >= -0.15;
+                if (!viaFrontDoor) {
+                  const inv = 1 / (bd || 1);
+                  o.x = b.x + bdx * inv * (b.r + 0.14);
+                  o.z = b.z + bdz * inv * (b.r + 0.14);
+                  o.vx *= -1; o.vz *= -1;
+                }
+              }
+            }
+          }
           const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
           const baseY = o.roamRoofY ? o.roamRoofY : Math.max(0.0, localHeight(o.x, o.z));
           o.y = baseY + (o.inVehicle ? 0.10 : 0) + bounce;
@@ -2649,7 +2676,8 @@
 
     function visitSpot(x, z, label) {
       setViewMode('surface');
-      walkX = x; walkZ = z; walkYaw = 0; walkPitch = 0;
+      walkX = x; walkZ = z; walkYaw = (x < -250) ? Math.PI * 0.5 : 0; walkPitch = (x < -250) ? -0.06 : 0;
+      walkRoofY = null; currentRoofBuilding = null;
       appendChat(`📍 Entered ${label} — look around with mouse or WASD!`, 'bot');
     }
 
@@ -3580,7 +3608,7 @@
         let spawned = 0, tries = 0;
         while (spawned < 4 && tries < 220) {
           tries++;
-          const inDeepOcean = (spawned >= 2);
+          const inDeepOcean = (def.kind === 'Whale' || def.kind === 'Shark' || def.kind === 'Dolphin' || spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
           const rad = 60.0 + Math.random() * 44.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
@@ -3633,6 +3661,8 @@
             spawned++;
           }
         }
+      } else if (def.zone === 'beach') {
+        // Coastal SeaLions & Penguins are spawned strictly on the Golden Western Beach below
       } else {
         spawnAnimal(def, (Math.random() - 0.5) * 44, -6 + (Math.random() - 0.5) * 44);
       }
