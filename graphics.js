@@ -14,6 +14,21 @@
   const query = new URLSearchParams(location.search).get('gfx');
   if (typeof THREE === 'undefined' || query === 'off') return;
 
+  // Safety net: if a device's browser died or lost its graphics chip while starting the enhanced look,
+  // the next visits (for a day) use the original light renderer, so the city always opens.
+  const PHONE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 2 && /Macintosh/.test(navigator.userAgent));
+  const note = { get() { try { return localStorage.getItem('vyomaGfx') || ''; } catch (e) { return ''; } }, set(v) { try { if (v) localStorage.setItem('vyomaGfx', v); else localStorage.removeItem('vyomaGfx'); return true; } catch (e) { return false; } } };
+  if (query === null) {
+    const until = +(note.get().split(':')[1] || 0);
+    if (until > Date.now()) return;
+    if (PHONE) { note.set('trying:' + (Date.now() + 864e5)); addEventListener('pagehide', () => { if (!gaveUp) note.set(''); }); }
+  }
+  let gaveUp = false;
+  function giveUp(why) { // reload once with the original renderer
+    if (gaveUp) return; gaveUp = true; console.warn('Enhanced graphics unavailable, using the basic renderer:', why);
+    if (query === null && note.set('off:' + (Date.now() + 864e5)) && note.get()) location.reload();
+  }
+
   // ---------------------------------------------------------------------------
   // Shared uniforms. Plain {x,y,z,w} objects are kept by reference when three.js
   // clones a material's uniforms, so updating one object here updates every shader.
@@ -1260,7 +1275,7 @@
         }
         return b.geometry();
       };
-      e = [null, make(23), make(13)]; e.detail = () => e[0] || (e[0] = make(44)); // close-up body is built on first approach
+      e = [null, make(PHONE ? 17 : 23), make(PHONE ? 10 : 13)]; e.detail = () => e[0] || (e[0] = make(PHONE ? 26 : 44)); // close-up body is built on first approach
       e.tail = new THREE.MeshStandardMaterial({ color: a.tail ? (a.tail.material.map ? base : natural(a.tail.material.color, .6, .03, .74)) : base, roughness: .9 });
       animalCache.set(key, e);
     }
@@ -1280,7 +1295,7 @@
       const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), L = h.sp.w * 1.35;
       const coat = new THREE.Color(HIDE_COL[h.sp.name] || h.sp.col), dark = new THREE.Color(0x15110e), per = (inst) => Math.round(inst.count / h.sp.count);
       const into = O.clone().invert().multiply(F), qn = Q.clone().invert().multiply(new THREE.Quaternion().setFromRotationMatrix(F));
-      h.vy = [34, 12].map((div) => {
+      h.vy = (PHONE ? [18, 10] : [34, 12]).map((div) => {
         const g0 = L / div, parts = [], b = new ActorBatch();
         [[h.bInst, coat, 1], [h.hInst, coat, 1], [h.nInst, coat, 1], [h.eInst, dark, 0], [h.dInst, dark, 0]].forEach(([inst, color, amt]) => {
           for (let i = 0; i < per(inst); i++) {
@@ -1466,10 +1481,10 @@
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTexture(), color: new THREE.Color(2.6, 1.5, .65), blending: THREE.AdditiveBlending, transparent: true, opacity: .6, depthWrite: false })); glow.scale.setScalar(30); spaceSun.add(glow);
   }
 
-  function init() {
+  function* init() { // runs in short slices so the page stays responsive
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
     if (!renderer.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('HDR rendering is not supported here');
-    G.level = _isMobile ? 4 : /SwiftShader|Basic Render|llvmpipe/i.test(gpu) ? 4 : /Intel|UHD|Iris|Mali|Adreno/i.test(gpu) && !/Arc/i.test(gpu) ? 2 : 1;
+    G.level = PHONE ? 4 : /SwiftShader|Basic Render|llvmpipe/i.test(gpu) ? 4 : /Intel|UHD|Iris|Mali|Adreno/i.test(gpu) && !/Arc/i.test(gpu) ? 2 : 1;
     if (query !== null && LEVELS[+query]) { G.level = +query; G.pinned = true; }
     G.gpu = gpu;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -1477,14 +1492,15 @@
     const leaf = leafTexture(false), fine = leafTexture(false, true);
     matLeaf = { city: foliageMaterial(0x93b04c, leaf, .02), oak: foliageMaterial(0x8dab4a, fine, .02), maple: foliageMaterial(0xd08f42, fine, .02), birch: foliageMaterial(0xb0bf5a, fine, .025) };
     const frond = leafTexture(true); matFrond = foliageMaterial(0xa0b95a, frond, .05); matPine = foliageMaterial(0x5d7f4e, frond, .012);
-    organisms.forEach(o => dressPerson(o.worldMesh));
-    cityAnimals.forEach(dressAnimal);
+    yield;
+    for (const o of organisms.slice()) { dressPerson(o.worldMesh); yield; }
+    for (const a of cityAnimals.slice()) { dressAnimal(a); yield; }
     organisms.forEach(o => { if (o.vehicleMesh) { dressVehicle(o.vehicleMesh); seen.add(o.vehicleMesh); } });
-    bakeCity();
-    dressWorld(); dressSpace();
+    yield; bakeCity(); yield; dressWorld(); yield; dressSpace();
     sunLight.castShadow = true; sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.022; sunLight.shadow.radius = 2.2;
     lightTarget = sunLight.target; scene.add(lightTarget);
     camera.near = 0.05; camera.updateProjectionMatrix(); // more depth precision: stops road markings flickering far away
+    if (PHONE) ceiling = 3; // phones never climb to the heavy levels
     G.ready = true;
   }
 
@@ -1579,9 +1595,23 @@
   }
 
   const _sz = new THREE.Vector2();
+  let wait = null, starting = null, compiling = false, compiled = false;
   function draw() {
-    if (!G.ready) { const t0 = performance.now(); init(); G.stats.init = performance.now() - t0; }
-    frame++; govern();
+    if (!G.ready) {
+      if (!starting) {
+        wait = document.createElement('div'); wait.textContent = 'Preparing the city…'; // removed as soon as the first picture is ready
+        wait.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#dbe9f7;font:600 16px system-ui,sans-serif;background:linear-gradient(#2f5f9a,#a9c4dc)';
+        renderer.domElement.after(wait);
+        starting = init(); G.stats.t0 = performance.now(); renderer.debug.onShaderError = (gl, prog, vs, fs) => giveUp((gl.getShaderInfoLog(vs) || '') + (gl.getShaderInfoLog(fs) || '') + (gl.getProgramInfoLog(prog) || ''));
+        renderer.domElement.addEventListener('webglcontextlost', () => giveUp('graphics context lost'));
+        return;
+      }
+      for (const t = performance.now(); performance.now() - t < 30;) if (starting.next().done) break;
+      if (!G.ready) return;
+      G.stats.init = performance.now() - G.stats.t0;
+    }
+    frame++; if (compiled) govern();
+    if (compiled && query === null && PHONE && frame === 400) note.set(''); // running well
     const L = LEVELS[G.level], outdoor = (viewMode === 'surface' || viewMode === 'mountain') && !microActive;
     if (frame % 20 === 1) { if (bakedLife && localLifeGroup.children.length === 0) { people.length = animals.length = 0; } dressNew(); }
     renderer.getSize(_sz);
@@ -1592,6 +1622,16 @@
     let exposure = 1.22;
     if (outdoor) { updateActors(); exposure = updateOutdoor(L); } else { rimLight.intensity = 1.1; sunLight.target.position.set(0, 0, 0); U.vyHor.value.w = performance.now() / 1000 % 10000; syncPlanet(); scene.environment = null; envKey = ''; starPoints.material.opacity = .94; starPoints.material.size = 3.2; }
     sunLight.castShadow = outdoor;
+    if (!compiled) { // let the graphics driver build the shaders in the background instead of freezing the page
+      if (!compiling) {
+        compiling = true; const jobs = []; renderer.setRenderTarget(rt); jobs.push(renderer.compileAsync(scene, camera));
+        for (const [m, t] of [[pDown, chain[0]], [pUp, chain[0]], [pAO, aoA], [pBlur, aoA], [pFinal, null]]) { if (t === undefined || (!t && m !== pFinal)) continue; fsMesh.material = m; renderer.setRenderTarget(t); jobs.push(renderer.compileAsync(fsScene, fsCam)); }
+        renderer.setRenderTarget(null);
+        const go = () => { if (!compiled) { compiled = true; G.stats.ready = performance.now() - G.stats.t0; } };
+        Promise.all(jobs).then(go, go); setTimeout(go, 60000);
+      }
+      return;
+    }
 
     renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 1); renderer.info.autoReset = false; renderer.info.reset(); renderer.render(scene, camera);
     G.stats.calls = renderer.info.render.calls; G.stats.tris = renderer.info.render.triangles;
@@ -1609,13 +1649,14 @@
     const f = pFinal.uniforms; f.tHdr.value = rt.texture; f.tBloom.value = chain[0].texture; f.tAo.value = ao ? aoA.texture : null;
     f.uMix.value.set(exposure, outdoor ? .16 : .10, ao ? .85 : 0, 0); f.uFx.value.set(outdoor ? 1 : 0, L.msaa ? 0 : 1, frame % 64); f.uPx.value.set(1 / w, 1 / h);
     runPass(pFinal, null);
+    if (wait) { wait.remove(); wait = null; }
   }
 
   window.VyomaGraphics = {
     state: G, levels: LEVELS,
     render() {
       if (!G.failed) {
-        try { draw(); return; } catch (e) { G.failed = true; console.warn('Enhanced graphics unavailable, using the basic renderer:', e); renderer.setRenderTarget(null); renderer.autoClear = true; scene.environment = null; }
+        try { draw(); return; } catch (e) { G.failed = true; if (wait) { wait.remove(); wait = null; } giveUp(e); console.warn('Enhanced graphics unavailable, using the basic renderer:', e); renderer.setRenderTarget(null); renderer.autoClear = true; scene.environment = null; }
       }
       renderer.render(scene, camera);
     }
