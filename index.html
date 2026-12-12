@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script src="graphics.js"></script>
   <style>
     :root {
       --bg: #050811;
@@ -313,7 +314,7 @@
     const container = document.getElementById('viewport');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.02, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: !window.VyomaGraphics, powerPreference: 'high-performance' });
     const _isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(_isMobile ? 1 : Math.min(window.devicePixelRatio, 1.5));
@@ -4348,7 +4349,7 @@
       }
 
       if (year % 5 === 0) updateTelemetry();
-      renderer.render(scene, camera);
+      if (window.VyomaGraphics) window.VyomaGraphics.render(); else renderer.render(scene, camera);
     }
 
     window.addEventListener('resize', () => {
