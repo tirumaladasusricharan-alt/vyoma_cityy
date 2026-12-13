@@ -12,10 +12,29 @@ An interactive 3D living-city & planetary simulation built with **Three.js** and
 - **Real-Time Day/Night Cycle & Space View:** Synced to the user's real-world local clock (`Date` & `Time` in HUD) with daytime Sun & flying birds, nighttime Moon, stars, streetlamps, and a **Deep Space / Orbit** view showing the 3D Sun and Vyoma City glowing on the night side.
 - **Creator Monument & Living Ecology:** Custom 3D Creator statue in the Central Plaza, 3 animated glowing fountains, domestic & wild animals (`Dogs`, `Cats`, `Cows`, `Sheep`, `Deer`, `Birds`), and breathable Earth habitat telemetry (`21% O₂`, `0.04% CO₂`, `pH 7.4`).
 - **Dual-Box AI Dialogue & Voice:**
-  - **Main Chat (`#chatHistory`):** Direct conversations with individual or paired citizens (side-by-side formation) via Groq (`openai/gpt-oss-120b`), local Ollama fallback, and Cosmos's `en-US-AriaNeural` Edge-TTS voice.
+  - **Main Chat (`#chatHistory`):** Direct conversations with individual or paired citizens (side-by-side formation) via Groq (`qwen/qwen3.8-27b` first, then `openai/gpt-oss-120b` and `openai/gpt-oss-20b`), local Ollama fallback, and Cosmos's `en-US-AriaNeural` Edge-TTS voice.
   - **Agent-to-Agent Chat (`#agentChatter`):** Dedicated live feed for citizen-to-citizen conversations across varied topics.
 
-- **Self-Thinking Citizens (`mind.js`, `citizen_mind.py`):** With an AI key set, citizens answer any question, talk to each other, and decide for themselves what to build in Vyoma, while living through their own working day. New towns (with the creator's statue and protected nature) come only when the population grows: one per 10 citizens beyond 31. They refuse harmful requests and can only act inside Vyoma. This is AI reasoning in character, not consciousness; without a key they use simple scripted lines, shown as "simple mode". They walk over to you only when called by name.
+## Self-Thinking Citizens
+With an AI key set, all 31 citizens think for themselves (`mind.js` in the browser, `citizen_mind.py` on the server).
+
+**How they think**
+- **Any question:** they reason out an answer from their own job, past, memories and what is happening in the city.
+- **Their own decisions:** without orders, they choose what to do next: build on free ground in Vyoma, plant and water trees, feed animals, clean the park, check the water or fix lamps.
+- **Memory:** they remember conversations and what they did today. Memories, buildings and planted trees are saved in your browser.
+- **Right and wrong:** they refuse harmful requests and suggest something kinder. Someone in distress gets care and is pointed to real help.
+- **Limits:** every AI reply is checked, and only a short list of actions inside Vyoma is allowed. Citizens cannot touch files, settings or the server.
+- **One city for now:** a new city, with the creator's statue and protected nature, is allowed only as the population grows: one for every 10 citizens beyond 31.
+
+**How they talk**
+- Like people, not assistants: everyday words, small jokes, moods, doubts and questions back.
+- Each has their own past, friends, worries and way of speaking. Uma complains about her knees, Leo is quietly sarcastic, and the children talk like children.
+- They chat with each other about their day, old mistakes and new buildings.
+- They walk over to you only when you call them by name.
+
+> Uma, asked about her morning: "I was up at four, and my knees were screaming before the oven even preheated. But the cardamom bread came out perfect."
+
+This is AI reasoning in character, not real consciousness, and answers can be wrong. Without a key, or when the free daily limit runs out, citizens use simple scripted lines, shown as "simple mode".
 
 **On Render:** set `GROQ_API_KEY` under the service's *Environment* page. `/api/health` shows `"ai_key_set": true` once it works.
 
