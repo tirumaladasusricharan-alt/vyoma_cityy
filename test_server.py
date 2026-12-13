@@ -216,7 +216,7 @@ class TestSandboxOverHttp(unittest.TestCase):
                 self.assertEqual(self.call(method, path)[0], 404, path)
 
     def test_page_files_are_served(self):
-        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=7", "/mind.js?v=9", "/rooms.js?v=1", "/krishna.png"):
+        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=7", "/mind.js?v=10", "/rooms.js?v=2", "/krishna.png"):
             self.assertEqual(self.call("GET", path)[0], 200, path)
 
     def test_health_never_shows_the_key(self):

@@ -131,14 +131,23 @@
   // A room is furnished the first time a visitor comes near it, so loading stays quick and nothing far away costs anything.
   const PAIRS = [[0x2f6f8f, 0xf3d9b1], [0xb4413c, 0xf1e3cf], [0x4d7a4a, 0xf0dcc0], [0x7a4f8a, 0xf4d4dc], [0xc9822f, 0xd8e6ea], [0x2f9c95, 0xf6e6c9], [0xa8556b, 0xe9e3d0], [0x3f5f9c, 0xf0d7a8]];
   const pair = (n) => PAIRS[Math.abs(Math.round(n * 7.3)) % PAIRS.length];
+  const flipped = (r) => Math.round(Math.abs(r.x * 5 + r.z)) % 2 === 1;
   function dress(r) {
-    const g = new THREE.Group(), [main, soft] = pair(r.x + r.z * 3), flip = Math.round(Math.abs(r.x * 5 + r.z)) % 2 === 1;
+    const g = new THREE.Group(), [main, soft] = pair(r.x + r.z * 3), flip = flipped(r);
     for (const q of r.zones || [{}]) {
-      const f = furnish(q.kind || r.kind, { hx: q.hx || r.w / 2 - 0.1, hz: q.hz || r.d / 2 - 0.1, H: q.H || r.h - 0.2, main, soft, flip: flip && !r.zones, lift: r.zones ? '' : r.lift });
+      const f = furnish(q.kind || r.kind, { hx: q.hx || r.w / 2 - 0.1, hz: q.hz || r.d / 2 - 0.1, H: q.H || r.h - 0.2, main, soft, flip: flip && !r.zones, lift: r.zones ? '' : r.lift, by: r.owner ? `${r.owner}’s home` : '', plain: true });
       f.position.set(q.dx || 0, 0.085, q.dz || 0); g.add(f);
     }
     g.position.set(r.x, r.y, r.z); g.name = 'cityInterior'; g.userData.inner = true;
     localLifeGroup.add(g); r.g = g;
+  }
+
+  // Where a citizen sleeps: the bed in the house that carries their name
+  function bed(name) {
+    const r = (window._rooms || []).find(q => q.owner === name), b = r ? null : (window._autoAgentStructures || []).find(q => q.label === `${name} Home` && q.inside);
+    if (!r && !b) return null;
+    const x = (r || b).x, z = (r || b).z, hx = r ? r.w / 2 - 0.1 : b.inside - 0.1, hz = r ? r.d / 2 - 0.1 : hx, fit = Math.min(Math.max(0.78, Math.min(1.05, hx / 1.37)), ((r ? r.h - 0.2 : 1.42) - 0.02) / 1.4);
+    return { cx: x, cz: z, x: x - 0.92 * hx / 1.37 * (r && flipped(r) ? -1 : 1), y: (r ? r.y + 0.085 : b.y + 0.2) + 0.33 * fit + 0.05, head: z - 1.2 * hz / 1.37, len: 1.0 * hz / 1.37, door: r ? Math.hypot(r.w, r.d) * 0.52 + 0.7 : b.inside * 1.12 + 1 };
   }
 
   // ---------------------------------------------------------------- lifts and upper floors
@@ -190,7 +199,8 @@
     at = b; level = n;
     if (n === 0) { closeFloor(); walkRoofY = null; currentRoofBuilding = null; walkX = b.x; walkZ = b.z + (b.half || 1) * 0.7; walkYaw = 0; walkPitch = 0; appendChat(`🛗 Back on the ground floor of ${b.name}.`, 'bot'); return; }
     currentRoofBuilding = b; walkX = b.x;
-    if (n > floors) { closeFloor(); walkRoofY = b.roofY; walkZ = b.z; walkPitch = -0.15; appendChat(`🛗 ${b.name}: rooftop.`, 'bot'); return; }
+    if (n > floors) { closeFloor(); walkRoofY = b.roofY; walkZ = b.z + (b.ledge || 0); walkYaw = b.ledge ? Math.PI : 0; walkPitch = -0.15; // out on the ledge, looking over the city
+      appendChat(`🛗 ${b.name}: rooftop.`, 'bot'); return; }
     const name = openFloor(b, n);
     walkRoofY = b.floors[n - 1].y - 0.11; walkZ = b.z + b.floors[n - 1].half * 0.72; walkYaw = 0; walkPitch = -0.02;
     appendChat(`🛗 ${b.name}: floor ${n}, ${name}.`, 'bot');
@@ -215,7 +225,7 @@
     panel.style.display = b && top(b) ? 'flex' : 'none';
     if (b) {
       const all = (b.floors || []).length, text = level === 0 ? 'Ground' : level > all ? 'Roof' : `Floor ${level}`;
-      label.textContent = `🛗 ${text} / ${all}`; up.disabled = level >= top(b); down.disabled = level === 0;
+      label.textContent = `${b.name}\n🛗 ${text} / ${all}`; up.disabled = level >= top(b); down.disabled = level === 0;
     }
     if (!ground) return;
     let next = null, close = 13;
@@ -232,5 +242,5 @@
   }
   const stack = (y0, step, h, half, count) => Array.from({ length: Math.max(0, count) }, (_, i) => ({ y: y0 + i * step, h, half }));
 
-  window.VyomaRooms = { kindOf, furnish, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
+  window.VyomaRooms = { bed, kindOf, furnish, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
 })();

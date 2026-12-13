@@ -222,12 +222,13 @@
     if (designed >= CAP) return null;
     const h = halfOf(p), at = spot || findPlot(p.district, h);
     if (!at) return null;
+    p = { ...p, name: window.claimName(p.name) };
     const [x, z] = at, g = shapeOf(p, builder);
     g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenBuilding';
     localLifeGroup.add(g); known.add(g); settlements.push(g); designed++;
     taken.push([x - h, x + h, z - h, z + h]);
     (window._cityBuildingFootprints = window._cityBuildingFootprints || []).push({ x, z, r: h * 1.12 });
-    (window._autoAgentStructures = window._autoAgentStructures || []).push({ x, z, label: titled(p), builder, inside: halfOf(p) - 0.3 });
+    (window._autoAgentStructures = window._autoAgentStructures || []).push({ x, z, label: titled(p), builder, inside: halfOf(p) - 0.3, y: g.position.y });
     const roofY = g.userData.roofY ? g.position.y + g.userData.roofY : 0; // citizens drop in, and taller places have a lift to the roof
     if (window._cityExploreSpots) window._cityExploreSpots.push({ x, z, roofY, label: p.name });
     const floors = (g.userData.floors || []).map(f => ({ ...f, y: f.y + g.position.y }));
@@ -331,7 +332,7 @@
     el.textContent = s === 'on' ? '🧠 AI thinking' : '💤 simple mode';
     el.title = s === 'on' ? 'Citizens reason with an AI model. It is clever text, not real consciousness.' : 'No AI is available right now, so citizens use simple pre-written lines until it returns.';
   }
-  const person = (p) => { const m = dayOf(p.personName); return { doing: plain(p.currentActivity || p.trait, 80), goal: m.goal, today: m.today, memories: m.mem.slice(-5) }; };
+  const person = (p) => { const m = dayOf(p.personName); return { doing: plain((p.currentActivity || p.trait) + (p.justWoken && p.stayWithCreator && performance.now() - p.justWoken < 600000 ? ' (was asleep at home, just woken by the visitor)' : ''), 110), goal: m.goal, today: m.today, memories: m.mem.slice(-5) }; };
   function state(me, partner) {
     const rt = getRealTimeSky(), list = window._autoAgentStructures || [];
     return {
@@ -373,7 +374,7 @@
     if (document.hidden || busy || all.length < 2 || timeScale === 0) return;
     busy = true;
     try {
-      const free = all.filter(p => !p.stayWithCreator);
+      const free = all.filter(p => !p.stayWithCreator && !p.asleep);
       const town = turn % 8 === 5 && canFound(), duty = turn % 4 === 2, plan = town || duty || (turn % 4 === 1 && designed < CAP);
       if (free.length < 2) return;
       const grown = free.filter(p => p.ageGroup !== 'baby'), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));

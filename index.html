@@ -6,8 +6,8 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="graphics.js?v=7"></script>
-  <script src="rooms.js?v=1"></script>
-  <script src="mind.js?v=9"></script>
+  <script src="rooms.js?v=2"></script>
+  <script src="mind.js?v=10"></script>
   <style>
     :root {
       --bg: #050811;
@@ -150,7 +150,7 @@
     #dpad button { padding: 0; font-size: 0.95rem; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(56, 189, 248, 0.45); }
     #liftPanel {
       position: absolute; bottom: 104px; right: 18px; display: none; align-items: center; gap: 6px; z-index: 50; padding: 5px;
-      background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; border-radius: 10px; color: #f8fafc; font-size: 0.8rem; font-weight: 700; white-space: nowrap;
+      background: rgba(15, 23, 42, 0.9); border: 1px solid #38bdf8; border-radius: 10px; color: #f8fafc; font-size: 0.8rem; font-weight: 700; white-space: pre; text-align: center; line-height: 1.35;
     }
     #liftPanel button { width: 40px; height: 38px; padding: 0; font-size: 1rem; background: #0ea5e9; color: #fff; border: 0; border-radius: 7px; }
     #liftPanel button:disabled { opacity: 0.35; }
@@ -259,7 +259,10 @@
         <button onclick="visitSpot(-265, -6, 'Golden Western Beach & Ocean')">🏖️ Beach & Sea</button>
       </div>
       <select id="enterBuild" aria-label="Go inside a building made by citizens" onpointerdown="listCitizenBuildings()" onfocus="listCitizenBuildings()" onchange="enterCitizenBuilding(this.value); this.value='';" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;font-size:13px;">
-        <option value="">🚪 Go inside a citizens' building…</option>
+        <option value="">🚪 Go inside a citizen's home or building…</option>
+      </select>
+      <select id="enterTower" aria-label="Go to a building with a lift" onpointerdown="listTowers()" onfocus="listTowers()" onchange="enterTower(this.value); this.value='';" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;font-size:13px;">
+        <option value="">🛗 Ride the lift in a tower or apartment…</option>
       </select>
     </div>
 
@@ -1148,7 +1151,35 @@
       });
     }
 
+    // Every building carries a name, never a number
+    const NAMES = {
+      tower: ['Ashoka Tower', 'Banyan Tower', 'Chandra Tower', 'Deepa Tower', 'Surya Tower', 'Tulasi Tower', 'Marigold Tower', 'Peacock Tower', 'Monsoon Tower', 'Indigo Tower', 'Saffron Tower', 'Kite Tower', 'Lantern Tower', 'Riverview Tower'],
+      sky: ['Meridian Heights', 'Himalaya Heights', 'Aurora Spire', 'Garuda Spire', 'Lotus Pinnacle', 'Nilgiri Heights', 'Horizon One', 'Sapphire Spire', 'Everest Heights', 'Akasha Spire', 'Pearl Skyline', 'Vyoma Crown'],
+      flats: ['Jasmine Residency', 'Parijat Apartments', 'Coral Residency', 'Silver Oak Homes', 'Tulip Apartments', 'Mayuri Residency', 'Cedar Apartments', 'Orchid Residency', 'Palm Court'],
+      house: ['Neem Cottage', 'Mango Grove House', 'Sparrow Cottage', 'Hibiscus House', 'Rain Tree House', 'Firefly Cottage', 'Sunflower House', 'Old Well House', 'Bluebell Cottage', 'Tamarind House', 'Swallow Cottage', 'Moonlit Cottage'],
+      mall: ['Lotus Mall', 'Vyoma Central Mall', 'Peacock Plaza', 'Riverside Mall'],
+      museum: ['Museum of Memory', 'Museum of Stars', 'Museum of Craft']
+    };
+    const usedNames = new Set();
+    function claimName(name) { // no two buildings in the city ever share a name
+      let free = name;
+      for (let n = 2; usedNames.has(free.toLowerCase()); n++) free = `${name} ${['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || n}`;
+      usedNames.add(free.toLowerCase());
+      return free;
+    }
+    window.claimName = claimName;
+    const nameOf = (kind, n) => claimName(NAMES[kind][n % NAMES[kind].length]);
+    function signBoard(text, width) {
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
+      const c = cv.getContext('2d');
+      c.fillStyle = '#0f172a'; c.fillRect(0, 0, 256, 56);
+      c.strokeStyle = '#38bdf8'; c.lineWidth = 4; c.strokeRect(3, 3, 250, 50);
+      c.fillStyle = '#f8fafc'; c.font = 'bold 24px sans-serif'; c.textAlign = 'center';
+      c.fillText(text.slice(0, 32), 128, 36, 238);
+      return new THREE.Mesh(new THREE.BoxGeometry(width, 0.38, 0.06), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
+    }
     function buildTown(cx, cz) {
+      let flatsBuilt = 0, housesBuilt = 0;
       window._rooms = window._rooms || []; window._elevators = [];
       const _skin = window.VyomaRooms.skin, _band = _skin('top', 'bottom'), _pane = { F: _skin('back'), B: _skin('front'), L: _skin('right'), R: _skin('left') };
       window._cityBuildingFootprints = [
@@ -1339,14 +1370,7 @@
         }
         if (propsFn) propsFn(g);
         if (sign) {
-          const sCvs = document.createElement('canvas'); sCvs.width = 256; sCvs.height = 56;
-          const sx = sCvs.getContext('2d');
-          sx.fillStyle = '#0f172a'; sx.fillRect(0, 0, 256, 56);
-          sx.strokeStyle = '#38bdf8'; sx.lineWidth = 4; sx.strokeRect(3, 3, 250, 50);
-          sx.fillStyle = '#f8fafc'; sx.font = 'bold 24px sans-serif'; sx.textAlign = 'center';
-          sx.fillText(sign.slice(0, 20), 128, 36);
-          const sMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sCvs) });
-          const sBoard = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w * 0.85, 2.4), 0.38, 0.06), sMat);
+          const sBoard = signBoard(sign, Math.min(w * 0.85, 2.4));
           sBoard.position.set(0, h - 0.14, d / 2 + 0.12);
           g.add(sBoard);
         }
@@ -1396,7 +1420,7 @@
 
       // Medical Hospital with Walkable Interior, Helipad, Glass Windows & Detailed Clinic Room
       buildWalkableRoom({
-        x: cx + 5.6, z: cz - 3.6, w: 3.4, h: 2.3, d: 2.8, wallCol: 0xf8fafc, floorCol: 0xdbeafe, roofCol: 0xe2e8f0, sign: 'MEDICAL CLINIC', room: { kind: 'care' },
+        x: cx + 5.6, z: cz - 3.6, w: 3.4, h: 2.3, d: 2.8, wallCol: 0xf8fafc, floorCol: 0xdbeafe, roofCol: 0xe2e8f0, sign: claimName('MEDICAL CLINIC'), room: { kind: 'care' },
         propsFn: (g) => {
           const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 0.1), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
           crossH.position.set(0, 1.95, 1.46);
@@ -1418,7 +1442,7 @@
 
       // Modern Glass Café & Neon Salon (Detailed Natural Interiors)
       buildWalkableRoom({
-        x: cx - 4.6, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0x78350f, floorCol: 0xd6d3d1, roofCol: 0x451a03, sign: 'VYOMA CAFÉ', room: { kind: 'kitchen' },
+        x: cx - 4.6, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0x78350f, floorCol: 0xd6d3d1, roofCol: 0x451a03, sign: claimName('VYOMA CAFÉ'), room: { kind: 'kitchen' },
         propsFn: (g) => {
           const awning = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.16, 0.8), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
           awning.position.set(0, 1.6, 1.55);
@@ -1429,7 +1453,7 @@
         }
       });
       buildWalkableRoom({
-        x: cx - 4.6, z: cz - 3.6, w: 2.7, h: 2.0, d: 2.4, wallCol: 0xe11d48, floorCol: 0xfce7f3, roofCol: 0x9f1239, sign: 'NEON SALON', room: { kind: 'salon' },
+        x: cx - 4.6, z: cz - 3.6, w: 2.7, h: 2.0, d: 2.4, wallCol: 0xe11d48, floorCol: 0xfce7f3, roofCol: 0x9f1239, sign: claimName('NEON SALON'), room: { kind: 'salon' },
         propsFn: (g) => {
           const neon = new THREE.Mesh(new THREE.BoxGeometry(2.76, 0.14, 2.46), new THREE.MeshBasicMaterial({ color: 0xf472b6 }));
           neon.position.y = 1.92;
@@ -1442,7 +1466,7 @@
 
       // Additional Walkable City Buildings on Expanded Land (Library, Bakery & Tech Hub)
       buildWalkableRoom({
-        x: cx - 13.5, z: cz - 3.6, w: 3.0, h: 2.2, d: 2.6, wallCol: 0x1d4ed8, floorCol: 0xe2e8f0, roofCol: 0x1e3a8a, sign: 'CITY LIBRARY', room: { kind: 'books' },
+        x: cx - 13.5, z: cz - 3.6, w: 3.0, h: 2.2, d: 2.6, wallCol: 0x1d4ed8, floorCol: 0xe2e8f0, roofCol: 0x1e3a8a, sign: claimName('CITY LIBRARY'), room: { kind: 'books' },
         propsFn: (g) => {
           const dome = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5 }));
           dome.position.set(0, 2.25, 0);
@@ -1450,10 +1474,10 @@
         }
       });
       buildWalkableRoom({
-        x: cx + 13.5, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0xd97706, floorCol: 0xfef3c7, roofCol: 0x92400e, sign: 'ARTISAN BAKERY', room: { kind: 'kitchen' }
+        x: cx + 13.5, z: cz + 3.6, w: 2.8, h: 2.0, d: 2.4, wallCol: 0xd97706, floorCol: 0xfef3c7, roofCol: 0x92400e, sign: claimName('ARTISAN BAKERY'), room: { kind: 'kitchen' }
       });
       buildWalkableRoom({
-        x: cx - 5.0, z: cz + 13.5, w: 3.2, h: 2.2, d: 2.6, wallCol: 0x0f766e, floorCol: 0xcbd5e1, roofCol: 0x115e59, sign: 'TECH HUB', room: { kind: 'work' }
+        x: cx - 5.0, z: cz + 13.5, w: 3.2, h: 2.2, d: 2.6, wallCol: 0x0f766e, floorCol: 0xcbd5e1, roofCol: 0x115e59, sign: claimName('TECH HUB'), room: { kind: 'work' }
       });
 
       // Futuristic Stepped Skyscrapers with Detailed Natural Lobbies (Sofa, Plant, Reception, Spire)
@@ -1467,13 +1491,13 @@
       const trimMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.35 });
       spots.forEach(([bx, bz], i) => {
         const by = Math.max(0.0, localHeight(cx + bx, cz + bz));
-        const h = 3.6 + (i % 4) * 1.4;
+        const h = 5.2 + (i % 4) * 1.3, towerName = nameOf('tower', i); // three to six upper floors
         const col = towerCols[i % towerCols.length];
         buildWalkableRoom({
-          x: cx + bx, y: by, z: cz + bz, w: 2.4, h: 2.1, d: 2.4, wallCol: col, floorCol: 0xe2e8f0, room: { kind: 'lobby', lift: 'back' },
+          x: cx + bx, y: by, z: cz + bz, w: 2.4, h: 2.1, d: 2.4, wallCol: col, floorCol: 0xe2e8f0, sign: towerName, room: { kind: 'lobby', lift: 'back' },
           propsFn: (g) => {
             const canopy = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 0.55), trimMat);
-            canopy.position.set(0, 1.85, 1.42);
+            canopy.position.set(0, 1.7, 1.42);
             const upperH = h - 1.1;
             const upper = new THREE.Mesh(
               new THREE.BoxGeometry(2.26, upperH, 2.26),
@@ -1501,7 +1525,7 @@
             }
           }
         });
-        window._elevators.push({ x: cx + bx, z: cz + bz, r: 1.9, half: 1.1, roofY: 0, name: `City Tower #${i + 1}`, kind: 'tower', floors: window.VyomaRooms.stack(by + 2.24, 1.3, 1.22, 1.06, Math.floor((h - 1.2) / 1.3)) });
+        window._elevators.push({ x: cx + bx, z: cz + bz, r: 1.9, half: 1.1, roofY: by + h + 1.02, ledge: 0.93, name: towerName, kind: 'tower', floors: window.VyomaRooms.stack(by + 2.24, 1.3, 1.22, 1.06, Math.floor((h - 1.2) / 1.3)) });
       });
 
       // Smooth Sculpted GTA V-Style Park Trees (clear of all buildings & grounded firmly!)
@@ -1536,6 +1560,7 @@
       treeCoords.forEach(([tx, tz, sc]) => buildTree(tx, tz, sc));
 
       // 30 Individual Cozy Citizen Houses (Common-Sense Non-Overlapping Residential Plots!)
+      const residents = ['Nikki', 'Santosh', 'Tanishma', 'Anell', 'Vinita', 'Gowthami', 'Vaishnavi', 'Mitesh', 'Madhav', 'Shreyas', 'Uma', 'Nimmu', 'Bindu', 'Sofie', 'Charan', 'Aria', 'Kiran', 'Leo', 'Maya', 'Dev', 'Tara', 'Zara', 'Rohan', 'Elena', 'Liam', 'Meher', 'Pavan', 'Vamshi', 'Yeshu', 'Cosmos', 'Jaswanth']; // who lives where, in the order of CITIZENS; the five builders' homes are in mind.js
       const houseCols = [0xfef3c7, 0xdbeafe, 0xfce7f3, 0xdcfce7, 0xfde68a, 0xe0e7ff];
       const roofCols = [0xb45309, 0x1e3a8a, 0x9f1239, 0x15803d, 0x7c2d12, 0x334155];
       for (let hIdx = 0; hIdx < 31; hIdx++) {
@@ -1553,10 +1578,10 @@
           }
           if (placed) break;
         }
-        const hc = houseCols[hIdx % houseCols.length];
+        const hc = houseCols[hIdx % houseCols.length], owner = cx === 0 && cz === -6 ? residents[hIdx] : ''; // only the first town is theirs
         const rc = roofCols[hIdx % roofCols.length];
         buildWalkableRoom({
-          x: hx, z: hz, w: 2.1, h: 1.75, d: 2.1, wallCol: hc, floorCol: 0xd6d3d1, roofCol: rc, room: { kind: 'home' },
+          x: hx, z: hz, w: 2.1, h: 1.75, d: 2.1, wallCol: hc, floorCol: 0xd6d3d1, roofCol: rc, sign: owner ? claimName(`${owner} Home`) : nameOf('house', housesBuilt++), room: { kind: 'home', owner },
           propsFn: (g) => {
             const pitched = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.75, 4), new THREE.MeshStandardMaterial({ color: rc, roughness: 0.7 }));
             pitched.position.y = 2.12; pitched.rotation.y = Math.PI / 4;
@@ -1599,9 +1624,9 @@
         if (!window.isClearCitySpot(bx, bz, 2.8)) return;
         const by = Math.max(0.06, localHeight(bx, bz));
         const mat = _gSkyMats[idx % _gSkyMats.length];
-        const label = `Skyscraper #${idx + 1}`;
+        const label = nameOf('sky', idx);
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0, sign: `SKYSCRAPER #${idx + 1}`, room: { kind: 'lobby', lift: 'back' },
+          x: bx, y: by, z: bz, w, h: 2.3, d: w, wallCol: _gSkyMats[idx % _gSkyMats.length].color.getHex(), floorCol: 0xe2e8f0, sign: label, room: { kind: 'lobby', lift: 'back' },
           propsFn: (g) => {
             const upperH = h - 2.3;
             const upper = new THREE.Mesh(_gUnitBox, mat); upper.scale.set(w, upperH, w); upper.position.y = 2.3 + upperH * 0.5;
@@ -1622,7 +1647,7 @@
             }
           }
         });
-        window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 1.0, half: w / 2, roofY: by + h + 0.08, name: label, kind: 'skyscraper', floors: window.VyomaRooms.stack(by + 2.5, 1.25, 1.17, w / 2 - 0.15, Math.floor((h - 2.5) / 1.25)) });
+        window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 1.0, half: w / 2, roofY: by + h + 0.08, ledge: w * 0.43, name: label, kind: 'skyscraper', floors: window.VyomaRooms.stack(by + 2.5, 1.25, 1.17, w / 2 - 0.15, Math.floor((h - 2.5) / 1.25)) });
         window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.08, label });
       });
       // 2) Grand GTA V Shopping Malls (4 multi-bay retail complexes with boutiques)
@@ -1630,9 +1655,9 @@
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.8)) return;
         const by = Math.max(0.06, localHeight(bx, bz));
-        const label = `Grand Mall #${idx + 1}`;
+        const label = nameOf('mall', idx);
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1, sign: `GRAND MALL #${idx + 1}`, room: { zones: [{ kind: 'shop', dx: -2.1, dz: -0.75, hx: 1.45, hz: 1.7, H: 2.9 }, { kind: idx % 2 ? 'salon' : 'kitchen', dx: 2.1, dz: -0.75, hx: 1.45, hz: 1.7, H: 2.9 }] },
+          x: bx, y: by, z: bz, w: 7.4, h: 3.4, d: 5.2, wallCol: 0xe2e8f0, floorCol: 0xf8fafc, roofCol: 0xcbd5e1, sign: label, room: { zones: [{ kind: 'shop', dx: -2.1, dz: -0.75, hx: 1.45, hz: 1.7, H: 2.9 }, { kind: idx % 2 ? 'salon' : 'kitchen', dx: 2.1, dz: -0.75, hx: 1.45, hz: 1.7, H: 2.9 }] },
           propsFn: (g) => {
             const atrium = new THREE.Mesh(_gUnitDome, glassCool); atrium.scale.set(2.9, 1.8, 2.2); atrium.position.y = 3.4;
             const sign = new THREE.Mesh(_gUnitBox, _gMallSign); sign.scale.set(4.6, 0.55, 0.16); sign.position.set(0, 3.05, 2.68);
@@ -1650,9 +1675,9 @@
         const bx = cx + ox, bz = cz + oz;
         if (!window.isClearCitySpot(bx, bz, 3.5)) return;
         const by = Math.max(0.06, localHeight(bx, bz));
-        const label = `Cultural Museum #${idx + 1}`;
+        const label = nameOf('museum', idx);
         buildWalkableRoom({
-          x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9, sign: `MUSEUM #${idx + 1}`, room: { zones: [{ kind: 'museum', hx: 1.37, hz: 1.37, H: 2.9 }] },
+          x: bx, y: by, z: bz, w: 5.5, h: 3.2, d: 4.3, wallCol: 0xf8fafc, floorCol: 0xe2e8f0, roofCol: 0xf1f5f9, sign: label, room: { zones: [{ kind: 'museum', hx: 1.37, hz: 1.37, H: 2.9 }] },
           propsFn: (g) => {
             const dome = new THREE.Mesh(_gUnitDome, _gGoldDome); dome.scale.set(2.1, 1.9, 2.1); dome.position.y = 3.2;
             const steps = new THREE.Mesh(_gUnitBox, _gMarbleMat); steps.scale.set(2.4, 0.16, 0.9); steps.position.set(0, 0.08, 2.45);
@@ -1681,9 +1706,9 @@
         const mat = _gResMats[rIdx % _gResMats.length];
         if (isTower) {
           const h = 7.4 + (rIdx % 4) * 2.1, w = 2.8;
-          const label = `Apartment Tower #${rIdx + 1}`;
+          const label = nameOf('flats', flatsBuilt++);
           buildWalkableRoom({
-            x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9, sign: `APARTMENT #${rIdx + 1}`, room: { kind: 'lobby', lift: 'back' },
+            x: bx, y: by, z: bz, w, h: 2.1, d: w, wallCol: mat.color.getHex(), floorCol: 0xf1f5f9, sign: label, room: { kind: 'lobby', lift: 'back' },
             propsFn: (g) => {
               const upperH = h - 2.1;
               const body = new THREE.Mesh(_gUnitBox, mat); body.scale.set(w, upperH, w); body.position.y = 2.1 + upperH * 0.5;
@@ -1700,9 +1725,9 @@
           window._elevators.push({ x: bx, z: bz, r: w * 0.55 + 0.9, half: w / 2, roofY: by + h + 0.22, name: label, kind: 'apartment', floors: window.VyomaRooms.stack(by + 2.3, 1.25, 1.17, w / 2 - 0.08, Math.floor((h - 2.3) / 1.25)) });
           window._cityExploreSpots.push({ x: bx, z: bz, roofY: by + h + 0.22, label });
         } else {
-          const label = `Suburban House #${rIdx + 1}`;
+          const label = nameOf('house', housesBuilt++);
           buildWalkableRoom({
-            x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b, sign: `HOUSE #${rIdx + 1}`, room: { kind: 'home' },
+            x: bx, y: by, z: bz, w: 2.3, h: 1.85, d: 2.1, wallCol: mat.color.getHex(), floorCol: 0xd6d3d1, roofCol: 0x991b1b, sign: label, room: { kind: 'home' },
             propsFn: (g) => {
               const roof = new THREE.Mesh(_gUnitBox, _gHouseRoof); roof.scale.set(2.55, 0.35, 2.35); roof.position.y = 2.02;
               const chim = new THREE.Mesh(_gUnitBox, _gRoofDark); chim.scale.set(0.28, 0.65, 0.28); chim.position.set(0.7, 2.35, -0.4);
@@ -1734,7 +1759,7 @@
       localLifeGroup.add(_gCloudInst);
     }
 
-    function buildMonument(type, x, z) {
+    function buildMonument(type, x, z, name = { pyramid: 'Golden Pyramid', taj: 'Taj Mahal' }[type] || 'Krishna Temple') {
       const y = Math.max(0.0, localHeight(x, z));
       const g = new THREE.Group();
       if (type === 'pyramid') {
@@ -1827,6 +1852,9 @@
         flag.position.set(0.22, h + 2.55, 0);
         g.add(porchRoof, step1, amalaka, kalash, pole, flag);
       }
+      const board = signBoard(claimName(name), 1.7);
+      if (type === 'pyramid') board.position.set(0, 1.5, 1.42); else board.position.set(0, 2.2, 2.02);
+      g.add(board);
       g.position.set(x, y, z);
       localLifeGroup.add(g);
       settlements.push(g);
@@ -1861,6 +1889,22 @@
     // =========================================================
     // 5. SIMULATION & PHYSICS STEP
     // =========================================================
+    // Everyone sleeps in their own bed from 11 PM to 6 AM, unless the visitor calls them by name
+    function goToBed(o, bed) {
+      const k = o.worldMesh.scale.x, s = Math.min(k, bed.len / 0.95);
+      o.asleep = { ...bed, scale: k }; o.inVehicle = false; o.roamRoofY = null;
+      o.x = bed.x; o.y = bed.y; o.z = bed.head + s * 0.95;
+      o.worldMesh.scale.setScalar(s); o.worldMesh.rotation.set(-Math.PI / 2, 0, 0); // on their back, head on the pillow
+      o.worldMesh.children[0].rotation.x = o.worldMesh.children[1].rotation.x = 0;
+      if (o.vehicleMesh) o.vehicleMesh.visible = false;
+      o.currentActivity = 'Sleeping at home';
+    }
+    function getUp(o) {
+      const b = o.asleep; o.asleep = null; o.justWoken = performance.now();
+      o.worldMesh.scale.setScalar(b.scale); o.worldMesh.rotation.set(0, 0, 0);
+      o.x = b.cx; o.z = b.cz + b.door; // out of the front door
+    }
+
     function stepSimulation() {
       const t0 = performance.now();
       year += 1;
@@ -1936,8 +1980,10 @@
       }
 
       // Move organisms (connectome chemotaxis + drag + acid rain mortality)
+      const clockH = new Date().getHours() + new Date().getMinutes() / 60, bedtime = clockH >= 23 || clockH < 6;
       for (let i = organisms.length - 1; i >= 0; i--) {
         const o = organisms[i];
+        if (!bedtime || o.stayWithCreator) { if (o.asleep) getUp(o); o.seenAwake = true; o.bedFrom = 0; }
         // Stand still in front of Creator until explicitly dismissed ("go" / "leave" / "bye")!
         if (o.stayWithCreator) {
           const callers = organisms.filter(c => c.stayWithCreator);
@@ -1956,30 +2002,41 @@
           }
           o.worldMesh.rotation.y = Math.atan2(walkX - o.x, walkZ - o.z);
           o.currentActivity = d > 1.0 ? 'Walking over to Creator' : 'Standing with Creator';
-        } else {
+        } else if (!o.asleep) {
           if (o.stage >= 4) {
             const roleL = (o.task || '').toLowerCase();
             let wp = [9.5, -0.5, 'Helping at Construction Site'];
-            if (/barista|chef|bak|caf/.test(roleL)) wp = [-4.6, -2.4, 'Working inside Café'];
+            if (/bakery/.test(roleL)) wp = [13.5, -2.4, 'Working inside Artisan Bakery'];
+            else if (/barista|chef|caf/.test(roleL)) wp = [-4.6, -2.4, 'Working inside Café'];
             else if (/doctor|paramedic|nurse|medic/.test(roleL)) wp = [5.6, -9.6, 'Working inside Medical Clinic'];
             else if (/stylist|salon/.test(roleL)) wp = [-4.6, -9.6, 'Working inside Salon'];
-            else if (/temple|musician/.test(roleL)) wp = [13.0, -8.0, 'Working inside Temple'];
-            else if (/architect|planner|manager|mayor|designer|energy|tech|systems|analyst|historian/.test(roleL)) {
+            else if (/temple/.test(roleL)) wp = [13.0, -8.0, 'Working inside Temple'];
+            else if (/student/.test(roleL)) wp = [-13.5, -9.6, 'Studying inside City Library'];
+            else if (/historian/.test(roleL)) wp = [-18, -38, 'Working inside Museum of Memory'];
+            else if (/host/.test(roleL)) wp = [-32, 12, 'Working inside Lotus Mall'];
+            else if (/botanist|water|park|fountain|landscape|musician|companion|baby/.test(roleL)) wp = [5.2, -0.8, /baby/.test(roleL) ? 'Playing at Central Park' : 'Working at Central Park'];
+            else if (/solar|energy|tech|systems/.test(roleL)) wp = [-5.0, 7.5, 'Working inside Tech Hub'];
+            else if (/architect|planner|manager|mayor|designer|analyst|coordinator|observatory|aerospace/.test(roleL)) {
               wp = (i % 2 === 0) ? [-5.0, -14.2, 'Working inside Tower Lobby'] : [5.2, -14.5, 'Working inside Skyscraper Lobby'];
-            } else if (/botanist|water|park|fountain/.test(roleL)) {
-              wp = [5.2, -0.8, 'Working at Central Park'];
             }
-            const nowH = new Date().getHours() + new Date().getMinutes() / 60;
-            const isDaytime = nowH >= 6.0 && nowH < 18.5;
+            const isDaytime = clockH >= 6.0 && clockH < 18.5;
             const spots = window._cityExploreSpots || [];
             let phase = Math.floor((year + i * 70) / 360) % (isDaytime ? 3 : 2);
             if (o.mindTrip) { // somewhere this citizen decided to go
               if (performance.now() > o.mindTrip.until) o.mindTrip = null;
               else { wp = [o.mindTrip.x, o.mindTrip.z, o.mindTrip.act]; phase = 0; }
             }
+            if (isDaytime && clockH < 12 && !o.mindTrip) phase = 0; // mornings are for their own work
+            const bed = bedtime ? window.VyomaRooms.bed(o.personName) : null;
+            if (bed) { // day's work done: home, and to bed
+              o.mindTrip = null; phase = 0; wp = [bed.cx, bed.cz, 'bed'];
+              o.bedFrom = o.bedFrom || performance.now();
+              const home = Math.abs(o.x - bed.cx) < 0.75 && Math.abs(o.z - bed.cz) < 0.85;
+              if (home || !o.seenAwake || performance.now() - o.bedFrom > 120000) goToBed(o, bed); // also when the page is opened at night, or the way home is blocked
+            }
             o.roamRoofY = null;
             o.inVehicle = false;
-            if (phase === 0 || (phase === 1 && spots.length > 0)) {
+            if (o.asleep) { /* good night */ } else if (phase === 0 || (phase === 1 && spots.length > 0)) {
               let bx = wp[0], bz = wp[1], act = wp[2];
               if (phase === 1 && spots.length > 0) {
                 const sp = spots[(i * 7 + Math.floor(year / 360)) % spots.length];
@@ -2005,7 +2062,7 @@
                 o.x += (wdx / wd) * 0.055;
                 o.z += (wdz / wd) * 0.055;
                 o.worldMesh.rotation.y = Math.atan2(wdx, wdz);
-                o.currentActivity = o.mindTrip ? `On the way: ${act}` : `Heading to ${act.replace('Working inside ', '').replace('Working at ', '')}`;
+                o.currentActivity = o.mindTrip ? `On the way: ${act}` : `Heading to ${act.replace(/^(?:Working|Studying|Playing|Helping) (?:inside|at) /, '')}`;
               } else {
                 o.currentActivity = act;
               }
@@ -2085,7 +2142,7 @@
             o.worldMesh.rotation.y = Math.atan2(o.vx, o.vz);
           }
         }
-        if (o.stage >= 3) {
+        if (o.stage >= 3 && !o.asleep) {
           // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
           if (!o.roamRoofY && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
@@ -2116,7 +2173,7 @@
         }
         o.worldMesh.position.set(o.x, o.y, o.z);
         // Lively human arm/leg gestures: active work motions indoors, friendly wave with Creator, natural walk swing
-        if (o.stage >= 4 && o.worldMesh.children.length >= 2) {
+        if (o.stage >= 4 && !o.asleep && o.worldMesh.children.length >= 2) {
           const phaseT = year * 0.22 + i * 1.3;
           if (o.stayWithCreator) {
             o.worldMesh.children[0].rotation.x = -0.35 + Math.sin(phaseT * 1.4) * 0.25;
@@ -2158,6 +2215,7 @@
         const a = organisms[i];
         for (let j = i + 1; j < organisms.length; j++) {
           const b = organisms[j];
+          if (a.asleep || b.asleep) continue;
           const dx = b.x - a.x, dz = b.z - a.z;
           const d = Math.hypot(dx, dz) || 0.01;
           const minD = 0.55;
@@ -2171,7 +2229,7 @@
       }
 
       // People-to-People REST API Conversation (Cosmos + Citizens chatting across varied topics in their own box!)
-      const people = organisms.filter(o => o.stage >= 4);
+      const people = organisms.filter(o => o.stage >= 4 && !o.asleep);
       const nowPerf = performance.now();
       if (!window._lastAutoConverseMs) window._lastAutoConverseMs = 0;
       const scripted = !window.VyomaMind || window.VyomaMind.scripted(); // the citizens' own thoughts live in mind.js
@@ -2310,9 +2368,11 @@
         const kindIdx = typeof forcedKindIdx === 'number' ? forcedKindIdx : (window._autoAgentStructures.length % 3);
         let label = 'Solar Eco-Tower';
         if (kindIdx < 2 && window.VyomaMind) { // walk-in, like everything else the citizens build
-          label = kindIdx ? 'AI Agent Villa' : 'Solar Eco-Tower';
-          const m = window.VyomaMind.model(kindIdx ? { name: 'Agent Villa', what: 'villa', shape: 'house', roof: 'gable', size: 'small', floors: 1, color: 'cream', accent: 'terracotta' } : { name: 'Solar Eco-Tower', what: 'energy lab', shape: 'tower', roof: 'solar', size: 'small', floors: 3, color: 'slate', accent: 'blue' }, agent ? agent.personName : 'Santosh');
+          label = claimName(`${agent ? agent.personName : 'Santosh'} ${kindIdx ? 'Villa' : 'Eco-Tower'}`);
+          const m = window.VyomaMind.model(kindIdx ? { name: label, what: 'villa', shape: 'house', roof: 'gable', size: 'small', floors: 1, color: 'cream', accent: 'terracotta' } : { name: label, what: 'energy lab', shape: 'tower', roof: 'solar', size: 'small', floors: 3, color: 'slate', accent: 'blue' }, agent ? agent.personName : 'Santosh');
           sg.add(m); sg.userData.room = m.userData.room;
+          const floors = (m.userData.floors || []).map(f => ({ ...f, y: f.y + by }));
+          if (floors.length && window._elevators) window._elevators.push({ x: bx, z: bz, r: 1.6, half: 0.85, roofY: m.userData.roofY ? by + m.userData.roofY : 0, floors, rooms: m.userData.plan, name: label, kind: 'citizen' });
         } else if (kindIdx === 0) {
           const hT = 3.2 + Math.random() * 2.2;
           const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, hT, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
@@ -2809,16 +2869,32 @@
     }
 
     // Every building the citizens made can be entered: pick one and step through its door
-    function listCitizenBuildings() {
-      const sel = document.getElementById('enterBuild'), list = (window._autoAgentStructures || []).map((b, i) => [b, i]).filter(([b]) => b.inside);
-      if (sel.options.length === list.length + 1) return;
+    function fillMenu(id, options) {
+      const sel = document.getElementById(id);
+      if (sel.options.length === options.length + 1) return;
       while (sel.options.length > 1) sel.remove(1);
-      list.forEach(([b, i]) => sel.add(new Option(`${b.label} · by ${b.builder}`, String(i))));
+      options.forEach(([text, value]) => sel.add(new Option(text, value)));
+    }
+    const citizenHomes = () => (window._rooms || []).filter(r => r.owner).sort((a, b) => a.owner.localeCompare(b.owner));
+    function listCitizenBuildings() {
+      fillMenu('enterBuild', [...citizenHomes().map(r => [`${r.owner} Home`, 'home:' + r.owner]),
+        ...(window._autoAgentStructures || []).map((b, i) => [b, i]).filter(([b]) => b.inside).map(([b, i]) => [`${b.label} · by ${b.builder}`, String(i)])]);
     }
     function enterCitizenBuilding(i) {
+      const home = citizenHomes().find(r => 'home:' + r.owner === i);
+      if (home) { visitSpot(home.x, home.z + home.d * 0.4, `${home.owner}'s home`); return; }
       const b = i === '' ? null : (window._autoAgentStructures || [])[Number(i)];
       if (b && b.inside) visitSpot(b.x, b.z + b.inside * 0.82, `${b.label}, designed by ${b.builder}`);
     }
+    // Every building with a lift, tallest first
+    function listTowers() {
+      fillMenu('enterTower', (window._elevators || []).map((b, i) => [b, i]).sort(([a], [b]) => b.floors.length - a.floors.length).map(([b, i]) => [`${b.name} · ${b.floors.length} upper floor${b.floors.length > 1 ? 's' : ''}${b.roofY ? ' + roof' : ''}`, String(i)]));
+    }
+    function enterTower(i) {
+      const b = i === '' ? null : (window._elevators || [])[Number(i)];
+      if (b) visitSpot(b.x, b.z + b.half * 0.7, `${b.name}: tap ▲ for the lift`);
+    }
+    setTimeout(listTowers, 4000);
     setTimeout(listCitizenBuildings, 4000);
 
     let _cityInspectIdx = 0;
@@ -3324,7 +3400,7 @@
     buildTown(0, -6);
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door
     buildMonument('temple', 13.0, -8.0);
-    buildMonument('temple', 0, -14.5);
+    buildMonument('temple', 0, -14.5, 'Shanti Temple');
 
     // 3D City Construction Site (crane, scaffolding & materials)
     (function buildConstructionZone(cx, cz) {

@@ -20,7 +20,9 @@ With an AI key set, all 36 citizens think for themselves (`mind.js` in the brows
 - **Any question:** they reason out an answer from their own job, past, memories and what is happening in the city.
 - **Their own decisions:** without orders, they choose what to do next: build on free ground in Vyoma, plant and water trees, feed animals, clean the park, check the water or fix lamps.
 - **Walk-in buildings:** every house, shop, tower and landmark in Vyoma, including everything the citizens build, has an open door and a furnished room that suits it. Walk in, or use "Go inside a citizens' building" in the panel.
-- **Lifts:** stand near a tower and use the 🛗 ▲▼ buttons to visit its furnished upper floors and look out over the city. Press E to go straight to the top or back down.
+- **Names:** every building has its own name on a board. Each citizen's home carries their name, and everything they build later gets a name no other building has.
+- **Lifts:** every tower, skyscraper and apartment block has a working lift to all its floors. Pick one under "🛗 Ride the lift" in the panel, or stand near a tower and use the 🛗 ▲▼ buttons to visit its furnished upper floors and look out over the city. Press E to go straight to the top or back down.
+- **Day and night:** at 11 PM by your clock they walk home and sleep in their own beds. At 6 AM they get up and go to their workplaces. Call a sleeping citizen by name and they wake up.
 - **Memory:** they remember conversations and what they did today. Memories, buildings and planted trees are saved in your browser.
 - **Right and wrong:** they refuse harmful requests and suggest something kinder. Someone in distress gets care and is pointed to real help.
 - **Limits:** every AI reply is checked, and only a short list of actions inside Vyoma is allowed. Citizens cannot touch files, settings or the server.

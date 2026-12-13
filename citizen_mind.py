@@ -356,7 +356,7 @@ def safe_state(raw) -> dict:
 
     def person(value):
         value = value if isinstance(value, dict) else {}
-        return {"doing": clean(value.get("doing"), 80), "goal": clean(value.get("goal"), 100),
+        return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
                 "today": strings(value.get("today"), 5, 110), "memories": strings(value.get("memories"), 6, 140)}
 
     return {
