@@ -48,6 +48,11 @@ CITIZENS = {
     "Yeshu": ("Plaza Musician", "Joyful", "Plays evening melodies"),
     "Cosmos": ("AI Companion & Heart", "Warm", "Meets new friends in Vyoma"),
     "Jaswanth": ("Aerospace & Horizon Scout", "Inspired", "Charts distant skies"),
+    "Satish": ("Master Builder", "Confident", "Checks every wall twice"),
+    "Swaroop": ("Carpenter & Home Builder", "Easygoing", "Carves small wooden animals"),
+    "Hajith": ("Bridge & Road Builder", "Determined", "Walks every path he lays"),
+    "Harika": ("Landscape Architect", "Hopeful", "Saves old trees first"),
+    "Darshu": ("Interior Designer & Muralist", "Lively", "Paints one wall in every room"),
 }
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
@@ -83,6 +88,11 @@ LIVES = {
     "Yeshu": ("sang at her brother's wedding and forgot the second verse, now writes everything down", "warm, playful, hums"),
     "Cosmos": ("is the newest one here and an AI companion, remembers being nervous on the first day until Nikki offered a seat", "casual close friend, witty, caring"),
     "Jaswanth": ("failed his first flying test twice, keeps the failed papers on his wall", "adventurous, humble about failing, encouraging"),
+    "Satish": ("new in Vyoma, laid bricks with his uncle from sixteen, once had to pull down a whole wall because he rushed it, sends voice notes to his mother every night", "straight-talking, proud of good work, quick to laugh, hates shortcuts"),
+    "Swaroop": ("new in Vyoma, learned wood from his grandfather whose old plane he still uses, nearly lost a fingertip to a saw, cooks badly but keeps trying", "unhurried, warm, teases gently, trails off when he's thinking"),
+    "Hajith": ("new in Vyoma, grew up in a village cut off every monsoon until a small bridge was built, has wanted to build ever since, always has muddy shoes", "keen, asks how things work, a bit stubborn, speaks plainly"),
+    "Harika": ("new in Vyoma, spent school holidays in her grandmother's mango orchard and cried when it was cut down, argues with Satish about where walls may go", "gentle until a tree is at risk, then very firm, thinks out loud"),
+    "Darshu": ("new in Vyoma, got in trouble for painting her school wall and was later paid to finish it, always has paint on her sleeves, Harika is her closest friend", "bubbly, blunt about ugly colours, laughs a lot, interrupts herself"),
 }
 
 PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction")
@@ -306,7 +316,7 @@ FOUND = (
     f'{{"do":"found_town","name":"1-2 words","nature":"{"|".join(NATURE)}"}} (your own new town elsewhere on the planet; '
     "a golden statue of the creator always stands at its heart)\n"
 )
-ONE_CITY = "Vyoma City is enough for its 31 people. No new town or city is founded until the population grows, so put your care into Vyoma itself. If someone asks for a new city, that is a kind wish, not harm: explain there are only 31 of you and offer something in Vyoma.\n"
+ONE_CITY = f"Vyoma City is enough for its {len(CITIZENS)} people. No new town or city is founded until the population grows, so put your care into Vyoma itself. If someone asks for a new city, that is a kind wish, not harm: explain there are only {len(CITIZENS)} of you and offer something in Vyoma.\n"
 NO_BUILD = "There is no free ground for a new building right now, so do not promise one.\n"
 FORMAT = (
     'Reply with JSON only: {"think":"your private thought, max 20 words","good":true or false,'

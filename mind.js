@@ -220,6 +220,26 @@
   }
   const NATURE = ['forest', 'lake', 'gardens', 'wildlife', 'solar'];
   const townName = (v) => plain(v, 22).replace(/[^\p{L}\p{N} '&-]/gu, '');
+  // Newer citizens live in homes of their own, on the free plot nearest to these places
+  const HOMES = [
+    { by: 'Satish', at: [-17, 6], name: 'Satish Home', color: 'brick', accent: 'cream' },
+    { by: 'Swaroop', at: [17, 6], name: 'Swaroop Home', color: 'sand', accent: 'green' },
+    { by: 'Hajith', at: [0, 18], name: 'Hajith Home', color: 'teal', accent: 'white' },
+    { by: 'Harika', at: [-14, 14], name: 'Harika Home', color: 'green', accent: 'cream' },
+    { by: 'Darshu', at: [14, 14], name: 'Darshu Home', color: 'rose', accent: 'gold' }
+  ];
+  function raiseHomes() {
+    for (const o of HOMES) {
+      const p = checkedPlan({ what: 'home', name: o.name, shape: 'house', roof: 'gable', size: 'small', floors: 1, color: o.color, accent: o.accent, features: ['flowers', 'lamps'], district: 'center' });
+      if (!p || !byName(o.by)) continue;
+      let best = null, far = Infinity;
+      for (let x = -48; x <= 48; x += 1.5) for (let z = -54; z <= 42; z += 1.5) {
+        const d = Math.hypot(x - o.at[0], z - o.at[1]);
+        if (d < far && isFree(x, z, halfOf(p))) { far = d; best = [x, z]; }
+      }
+      if (best && raise(p, o.by, best, true)) designed--; // a home does not use up the city's building allowance
+    }
+  }
   function restoreTowns() { // the town builder exists once the simulation has taken its first step
     store.towns = store.towns.filter((t) => {
       const d = t && Array.isArray(t.dir) && t.dir.length === 3 && t.dir.every(Number.isFinite) ? t.dir : null, who = byName(t && t.by), name = townName(t && t.name);
@@ -323,7 +343,8 @@
       const free = all.filter(p => !p.stayWithCreator);
       const town = turn % 8 === 5 && canFound(), duty = turn % 4 === 2, plan = town || duty || (turn % 4 === 1 && designed < CAP);
       if (free.length < 2) return;
-      const me = any(plan ? free.filter(p => p.ageGroup !== 'baby') : free);
+      const grown = free.filter(p => p.ageGroup !== 'baby'), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));
+      const me = any(!plan ? free : !duty && !town && trade.length && Math.random() < 0.6 ? trade : grown); // builders plan most of the buildings
       const pal = plan ? null : free.filter(p => p !== me).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[Math.floor(Math.random() * 6) % (free.length - 1)];
       const d = await ask({ mode: town ? 'town' : duty ? 'duty' : plan ? 'plan' : 'talk', speaker: me.personName, partner: pal ? pal.personName : undefined, state: state(me, pal) }, 22000);
       if (!d) return;
@@ -366,7 +387,7 @@
     scripted: () => status === 'off',
     get status() { return status; }, get designed() { return designed; },
     start() {
-      survey(true); restore();
+      survey(true); restore(); raiseHomes();
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));
       setTimeout(restoreTowns, 3000);
       schedule(9000);

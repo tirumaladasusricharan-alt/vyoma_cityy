@@ -193,6 +193,11 @@ CITIZEN_VOICES = {
     "vamshi": "Speak with sharp, inventive wit—bridging distant voices like sparks across a wire.",
     "yeshu": "Speak with melodic, soulful rhythm—strings, dusk light, and lingering chords.",
     "jaswanth": "Speak with calm, adventurous clarity—open horizons, high skies, and quiet determination.",
+    "satish": "Speak like a master builder: direct, warm, proud of solid work.",
+    "swaroop": "Speak like an easygoing carpenter: unhurried, kind, gently funny.",
+    "hajith": "Speak like a keen bridge and road builder: plain, curious, determined.",
+    "harika": "Speak like a landscape architect: gentle, hopeful, firm about protecting trees.",
+    "darshu": "Speak like a lively designer and muralist: bubbly, honest, full of colour.",
 }
 
 
@@ -217,7 +222,7 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
     now_str = datetime.now().strftime("%I:%M %p, %b %d, %Y")
     is_cosmos = speaker.lower() == "cosmos"
     world_awareness = (
-        "WORLD STATE YOU KNOW: Vyoma City has 31 AI citizens, domestic pets inside the city (dogs, cats, rabbits, ducks), "
+        "WORLD STATE YOU KNOW: Vyoma City has 36 AI citizens, domestic pets inside the city (dogs, cats, rabbits, ducks), "
         "a snow mountain ring with Mountain Goats and Snow Leopards, a 100km Western Forest leading to a deep Western Ocean (whales, sharks, dolphins, turtles, fish), "
         "360-degree outer savanna plains with Deer, Elephant, Giraffe, Wildebeest, Gazelle, Cow, Sheep, and Ostrich herds, "
         "Lion prides, solitary Tigers, Cheetahs, Wolves, Bears, Foxes, and Rhinos, 4 watering-hole ponds with Crocodiles, Hippos, and Fish where herds drink, "

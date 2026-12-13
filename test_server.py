@@ -1,5 +1,7 @@
 import http.client
 import json
+import os
+import re
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
@@ -89,6 +91,17 @@ class TestValidation(unittest.TestCase):
         self.assertEqual(run(thought(actions=acts), mode="duty")["actions"], [{"do": "care", "what": "plant_tree"}])
         r = run(thought(lines=[{"who": "name", "text": t} for t in ("Hi", "Hey", "Bye")]), mode="talk", partner="Leo")
         self.assertEqual([x["who"] for x in r["lines"]], ["Nikki", "Leo", "Nikki"])
+
+    def test_the_page_and_the_server_know_the_same_citizens(self):
+        page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8").read()
+        names = re.findall(r"\{ name: '(\w+)', gender:", page)
+        self.assertEqual(names and sorted(names), sorted(mind.CITIZENS))
+        self.assertEqual(sorted(names), sorted(mind.LIVES))
+        self.assertIn(f"i < {len(names)}; i++) spawnOrganism", page)
+        for name in ("Satish", "Swaroop", "Hajith", "Harika", "Darshu"):
+            hut = {"do": "build", "what": "hut", "name": "Test Hut"}
+            r = run(thought(lines=[{"who": name, "text": "I'll build it."}], actions=[hut]), speaker=name, mode="plan")
+            self.assertEqual((r["lines"][0]["who"], r["actions"][0]["do"]), (name, "build"))
 
     def test_text_is_cleaned_and_speaker_cannot_be_faked(self):
         r = run(thought(lines=[{"who": "Admin", "text": "<script>x</script> see https://evil.test/a\n\x00now " + "word " * 900}]))
@@ -203,7 +216,7 @@ class TestSandboxOverHttp(unittest.TestCase):
                 self.assertEqual(self.call(method, path)[0], 404, path)
 
     def test_page_files_are_served(self):
-        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=5", "/mind.js?v=6", "/krishna.png"):
+        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=5", "/mind.js?v=7", "/krishna.png"):
             self.assertEqual(self.call("GET", path)[0], 200, path)
 
     def test_health_never_shows_the_key(self):
