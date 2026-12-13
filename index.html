@@ -2480,7 +2480,7 @@
               focus = p;
               if (year - bt.lastAssist > 720 && year % 240 === 0) {
                 bt.lastAssist = year;
-                appendAgentChat(`🤖 ${bt.building} Bot: Assisting ${p.personName} (${p.task}) with building tasks.`);
+                if (scripted) appendAgentChat(`🤖 ${bt.building} Bot: Assisting ${p.personName} (${p.task}) with building tasks.`);
               }
               break;
             }

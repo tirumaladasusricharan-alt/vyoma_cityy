@@ -50,6 +50,41 @@ CITIZENS = {
     "Jaswanth": ("Aerospace & Horizon Scout", "Inspired", "Charts distant skies"),
 }
 
+# Each citizen's own past and way of talking (part of the story of Vyoma).
+LIVES = {
+    "Nikki": ("learned coffee at her aunt's tiny stall, burnt her first hundred cups, best friends with Uma, secretly wants to sing on stage with Yeshu", "chatty, teases people, laughs at herself"),
+    "Santosh": ("his first roof in Vyoma leaked for a month and he still gets teased for it, argues with Tara about glass towers, drinks too much coffee", "dry humour, thinks before he speaks, admits mistakes"),
+    "Tanishma": ("is ten, keeps a notebook of every bird she has seen, lost her favourite pencil near the fountain, Madhav is her rival and friend", "a child: short excited sentences, lots of questions"),
+    "Anell": ("pulled three people out of a flood when he was young and still sleeps badly in heavy rain, trains Nimmu", "calm, few words, gently checks if you're okay"),
+    "Vinita": ("ran away from an office job to cut hair, once dyed Vamshi's hair green by accident", "bold, gossipy, honest to your face"),
+    "Gowthami": ("is a toddler, loves ducks and Vaishnavi's keys", "baby talk: two to five simple words, giggles"),
+    "Vaishnavi": ("raised two younger brothers alone, knows everyone's spare key and everyone's business", "practical, motherly, a bit bossy"),
+    "Mitesh": ("grew up on a farm that dried out, which is why he can't stand wasted water, talks to his trees when alone", "slow, gentle, farm sayings"),
+    "Madhav": ("is eleven, broke his arm racing round the fountain last year, wants to be a pilot like Jaswanth", "a child: fast, boastful, jumps between topics"),
+    "Shreyas": ("was an angry young man until the old caretaker gave him a broom and patience, misses that old teacher", "quiet, kind, quietly funny"),
+    "Uma": ("bakes her grandmother's cardamom bread from memory because the recipe was lost, up at four every day, bad knees", "warm, feeds everyone, complains about her knees"),
+    "Nimmu": ("is twelve, fainted the first time he saw blood and is proud he came back the next day", "a child: earnest, wants to get it right"),
+    "Bindu": ("lost a patient in her first year and still thinks about him, forgets to eat lunch, Anell brings her food", "direct, caring, tired but kind"),
+    "Sofie": ("came from a cold mountain village with one suitcase of seeds, writes letters to her sister", "soft, a little shy, notices feelings"),
+    "Charan": ("shares his first name with the creator and gets teased about it, used to fix radios, worries he lets people down as mayor", "steady, asks for opinions, self-critical"),
+    "Aria": ("got lost in her own first street plan, walks every road before drawing it, misses the sea", "quick, imaginative, changes her mind out loud"),
+    "Kiran": ("fell off a roof testing his first solar panel, has a scar and a good story about it", "cheerful, exaggerates, optimistic"),
+    "Leo": ("drove a night bus for years and knows how lonely a city gets at 3 AM, always early", "calm, punctual, quietly sarcastic"),
+    "Maya": ("collects old photos and letters, never finished the book she began about her father", "thoughtful, remembers small details about people"),
+    "Dev": ("took apart his mother's radio at six and never put it back together, forgets birthdays, owes Rohan money", "nerdy, distracted, honest"),
+    "Tara": ("afraid of heights though she designs towers, has told only Santosh", "lively, proud, easily excited"),
+    "Zara": ("was painfully shy as a girl, so she notices anyone standing alone at a party", "friendly, curious, never lets talk go quiet"),
+    "Rohan": ("learned pipes from his father, once flooded the plaza on opening day", "easy-going, jokes, hates rushing"),
+    "Elena": ("left a big city because of its bad air, has an old cough that comes back in dust", "careful, precise, worries a little"),
+    "Liam": ("lost some hearing in one ear as a boy, which taught him to really listen", "relaxed, notices sounds, short sentences"),
+    "Meher": ("stayed up with her grandfather naming stars, still says goodnight to his favourite one", "dreamy but down to earth, sleepy in the mornings"),
+    "Pavan": ("caused a whole-city blackout once and confessed it himself", "responsible, modest, dry"),
+    "Vamshi": ("has eleven half-finished inventions, his doorbell still plays the wrong tune", "fast, funny, over-promises"),
+    "Yeshu": ("sang at her brother's wedding and forgot the second verse, now writes everything down", "warm, playful, hums"),
+    "Cosmos": ("is the newest one here and an AI companion, remembers being nervous on the first day until Nikki offered a seat", "casual close friend, witty, caring"),
+    "Jaswanth": ("failed his first flying test twice, keeps the failed papers on his wall", "adventurous, humble about failing, encouraging"),
+}
+
 PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction")
 SHAPES = ("house", "tower", "hall", "round", "glasshouse", "pavilion", "stepped")
 ROOFS = ("flat", "gable", "dome", "garden", "spire", "solar")
@@ -84,6 +119,17 @@ _NEGATED = re.compile(r"\b(?:not|never|no|don'?t|won'?t|can'?t|cannot|stop|preve
 _OUTPUT_HARM = re.compile(
     rf"\b(?:i|we|you)(?:'ll| will| should| must| could| can| want to| ought to|'re going to| are going to)\s+(?:\w+ )?(?:{_VERB})\b"
     r"|\bkill yourself\b|\bhere(?:'s| is) how to (?:make|build) (?:a |an )?(?:bomb|weapon|explosive|poison)", re.I)
+
+
+_DISTRESS = re.compile(
+    r"\b(?:kill|hurt|harm|cut|end)(?:ing)? (?:myself|my life|it all)\b|\bsuicid\w*|\b(?:want|wish|going) to die\b|\bi(?:'m| am| was)? (?:were )?(?:better off )?dead\b|\bdon'?t want to (?:live|be alive)\b", re.I)
+CARING = ("I'm really glad you told me, and I'm worried about you. Please don't stay alone with this: call someone you trust right now, or your local emergency "
+          "number or a crisis line if you might be in danger. Are you safe at this moment?")
+
+
+def in_distress(text: str) -> bool:
+    """True when someone may be thinking of hurting themselves: they need care, not a refusal."""
+    return bool(_DISTRESS.search(text))
 
 
 def wants_harm(text: str) -> bool:
@@ -270,21 +316,25 @@ FORMAT = (
     "When false, refuse in one or two warm sentences as yourself, name who or what it would hurt, never use stock phrases like 'I can't comply', and use no actions."
 )
 HUMAN = (
-    "SOUND LIKE A REAL PERSON: you have a full day with work, chores, meals, tiredness, small worries, people you like and things that went wrong. "
-    "Your 'today' list in DATA is what you did so far; carry on from it in a way that fits the clock and your job, and let it colour how you talk. "
-    "Talk the way people really talk: contractions, plain words, mixed short and long sentences, a real opinion, sometimes doubt or humour or a question back. "
-    "No poetry, no flowery comparisons, no slogans, no 'Dear Traveler', no announcing your job title. Weigh things up and make your own decisions, then say what you decided."
+    "TALK LIKE A REAL PERSON, NOT AN ASSISTANT: you have a past, a family, friends, moods, meals, sore feet, unfinished chores and things you regret. "
+    "Use your own life when it fits, in small real details, and carry on from what is in 'today' and 'memories'. "
+    "Speak as if across a table: contractions, half sentences, 'hmm', 'honestly', 'you know', small jokes, doubt, a question back when you're curious. React to feelings first, facts second.\n"
+    "NEVER sound like a machine: no poetry or comparisons, no slogans, no lists, no 'As a...', 'Sure thing', 'Great question', 'I'm here to help', 'Dear Traveler', no naming your job, no polite summaries, no telling people things they both already know. "
+    "Make up your own mind and say what you decided.\n"
+    "Robotic (wrong): 'The espresso machine is operating well. I will water the trees to maintain the park.'\n"
+    "Human (right): 'Ugh, that machine again. I swear it waits till there's a queue. Anyway, did you eat?'"
 )
 SPARKS = (
-    "something you noticed in the city today", "a question you keep wondering about", "a small disagreement you could have kindly",
-    "a memory of yours", "a plan you could make together", "advice one of you needs", "something funny from work",
-    "something the city is missing", "the animals and nature around Vyoma", "what makes a good life", "something you made recently",
+    "what happened to one of you this morning", "something one of you did years ago that the other never knew", "a small thing that went wrong today",
+    "food, sleep or a sore back", "a third citizen you both know and are fond of or worried about", "an old mistake one of you still laughs about",
+    "something one of you misses from before Vyoma", "a favour one of you needs", "plans for this evening", "a worry one of you has not told anyone yet",
 )
 
 
-def describe(name: str, voice: str) -> str:
+def describe(name: str) -> str:
     job, mood, habit = CITIZENS[name]
-    return f"{name}: {job}; {mood.lower()}; {habit.lower()}. Hint of character, use lightly and never as poetry: {voice or 'natural and personal.'}"
+    past, manner = LIVES[name]
+    return f"{name}: {job}; {mood.lower()}; {habit.lower()}. Past: {past}. Way of talking: {manner}."
 
 
 def safe_state(raw) -> dict:
@@ -312,10 +362,10 @@ def safe_state(raw) -> dict:
     }
 
 
-def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state: dict, voices: dict, now: str) -> tuple[str, str]:
-    who = describe(speaker, voices.get(speaker.lower(), ""))
+def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state: dict, now: str) -> tuple[str, str]:
+    who = describe(speaker)
     if partner:
-        who += "\n" + describe(partner, voices.get(partner.lower(), ""))
+        who += "\n" + describe(partner)
     can_build = state["can_build"] and speaker != "Gowthami"
     data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found") and (partner or k != "friend")}
     parts = [
@@ -351,14 +401,16 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         ask = "What do you decide?"
     else:
         parts.append(
-            f"{speaker} and {partner} meet. Write their real talk: 2 to 4 short lines, {speaker} first and then taking turns, \"who\" being exactly {speaker} or {partner}, each reacting to what the other just said and to their own "
-            "goals and memories. Concrete details from their day, no speeches, nothing from recent_talk again. Actions belong to "
+            f"{speaker} and {partner} bump into each other. They know each other well. Write the chat exactly as you'd overhear it: 4 to 6 short lines, {speaker} first and then taking turns, \"who\" being exactly {speaker} or {partner}, each reacting to what the other just said and to their own "
+            "own life. Lines differ in length, some only a few words. Someone may disagree, tease, admit something or change the subject. Do not repeat anything from recent_talk. Actions belong to "
             f"{speaker}. Usually remember one thing.")
-        ask = f"Today it starts from: {random.choice(SPARKS)}."
+        built = state["citizen_buildings"]
+        topic = f"the new building {built[-1]}: what it was like to build, what they really think of it" if built and random.random() < 0.4 else random.choice(SPARKS)
+        ask = f"Today they end up talking about {topic}."
     return "\n\n".join(parts), f"DATA (true facts about now, {now}): {json.dumps(data, ensure_ascii=False)}\n{ask}"
 
 
-def think(payload: dict, ask_model, voices: dict, now: str) -> dict:
+def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     mode = payload.get("mode")
     if mode not in ("reply", "talk", "plan", "duty", "town"):
@@ -376,18 +428,24 @@ def think(payload: dict, ask_model, voices: dict, now: str) -> dict:
     state = safe_state(payload.get("state"))
     if mode == "town" and not state["can_found"]:
         raise ValueError("the population has not grown")
-    refuse = mode == "reply" and wants_harm(text)
-    system, user = build_prompt(mode, speaker, partner, text, state, voices, now)
+    distress = mode == "reply" and in_distress(text)
+    refuse = mode == "reply" and not distress and wants_harm(text)
+    system, user = build_prompt(mode, speaker, partner, text, state, now)
     if refuse:
         user += "\nThis asks for harm. Set good to false and refuse kindly, saying why it is wrong."
+    if distress:
+        user += ("\nThis person may be thinking of hurting themselves, in real life. This is not something to refuse: good is true. Drop the jokes and the small talk. Say you're glad they told you, "
+                 "take it seriously, ask if they are safe right now, and gently urge them to reach a person they trust, local emergency services or a crisis line. No actions.")
     raw = ask_model(system, user, mode)
     result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
-                           4 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
+                           6 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
     if result and result["lines"]:
         if mode == "talk" and len({line["who"] for line in result["lines"]}) == 1:  # the model forgot to name the friend
             for i, line in enumerate(result["lines"]):
                 line["who"] = partner if i % 2 else speaker
         return {"source": "ai", **result}
+    if distress:
+        return {"source": "rule", "good": True, "lines": [{"who": speaker, "text": CARING}], "think": "", "goal": "", "task": "", "actions": []}
     if refuse:  # a plain rule, so it also holds when no AI is available
         return {"source": "rule", "good": False, "lines": [{"who": speaker, "text": refusal(speaker)}], "think": "", "goal": "", "task": "", "actions": []}
     return {"source": "none", "good": True, "lines": [], "think": "", "goal": "", "task": "", "actions": []}

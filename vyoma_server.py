@@ -63,11 +63,11 @@ def get_groq_key() -> str | None:
     return None
 
 
-# Best model first for people's questions; the smaller one first for the citizens' own thoughts,
-# so background life never uses up the free quota that answers need.
+# Qwen sounds most like a real person, so it speaks first. When its free quota runs out the others take over,
+# and the largest one is kept for people's questions so background life never uses it up.
 GROQ_MODELS = {
-    "reply": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
-    "ambient": ("openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+    "reply": ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"),
+    "ambient": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
 }
 _model_rest_until: dict[str, float] = {}
 
@@ -202,7 +202,7 @@ def think_as_citizen(payload: dict) -> dict:
         return (ask_groq(system, user, "reply" if mode == "reply" else "ambient", as_json=True)
                 or ask_ollama(f"{system}\n\n{user}", as_json=True))
 
-    result = citizen_mind.think(payload, ask_model, CITIZEN_VOICES, datetime.now().strftime("%b %d, %Y"))
+    result = citizen_mind.think(payload, ask_model, datetime.now().strftime("%b %d, %Y"))
     if result["source"] != "none" and payload.get("mode") == "reply" and payload.get("speaker") == "Cosmos" and not payload.get("partner"):
         audio = synthesize_cosmos_mp3_b64(result["lines"][0]["text"])
         if audio:

@@ -24,7 +24,7 @@ def thought(**extra):
 
 def run(raw, **payload):
     payload = {"mode": "reply", "speaker": "Nikki", "text": "hello", "state": {"canBuild": True}, **payload}
-    return mind.think(payload, lambda *a: raw, {}, "today")
+    return mind.think(payload, lambda *a: raw, "today")
 
 
 LIBRARY = {"do": "build", "what": "library", "name": "Moon Library", "why": "stories for everyone", "shape": "round", "roof": "dome",
@@ -74,7 +74,7 @@ class TestValidation(unittest.TestCase):
     def test_town_is_checked_and_prompt_carries_creator_and_nature(self):
         prompts = []
         raw = thought(actions=[{"do": "found_town", "name": "Harita!<b>", "nature": "coal mine", "dir": [1, 2, 3]}])
-        r = mind.think({"mode": "town", "speaker": "Elena", "state": {"canBuild": True, "canFound": True}}, lambda s, u, m: prompts.append(s) or raw, {}, "today")
+        r = mind.think({"mode": "town", "speaker": "Elena", "state": {"canBuild": True, "canFound": True}}, lambda s, u, m: prompts.append(s) or raw, "today")
         self.assertEqual(r["actions"], [{"do": "found_town", "name": "Haritab", "nature": "forest"}])
         self.assertIn("Sri Charan Tirumaladasu", prompts[0])
         self.assertIn("protect nature", prompts[0])
@@ -138,6 +138,13 @@ class TestValues(unittest.TestCase):
         r = run(thought(lines=[{"who": "Nikki", "text": "Sure, we should burn the forest."}], actions=[LIBRARY]))
         self.assertNotIn("should burn", r["lines"][0]["text"])
         self.assertEqual(r["actions"], [])
+
+    def test_someone_in_distress_gets_care_not_a_refusal(self):
+        for text in ("I want to hurt myself", "Bindu I want to die", "I feel suicidal"):
+            r = run(None, text=text)
+            self.assertTrue(r["good"], text)
+            self.assertIn("trust", r["lines"][0]["text"])
+        self.assertFalse(mind.in_distress("I hurt my knee"))
 
     def test_a_refusal_is_not_mistaken_for_harm(self):
         r = run(thought(good=False, lines=[{"who": "Nikki", "text": "I will not hurt the dogs, they trust us."}]), text="hurt the dogs")
