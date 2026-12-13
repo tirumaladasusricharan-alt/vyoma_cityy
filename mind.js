@@ -1,0 +1,375 @@
+// Citizens' mind, browser side: memories, the rhythm of their own thoughts, and the few
+// things a thought may do in the 3D city (say, move, remember, build, found a town).
+// The server already checks every thought; everything is checked again here, and nothing
+// a thought contains is ever run as code or inserted as HTML.
+(() => {
+  'use strict';
+  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches;
+  const CAP = PHONE ? 14 : 26, KEEP = PHONE ? 8 : 14;      // citizen-designed buildings per visit / remembered for next time
+  const GAP = 75000, GAP_IDLE = 240000, GAP_OFF = 180000;  // time between their own thoughts
+  const STORE = 'vyomaMind1';
+  const PLACES = {
+    cafe: [-4.6, -2.4, 'the Café'], clinic: [5.6, -9.6, 'the Clinic'], salon: [-4.6, -9.6, 'the Salon'], temple: [13, -8, 'the Temple'],
+    tower: [-5, -14.2, 'the Tower Lobby'], park: [5.2, 1.9, 'the Park'], plaza: [2.4, -1.2, 'the Plaza'], construction: [9.5, 2.2, 'the Construction Site']
+  };
+  const CARE = { // looking after the planet: where they go and what they are seen doing
+    plant_tree: ['park', 'Planting a tree'], water_trees: ['park', 'Watering the trees'], feed_animals: ['plaza', 'Feeding the animals'],
+    clean_park: ['park', 'Cleaning the park'], check_water: ['plaza', 'Checking the water'], fix_lamps: ['construction', 'Repairing street lamps']
+  };
+  const TREES = PHONE ? 8 : 16;
+  const COLORS = {
+    white: 0xf1f5f9, cream: 0xfef3c7, sand: 0xe7d3a8, brick: 0xb45309, terracotta: 0xc2603a, rose: 0xf4a3b4, green: 0x4d9a5b,
+    teal: 0x2f9c95, blue: 0x5b8fd6, indigo: 0x5557b8, slate: 0x475569, gold: 0xd9a441
+  };
+  const SHAPES = ['house', 'tower', 'hall', 'round', 'glasshouse', 'pavilion', 'stepped'];
+  const ROOFS = ['flat', 'gable', 'dome', 'garden', 'spire', 'solar'];
+  const FEATURES = ['trees', 'lamps', 'benches', 'flowers', 'fountain', 'solar', 'flag', 'playground', 'telescope', 'chimney'];
+  const DISTRICTS = { center: null, north: -Math.PI / 2, south: Math.PI / 2, east: 0, west: Math.PI };
+  const HARM = /\b(?:kill|murder|hurt|harm|attack|poison|bomb|shoot|torture|burn|destroy|demolish|pollute|steal|drown|slaughter|weapon)(?:s|ed|ing)?\b/i;
+
+  const plain = (v, n) => typeof v === 'string' ? v.replace(/[<>{}`\\\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  const oneOf = (v, list, other) => list.includes(v) ? v : other;
+  const people = () => organisms.filter(o => o.stage >= 4);
+  const byName = (n) => people().find(p => p.personName === n);
+
+  // ---------------------------------------------------------------- memories
+  let store = { minds: {}, builds: [], towns: [], trees: [] };
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || '{}');
+    if (s && typeof s.minds === 'object' && s.minds) store.minds = s.minds;
+    if (s && Array.isArray(s.builds)) store.builds = s.builds.slice(-KEEP);
+    if (s && Array.isArray(s.trees)) store.trees = s.trees.slice(-TREES);
+    if (s && Array.isArray(s.towns)) store.towns = s.towns.slice(-8);
+  } catch (_) { /* storage blocked or damaged: start fresh */ }
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (_) { /* full or blocked */ } };
+  const list = (v) => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
+  function mind(name) {
+    const m = Object.prototype.hasOwnProperty.call(store.minds, name) && store.minds[name] || {};
+    return (store.minds[name] = { mem: list(m.mem).slice(-8), hist: list(m.hist).slice(-6), goal: plain(m.goal, 100), date: plain(m.date, 20), today: list(m.today).slice(-5) });
+  }
+  // What each citizen has done today, so their day goes on instead of starting over with every thought
+  function dayOf(name) {
+    const m = mind(name), now = new Date().toDateString();
+    if (m.date !== now) { m.date = now; m.today = []; }
+    return m;
+  }
+  function remember(name, text) {
+    const t = plain(text, 140), m = mind(name);
+    if (t && !m.mem.includes(t)) { m.mem.push(t); m.mem = m.mem.slice(-8); }
+  }
+
+  // ---------------------------------------------------------------- free ground
+  const taken = [], known = new WeakSet();
+  // Note the real outline of everything standing in the city: roads, paths, parks, trees, lamps, buildings.
+  function survey(first) {
+    const moving = new Set(); organisms.forEach(o => { moving.add(o.worldMesh); if (o.vehicleMesh) moving.add(o.vehicleMesh); });
+    cityAnimals.forEach(a => moving.add(a.mesh));
+    const box = new THREE.Box3();
+    localLifeGroup.children.forEach((c) => {
+      if (known.has(c) || moving.has(c)) return;
+      known.add(c);
+      if (c.isInstancedMesh || c.isPoints || (!first && !c.isGroup)) return; // later plain meshes are the graphics layer's copies
+      c.updateMatrixWorld(true); box.setFromObject(c);
+      if (box.isEmpty() || box.min.y > 5) return;
+      taken.push([box.min.x, box.max.x, box.min.z, box.max.z]);
+    });
+  }
+  function isFree(x, z, h) {
+    if (Math.hypot(x, z + 6) + h * 1.5 > 50 || localHeight(x, z) < 0.05) return false;
+    const gap = 0.35;
+    if (Math.abs(x) < 2.4 + h + gap || Math.abs(z + 6) < 2.4 + h + gap) return false;                        // boulevards and sidewalks
+    for (const r of [12.5, 26, 40]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
+    if (Math.hypot(x - walkX, z - walkZ) < h + 2) return false;                                              // never on top of the visitor
+    if (taken.some(b => x + h + gap > b[0] && x - h - gap < b[1] && z + h + gap > b[2] && z - h - gap < b[3])) return false;
+    return (window._cityBuildingFootprints || []).every(b => Math.hypot(x - b.x, z - b.z) >= b.r + h + 0.5);
+  }
+  function findPlot(district, h) {
+    survey(false);
+    const turn = DISTRICTS[district], free = []; // every free plot, best match for the wished district first
+    for (let gx = -50; gx <= 50; gx += 1.5) for (let gz = -56; gz <= 44; gz += 1.5) {
+      const x = gx + Math.random() * .7, z = gz + Math.random() * .7;
+      if (!isFree(x, z, h)) continue;
+      const r = Math.hypot(x, z + 6), off = typeof turn === 'number' ? Math.abs(Math.atan2(Math.sin(Math.atan2(z + 6, x) - turn), Math.cos(Math.atan2(z + 6, x) - turn))) * 40 : 0;
+      free.push([r + off, x, z]);
+    }
+    if (!free.length) return null;
+    const best = free.sort((a, b) => a[0] - b[0])[Math.floor(Math.random() * Math.min(12, free.length))];
+    return [best[1], best[2]];
+  }
+
+  // ---------------------------------------------------------------- building
+  let unit;
+  function checkedPlan(p) {
+    if (!p || typeof p !== 'object') return null;
+    const name = plain(p.name, 28).replace(/[^\p{L}\p{N} '&-]/gu, ''), what = plain(p.what, 28).replace(/[^\p{L}\p{N} '&-]/gu, '');
+    if (!name || !what || HARM.test(name + ' ' + what)) return null;
+    return {
+      name, what, why: plain(p.why, 140), shape: oneOf(p.shape, SHAPES, 'house'), roof: oneOf(p.roof, ROOFS, 'flat'), size: oneOf(p.size, ['small', 'medium', 'large'], 'medium'),
+      color: oneOf(p.color, Object.keys(COLORS), 'cream'), accent: oneOf(p.accent, Object.keys(COLORS), 'slate'), district: oneOf(p.district, Object.keys(DISTRICTS), 'center'),
+      floors: Math.max(1, Math.min(8, Math.round(Number(p.floors)) || 1)), features: list(p.features).filter(f => FEATURES.includes(f)).slice(0, 3)
+    };
+  }
+  const titled = (p) => p.name.toLowerCase().includes(p.what.toLowerCase()) ? p.name : `${p.name} (${p.what})`;
+  const halfOf = (p) => ({ small: 1.15, medium: 1.45, large: 1.85 })[p.size] + 0.3; // half a plot, with its garden strip
+
+  function shapeOf(p) {
+    unit = unit || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 20), dome: new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), ball: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 14) };
+    const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, F = 1.15;
+    const std = (hex, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }), glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
+    const wall = std(COLORS[p.color]), trim = std(COLORS[p.accent]), stone = std(0xcbd5e1, 0.8), dark = std(0x334155, 0.5), leaf = std(0x3f8f4a, 0.9), glass = glow(0xbae6fd), lit = glow(0xfef08a), bulb = glow(0xfde68a);
+    const add = (geo, mat, sx, sy, sz, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
+    const { box, cyl, dome, ball, cone } = unit;
+    add(box, stone, W + 0.5, 0.14, W + 0.5, 0, 0.07, 0);
+    const floors = p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(6, p.floors)) : Math.min(3, p.floors);
+    let top = 0.14, rw = W, front = w, round = p.shape === 'round';
+    const windows = (y, ww, i) => add(box, i % 3 === 1 ? lit : glass, ww + 0.05, 0.42, ww * 0.8, 0, y, 0) && add(box, i % 3 === 1 ? lit : glass, ww * 0.8, 0.42, ww + 0.05, 0, y, 0);
+    if (p.shape === 'pavilion') {
+      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1]]) add(cyl, wall, 0.1, 1.9, 0.1, x * w * 0.82, 1.09, z * w * 0.82);
+      add(box, trim, W * 0.5, 0.4, 0.3, 0, 0.34, -w * 0.45);
+      top = 2.04; add(box, trim, W + 0.2, 0.16, W + 0.2, 0, top, 0); top += 0.08;
+    } else if (p.shape === 'glasshouse') {
+      add(box, wall, W, 0.5, W, 0, 0.39, 0); add(box, glass, W * 0.96, 1.2, W * 0.96, 0, 1.24, 0);
+      for (const x of [-1, 0, 1]) for (const z of [-1, 1]) { add(box, trim, 0.08, 1.75, 0.08, x * w * 0.97, 1.0, z * w * 0.97); add(box, trim, 0.08, 1.75, 0.08, z * w * 0.97, 1.0, x * w * 0.97); }
+      top = 1.84; add(box, trim, W + 0.1, 0.1, W + 0.1, 0, top, 0); top += 0.05;
+    } else {
+      for (let i = 0; i < floors; i++) {
+        if (p.shape === 'stepped') rw = W * (1 - i * 0.13);
+        if (round) { add(cyl, wall, w, F, w, 0, top + F / 2, 0); add(cyl, trim, w + 0.04, 0.12, w + 0.04, 0, top + F, 0); for (let k = 0; k < 8; k++) { if (i === 0 && k === 2) continue; const a = k / 8 * 6.2832; add(box, (i + k) % 3 ? glass : lit, 0.42, 0.46, 0.1, Math.cos(a) * w, top + 0.64, Math.sin(a) * w, Math.PI / 2 - a); } }
+        else {
+          add(box, wall, rw, F, rw, 0, top + F / 2, 0); windows(top + 0.68, rw, i);
+          for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(box, trim, 0.14, F, 0.14, x * rw / 2, top + F / 2, z * rw / 2);
+          add(box, trim, rw + 0.12, 0.1, rw + 0.12, 0, top + F, 0);
+        }
+        top += F;
+      }
+      if (p.shape === 'hall') { for (let x = -1; x <= 1; x += 0.5) if (x) add(cyl, stone, 0.1, 1.5, 0.1, x * w * 0.9, 0.89, w + 0.2); add(box, trim, W + 0.1, 0.16, 0.55, 0, 1.7, w + 0.12); }
+    }
+    // door and sign face south, like the rest of the city
+    if (p.shape !== 'pavilion') { add(box, trim, 0.78, 1.0, 0.1, 0, 0.64, front + 0.04); add(box, dark, 0.6, 0.88, 0.12, 0, 0.58, front + 0.05); }
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
+    const c = cv.getContext('2d'); c.fillStyle = '#0f172a'; c.fillRect(0, 0, 256, 56); c.strokeStyle = '#facc15'; c.lineWidth = 3; c.strokeRect(2, 2, 252, 52);
+    c.fillStyle = '#f8fafc'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 24px sans-serif'; c.fillText(p.name, 128, 29, 238);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.38), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
+    sign.position.set(0, p.shape === 'pavilion' ? 2.04 : p.shape === 'hall' ? 1.72 : 1.42, p.shape === 'pavilion' ? w + 0.14 : p.shape === 'hall' ? w + 0.42 : w + 0.14); g.add(sign);
+    // roof
+    const r = p.roof;
+    if (r === 'gable') { const R = Math.max(1.02, rw * 0.78), m = new THREE.Mesh(new THREE.ConeGeometry(R, 0.95, 4), trim); m.rotation.y = Math.PI / 4; m.position.y = top + 0.48; g.add(m); top += 0.9; }
+    else if (r === 'dome') { add(dome, trim, rw * 0.42, rw * 0.36, rw * 0.42, 0, top, 0); add(ball, bulb, 0.09, 0.09, 0.09, 0, top + rw * 0.36 + 0.06, 0); }
+    else if (r === 'spire') { add(box, trim, rw * 0.45, 0.4, rw * 0.45, 0, top + 0.2, 0); add(cone, trim, 0.26, 1.7, 0.26, 0, top + 1.2, 0); add(ball, bulb, 0.08, 0.08, 0.08, 0, top + 2.1, 0); }
+    else if (r === 'garden') { add(box, leaf, rw * 0.86, 0.16, rw * 0.86, 0, top + 0.08, 0); for (const [x, z, s] of [[-.25, -.2, .3], [.28, .1, .36], [-.1, .28, .24], [.1, -.3, .26]]) add(ball, leaf, s, s * 1.1, s, x * rw, top + 0.16 + s * 0.8, z * rw); }
+    else if (r === 'solar') solar(top); else add(box, dark, rw * 0.3, 0.3, rw * 0.3, rw * 0.2, top + 0.15, -rw * 0.2);
+    function solar(y) { for (const x of [-.24, .24]) { const m = add(box, std(0x1d4ed8, 0.2, 0.6), rw * 0.38, 0.05, rw * 0.7, x * rw, y + 0.22, 0); m.rotation.x = 0.22; add(box, dark, 0.06, 0.22, 0.06, x * rw, y + 0.11, 0); } }
+    // extras stand on the plot's own edge
+    const e = w + 0.12;
+    for (const f of p.features) {
+      if (f === 'trees') for (const x of [-1, 1]) { add(cyl, std(0x78350f, 0.9), 0.05, 0.6, 0.05, x * e, 0.42, e); add(ball, leaf, 0.27, 0.34, 0.27, x * e, 0.92, e); }
+      else if (f === 'lamps') for (const x of [-1, 1]) { add(cyl, dark, 0.03, 1.2, 0.03, x * 0.62, 0.7, e + 0.08); add(ball, bulb, 0.09, 0.09, 0.09, x * 0.62, 1.34, e + 0.08); }
+      else if (f === 'benches') for (const x of [-1, 1]) add(box, std(0x92400e, 0.8), 0.5, 0.14, 0.2, x * w * 0.72, 0.25, e);
+      else if (f === 'flowers') for (let k = 0; k < 6; k++) add(ball, std([0xf472b6, 0xfacc15, 0xf87171][k % 3], 0.8), 0.08, 0.08, 0.08, (k < 3 ? -1 : 1) * (0.62 + (k % 3) * 0.2), 0.2, e - 0.02);
+      else if (f === 'fountain') { add(cyl, stone, 0.26, 0.2, 0.26, -w * 0.75, 0.22, e); add(cyl, std(0x38bdf8, 0.1), 0.2, 0.06, 0.2, -w * 0.75, 0.32, e); add(cone, std(0xe0f2fe, 0.2), 0.05, 0.36, 0.05, -w * 0.75, 0.5, e); }
+      else if (f === 'solar' && r === 'flat') solar(top);
+      else if (f === 'flag') { add(cyl, stone, 0.02, 1.0, 0.02, rw * 0.36, top + 0.5, rw * 0.36); add(box, trim, 0.42, 0.24, 0.02, rw * 0.36 + 0.22, top + 0.86, rw * 0.36); }
+      else if (f === 'playground') { add(box, std(0xef4444), 0.1, 0.5, 0.1, w * 0.95, 0.4, e); const s = add(box, std(0xfacc15), 0.5, 0.05, 0.2, w * 0.7, 0.42, e); s.rotation.z = 0.7; }
+      else if (f === 'telescope') { const t = add(cyl, stone, 0.11, 0.85, 0.11, -rw * 0.15, top + (r === 'dome' ? rw * 0.36 : 0.5), 0); t.rotation.z = 0.75; }
+      else if (f === 'chimney') add(box, std(0x9a3412, 0.9), 0.24, 0.8, 0.24, -rw * 0.3, top + 0.1, -rw * 0.25);
+    }
+    return g;
+  }
+
+  let planted = 0;
+  function plantTree(spot) {
+    if (planted >= TREES) return null;
+    const at = spot || findPlot('center', 0.6); if (!at) return null;
+    const g = new THREE.Group(), [x, z] = at, s = 0.85 + Math.random() * 0.4;
+    const part = (geo, hex, sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9 })); m.scale.set(sx, sy, sz); m.position.set(px, py, pz); g.add(m); };
+    const trunk = new THREE.CylinderGeometry(0.7, 1, 1, 8), ball = new THREE.SphereGeometry(1, 12, 9);
+    part(trunk, 0x78350f, 0.09, 1.1, 0.09, 0, 0.55, 0); part(ball, 0x3f8f4a, 0.55, 0.5, 0.55, 0, 1.35, 0); part(ball, 0x4d9a5b, 0.38, 0.36, 0.38, 0.28, 1.65, 0.12); part(ball, 0x357a40, 0.36, 0.34, 0.36, -0.26, 1.6, -0.14);
+    g.scale.setScalar(s); g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenTree';
+    localLifeGroup.add(g); known.add(g); taken.push([x - 0.6, x + 0.6, z - 0.6, z + 0.6]); planted++;
+    return at;
+  }
+  let designed = 0;
+  function raise(p, builder, spot, instant) {
+    if (designed >= CAP) return null;
+    const h = halfOf(p), at = spot || findPlot(p.district, h);
+    if (!at) return null;
+    const [x, z] = at, g = shapeOf(p);
+    g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenBuilding';
+    localLifeGroup.add(g); known.add(g); settlements.push(g); designed++;
+    taken.push([x - h, x + h, z - h, z + h]);
+    (window._cityBuildingFootprints = window._cityBuildingFootprints || []).push({ x, z, r: h * 1.12 });
+    (window._autoAgentStructures = window._autoAgentStructures || []).push({ x, z, label: titled(p), builder });
+    if (!instant) { // rises over a few seconds
+      const t0 = performance.now(); g.scale.y = 0.02;
+      const grow = () => { const t = Math.min(1, (performance.now() - t0) / 7000); g.scale.y = 0.02 + 0.98 * (1 - (1 - t) ** 2); if (t < 1) requestAnimationFrame(grow); };
+      grow();
+    }
+    return { x, z, h };
+  }
+  function restore() {
+    const kept = [];
+    for (const b of store.builds) {
+      const p = checkedPlan(b), x = Number(b && b.x), z = Number(b && b.z), who = byName(b && b.by);
+      if (!p || !who) continue;
+      const same = Number.isFinite(x) && Number.isFinite(z) && isFree(x, z, halfOf(p)); // plot occupied now: rebuild on another one, never lose it
+      const at = raise(p, who.personName, same ? [x, z] : null, true);
+      if (at) kept.push({ ...p, x: at.x, z: at.z, by: who.personName });
+    }
+    store.builds = kept;
+    store.trees = store.trees.filter(t => Array.isArray(t) && t.length === 2 && t.every(Number.isFinite)).map(t => plantTree(isFree(t[0], t[1], 0.6) ? t : null)).filter(Boolean);
+  }
+  const NATURE = ['forest', 'lake', 'gardens', 'wildlife', 'solar'];
+  const townName = (v) => plain(v, 22).replace(/[^\p{L}\p{N} '&-]/gu, '');
+  function restoreTowns() { // the town builder exists once the simulation has taken its first step
+    store.towns = store.towns.filter((t) => {
+      const d = t && Array.isArray(t.dir) && t.dir.length === 3 && t.dir.every(Number.isFinite) ? t.dir : null, who = byName(t && t.by), name = townName(t && t.name);
+      return d && who && name && !HARM.test(name) && Math.hypot(...d) > 0.5 && elevationAt(...d) > 0.2 && window.buildAutonomousPlanetCity(who, name, oneOf(t.nature, NATURE, 'forest'), d);
+    });
+  }
+
+  // ---------------------------------------------------------------- carrying out a thought
+  function act(who, result) {
+    const done = [];
+    if (!result || result.good === false) return done;
+    const m = mind(who.personName);
+    if (result.goal) m.goal = plain(result.goal, 100);
+    const task = plain(result.task, 90).replace(/[&"]/g, '');
+    if (task) {
+      who.mindTask = task; const d = dayOf(who.personName), line = `${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${task}`;
+      if (!d.today.some(t => t.endsWith(task))) d.today = [...d.today, line].slice(-5);
+    }
+    for (const a of Array.isArray(result.actions) ? result.actions.slice(0, 4) : []) {
+      if (a.do === 'remember') remember(who.personName, a.text);
+      else if (a.do === 'move' && Object.prototype.hasOwnProperty.call(PLACES, a.to)) { const [x, z, label] = PLACES[a.to]; who.mindTrip = { x, z, act: `Visiting ${label}`, until: performance.now() + 60000 }; }
+      else if (a.do === 'care' && Object.prototype.hasOwnProperty.call(CARE, a.what)) {
+        const [place, doing] = CARE[a.what]; let [x, z] = PLACES[place];
+        if (a.what === 'plant_tree') { const t = plantTree(); if (t) { x = t[0]; z = t[1] + 0.8; store.trees.push(t); store.trees = store.trees.slice(-TREES); } }
+        who.mindTrip = { x, z, act: doing, until: performance.now() + 60000 };
+        appendAgentChat(`🌱 ${who.personName}: ${doing}`);
+      }
+      else if (a.do === 'build') {
+        const p = checkedPlan(a), made = p && raise(p, who.personName);
+        if (made) {
+          who.mindTrip = { x: made.x, z: made.z + made.h + 0.9, act: 'Building something new', until: performance.now() + 45000 };
+          store.builds.push({ ...p, x: made.x, z: made.z, by: who.personName }); store.builds = store.builds.slice(-KEEP);
+          remember(who.personName, `I built ${p.name}, a ${p.what}${p.why ? ': ' + p.why : ''}`);
+          appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}${p.why ? ' — ' + p.why : ''}`);
+          done.push(p.name);
+        } else if (p) appendAgentChat(`🏗️ ${who.personName} wanted to build ${p.name}, but there is no free ground for it.`);
+      } else if (a.do === 'found_town' && typeof window.buildAutonomousPlanetCity === 'function') {
+        const name = townName(a.name), nature = oneOf(a.nature, NATURE, 'forest');
+        if (name && !HARM.test(name) && window.buildAutonomousPlanetCity(who, name, nature)) {
+          const t = window._autoPlanetCities[window._autoPlanetCities.length - 1];
+          store.towns.push({ name, nature, dir: t.dir.toArray(), by: who.personName }); store.towns = store.towns.slice(-8);
+          remember(who.personName, `I founded ${name}, a town with our creator's statue and protected ${nature}`); done.push(name);
+        }
+      }
+    }
+    save();
+    return done;
+  }
+
+  // ---------------------------------------------------------------- asking the server
+  const recent = [];
+  let status = 'starting';
+  function setStatus(s) {
+    if (s === status) return; status = s;
+    const el = document.getElementById('mindStatus'); if (!el) return;
+    el.textContent = s === 'on' ? '🧠 AI thinking' : '💤 simple mode';
+    el.title = s === 'on' ? 'Citizens reason with an AI model. It is clever text, not real consciousness.' : 'No AI is available right now, so citizens use simple pre-written lines until it returns.';
+  }
+  const person = (p) => { const m = dayOf(p.personName); return { doing: plain(p.currentActivity || p.trait, 80), goal: m.goal, today: m.today, memories: m.mem.slice(-5) }; };
+  function state(me, partner) {
+    const rt = getRealTimeSky(), list = window._autoAgentStructures || [];
+    return {
+      world: `${rt.phase}, ${rt.timeLabel}, ${Math.round(planetTemp)}°C, ${window._isGlobalRaining ? 'raining' : 'dry'}. ${people().length} citizens, ${cityAnimals.length} animals, ${list.length} buildings and ${(window._autoPlanetCities || []).length} towns made by citizens.`,
+      buildings: list.slice(-10).map(b => `${b.label} by ${b.builder}`), towns: (window._autoPlanetCities || []).map(t => t.name).slice(-10), recent: recent.slice(-5),
+      me: person(me), partner: partner ? person(partner) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
+    };
+  }
+  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 31) / 10)); // Vyoma is enough for 31
+  async function ask(body, wait) {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), wait);
+    try {
+      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal, body: JSON.stringify(body) });
+      const d = res.ok ? await res.json() : null;
+      if (d && d.source === 'ai') setStatus('on'); else if (!d || d.source === 'none') setStatus('off');
+      return d && Array.isArray(d.lines) && d.source !== 'none' ? d : null;
+    } catch (_) { setStatus('off'); return null; } finally { clearTimeout(t); }
+  }
+
+  // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
+  async function reply(raw, who, partner) {
+    lastTouch = performance.now();
+    showSpeechBubble(who, '💭 thinking…');
+    const d = await ask({ mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) }, 22000);
+    if (!d || !d.lines.length) return null;
+    const lines = [];
+    for (const l of d.lines) { const last = lines[lines.length - 1], text = plain(l.text, 1400); if (last && last.who === l.who) last.text += ' ' + text; else if (text) lines.push({ who: l.who, text }); }
+    for (const p of [who, partner]) if (p) { const m = mind(p.personName); m.hist.push(`Person: ${plain(raw, 200)}`); lines.filter(l => l.who === p.personName).forEach(l => m.hist.push(`${l.who}: ${l.text.slice(0, 210)}`)); m.hist = m.hist.slice(-6); }
+    const built = act(who, d);
+    save();
+    return { lines, built, audio: typeof d.audio_b64 === 'string' ? d.audio_b64 : null };
+  }
+
+  // ---------------------------------------------------------------- their own life
+  let busy = false, turn = 0, lastTouch = performance.now();
+  const any = (a) => a[Math.floor(Math.random() * a.length)];
+  async function live() {
+    const all = people();
+    if (document.hidden || busy || all.length < 2 || timeScale === 0) return;
+    busy = true;
+    try {
+      const free = all.filter(p => !p.stayWithCreator);
+      const town = turn % 8 === 5 && canFound(), duty = turn % 4 === 2, plan = town || duty || (turn % 4 === 1 && designed < CAP);
+      if (free.length < 2) return;
+      const me = any(plan ? free.filter(p => p.ageGroup !== 'baby') : free);
+      const pal = plan ? null : free.filter(p => p !== me).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[Math.floor(Math.random() * 6) % (free.length - 1)];
+      const d = await ask({ mode: town ? 'town' : duty ? 'duty' : plan ? 'plan' : 'talk', speaker: me.personName, partner: pal ? pal.personName : undefined, state: state(me, pal) }, 22000);
+      if (!d) return;
+      turn++;
+      if (plan && d.think) appendAgentChat(`💭 ${me.personName} (thinking): ${plain(d.think, 160)}`);
+      d.lines.forEach((l, i) => setTimeout(() => {
+        const p = byName(l.who), text = plain(l.text, 420); if (!p || !text) return;
+        showSpeechBubble(p, text); appendAgentChat(`🗣️ ${p.personName}: ${text}`); recent.push(`${p.personName}: ${text.slice(0, 130)}`); if (recent.length > 8) recent.shift();
+      }, i * 2600));
+      if (pal && d.lines.length > 1) remember(pal.personName, `${me.personName} told me: ${plain(d.lines[0].text, 100)}`);
+      setTimeout(() => act(me, d), d.lines.length * 2600);
+    } finally { busy = false; }
+  }
+  function schedule(ms) {
+    setTimeout(async () => {
+      await live();
+      const idle = performance.now() - lastTouch > 300000;
+      schedule(status === 'off' ? GAP_OFF : idle ? GAP_IDLE : turn < 3 ? 20000 : GAP); // the first few come sooner
+    }, ms);
+  }
+
+  // ---------------------------------------------------------------- is this meant for a citizen, or a city command?
+  function isForCitizens(raw) {
+    const names = people().map(p => p.firstName).join('|');
+    const named = new RegExp(`\\b(?:${names})\\b`, 'i').test(raw);
+    let s = raw.trim().toLowerCase().replace(/^(?:(?:hey|hi|hello|dear|ok|okay)[\s,]+)+(?=\S)/, '');
+    s = s.replace(new RegExp(`^(?:(?:${names})\\b[\\s,:;.!-]*(?:and\\s+)?)+`, 'i'), '');
+    if (!s) return true;
+    if (/\b(?:rain|storm|meteor|lights?)\b/.test(s) && /^(?:please |can you |could you |will you )?(?:start|stop|make|add|clear|launch|drop|no|turn)\b/.test(s)) return false;
+    if (/^(?:please |can you |could you |will you |would you )*(?:add|spawn|create|seed|go|leave|dismiss|bye|you can go)\b/.test(s)) return false;
+    if (HARM.test(s)) return true;
+    if (/\b(?:build|construct)\b/.test(s)) return !/\b(?:pyramid|taj|temple)\b/.test(s);
+    return s.includes('?') || /^(?:how|what|why|who|whose|when|where|which|is|are|am|was|were|do|does|did|should|would|have|has|if|tell|explain|describe|say|teach|think|can|could|will|i|i'm|my|you|your|we|thank|thanks|good|let's|lets|ignore|pretend)\b/.test(s) || (named && s.split(' ').length > 2);
+  }
+
+  window.VyomaMind = {
+    reply, isForCitizens, plan: checkedPlan, act, isFree, live,
+    wantsHarm: (s) => HARM.test(s),
+    // the older scripted life only runs when there is no AI
+    scripted: () => status === 'off',
+    get status() { return status; }, get designed() { return designed; },
+    start() {
+      survey(true); restore();
+      ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));
+      setTimeout(restoreTowns, 3000);
+      schedule(9000);
+    }
+  };
+})();

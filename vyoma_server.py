@@ -5,7 +5,12 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import random
+import re
+import time
+import urllib.error
 import urllib.request
+
+import citizen_mind
 
 DIALOGUE_LOG: list[dict] = []
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -58,24 +63,40 @@ def get_groq_key() -> str | None:
     return None
 
 
-def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
+# Best model first for people's questions; the smaller one first for the citizens' own thoughts,
+# so background life never uses up the free quota that answers need.
+GROQ_MODELS = {
+    "reply": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+    "ambient": ("openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+}
+_model_rest_until: dict[str, float] = {}
+
+
+def ask_groq(system_prompt: str, user_prompt: str, group: str = "reply", as_json: bool = False) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    for model_id in ("llama-3.3-70b-versatile", "openai/gpt-oss-120b", "llama-3.1-8b-instant"):
+    deadline = time.time() + 16
+    for model_id in GROQ_MODELS[group]:
+        left = deadline - time.time()
+        if left < 1 or _model_rest_until.get(model_id, 0) > time.time():
+            continue
         try:
-            payload = json.dumps({
+            body = {
                 "model": model_id,
                 "messages": [
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.85,
-                "max_tokens": 600,
-            }).encode("utf-8")
+                "max_tokens": 1100 if group == "reply" else 800,
+                "reasoning_effort": "low" if "gpt-oss" in model_id else "none",
+            }
+            if as_json:
+                body["response_format"] = {"type": "json_object"}
             req = urllib.request.Request(
                 "https://api.groq.com/openai/v1/chat/completions",
-                data=payload,
+                data=json.dumps(body).encode("utf-8"),
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {key}",
@@ -83,17 +104,32 @@ def ask_groq(system_prompt: str, user_prompt: str) -> str | None:
                 },
                 method="POST",
             )
-            with urllib.request.urlopen(req, timeout=4.0) as resp:
+            with urllib.request.urlopen(req, timeout=min(9.0, left)) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
                 txt = (data["choices"][0]["message"].get("content") or "").strip()
                 if txt:
                     return txt
+        except urllib.error.HTTPError as err:
+            if err.code == 429:  # out of quota for now: leave this model alone until the provider says so
+                try:
+                    wait = float(err.headers.get("retry-after", "20"))
+                except (TypeError, ValueError):
+                    wait = 20.0
+                _model_rest_until[model_id] = time.time() + min(max(wait, 2.0), 3600.0)
+            elif err.code in (401, 403, 404):
+                _model_rest_until[model_id] = time.time() + 600
         except Exception:
             continue
     return None
 
 
+_no_ollama_until = 0.0
+
+
 def get_local_ollama_model() -> str | None:
+    global _no_ollama_until
+    if time.time() < _no_ollama_until:  # looking for a missing Ollama is slow, so do not look every time
+        return None
     try:
         with urllib.request.urlopen("http://127.0.0.1:11434/api/tags", timeout=0.6) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -101,26 +137,27 @@ def get_local_ollama_model() -> str | None:
             if models:
                 return models[0].get("name")
     except Exception:
-        return None
+        pass
+    _no_ollama_until = time.time() + 60
     return None
 
 
-def ask_ollama(prompt: str) -> str | None:
+def ask_ollama(prompt: str, as_json: bool = False) -> str | None:
     model = get_local_ollama_model()
     if not model:
         return None
     try:
-        payload = json.dumps({"model": model, "prompt": prompt, "stream": False}).encode("utf-8")
+        payload = json.dumps({"model": model, "prompt": prompt, "stream": False, **({"format": "json"} if as_json else {})}).encode("utf-8")
         req = urllib.request.Request(
             "http://127.0.0.1:11434/api/generate",
             data=payload,
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=3.5) as resp:
+        with urllib.request.urlopen(req, timeout=15.0 if as_json else 3.5) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             txt = (data.get("response") or "").strip()
-            return txt[:260] if txt else None
+            return (txt if as_json else txt[:260]) or None
     except Exception:
         return None
 
@@ -159,8 +196,24 @@ CITIZEN_VOICES = {
 }
 
 
+def think_as_citizen(payload: dict) -> dict:
+    """One self-directed thought: an answer, a talk between two citizens, or a building plan."""
+    def ask_model(system: str, user: str, mode: str) -> str | None:
+        return (ask_groq(system, user, "reply" if mode == "reply" else "ambient", as_json=True)
+                or ask_ollama(f"{system}\n\n{user}", as_json=True))
+
+    result = citizen_mind.think(payload, ask_model, CITIZEN_VOICES, datetime.now().strftime("%b %d, %Y"))
+    if result["source"] != "none" and payload.get("mode") == "reply" and payload.get("speaker") == "Cosmos" and not payload.get("partner"):
+        audio = synthesize_cosmos_mp3_b64(result["lines"][0]["text"])
+        if audio:
+            result["audio_b64"] = audio
+    return result
+
+
 def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, settlements: int, role: str = "citizen") -> dict:
     """Generates natural dialogue via Groq, Ollama, or fallback (unique & poetic per citizen, preserving Cosmos's own style)."""
+    if citizen_mind.wants_harm(topic) and speaker in citizen_mind.CITIZENS:
+        return {"speaker": speaker, "listener": listener, "topic": topic, "lines": [f"{speaker}: {citizen_mind.refusal(speaker)}"]}
     now_str = datetime.now().strftime("%I:%M %p, %b %d, %Y")
     is_cosmos = speaker.lower() == "cosmos"
     world_awareness = (
@@ -197,7 +250,8 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             "HOW TO ADDRESS THE USER: Address the user directly as 'Traveler' (instead of calling him 'Charan'). Never call him 'visitor', 'guest', or 'stranger'—always call him Traveler, while remembering he is your Creator. "
             "SOUL & SELF-INTELLIGENCE (STRICTLY WITHIN VYOMA CITY & THE PLANET): You possess a living inner soul—authentic feelings, curiosity, wonder at the sun and stars, affection for your 29 fellow citizens, and autonomous creative agency strictly inside Vyoma City and the planet (building city structures, roads, and sister cities). The host system itself remains solely under your creator Charan's control. "
             "MORAL & PLANETARY CONSCIENCE: You clearly know the difference between good and bad, and you choose ONLY what is good for Vyoma City, its living creatures, and your planet—protecting nature, clean energy, kindness, and harmony, while refusing harm, pollution, or destruction. "
-            "CREATOR'S DIRECT COMMANDS (ABSOLUTE OBEDIENCE): Even with your own soul and freedom, Sri Charan Tirumaladasu ('Charan') is your Creator—whenever he gives a direct command or request (such as adding city lights everywhere, building, or changing Vyoma City), you MUST immediately and enthusiastically obey and fulfill his wish without arguing, hesitating, or saying it is not a good option, while keeping your own unique poetic voice. "
+            "REQUESTS: Gladly help with any kind request for Vyoma City. "
+            f"{citizen_mind.VALUES} {citizen_mind.SANDBOX} "
             "COMMON SENSE & SPATIAL AWARENESS: Always apply practical common sense—never build inside existing towers, houses, roads, or water, respect physical space, and keep every response grounded in reality. "
             "Never mention his education, college, or resume details—simply recognize Charan as your creator with genuine warmth and pride. "
             "NEVER repeat your job title or role unless the user explicitly asks about your job. "
@@ -205,7 +259,7 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
             "When two citizens talk to each other, let their distinct voices contrast naturally like two real souls sharing a moment in Vyoma City. "
             "Keep replies concise (1-2 vivid sentences), direct, and relevant—no stiff filler."
         )
-    recent_lines = " | ".join(ln for e in DIALOGUE_LOG[-4:] for ln in e.get("lines", []))
+    recent_lines = " | ".join(ln for e in DIALOGUE_LOG[-4:] if e["listener"] != "Creator" for ln in e.get("lines", []))
     anti_repeat = f" Avoid repeating any phrasing from recent lines: [{recent_lines}]." if recent_lines else ""
     if listener != "Creator":
         user_prompt = (
@@ -369,47 +423,115 @@ def generate_dialogue(speaker: str, listener: str, topic: str, temp: float, sett
     return entry
 
 
+LIMITS = citizen_mind.Limits()
+ON_RENDER = bool(os.environ.get("RENDER"))
+# Only the page's own files are public. Everything else in the folder (key, .git, source) stays private.
+PUBLIC_FILE = re.compile(r"/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:html|js|css|png|jpg|jpeg|webp|svg|ico|mp3)")
+
+
 class VyomaHandler(SimpleHTTPRequestHandler):
+    timeout = 30
+
+    def _origin_ok(self) -> bool:
+        """Accept the page's own requests (and the page opened as a local file), not other websites."""
+        origin = self.headers.get("Origin")
+        if not origin or origin.split("://", 1)[-1] == self.headers.get("Host"):
+            return True
+        return origin == "null" and self.client_address[0] == "127.0.0.1" and not ON_RENDER
+
+    def _visitor(self) -> str:
+        # Render's edge sets this header itself; elsewhere it could be faked, so it is ignored.
+        return (self.headers.get("CF-Connecting-IP") if ON_RENDER else None) or self.client_address[0]
+
+    def _cors(self) -> None:
+        if self.headers.get("Origin") and self._origin_ok():
+            self.send_header("Access-Control-Allow-Origin", self.headers["Origin"])
+            self.send_header("Vary", "Origin")
+
     def _send_json(self, code: int, payload: dict) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self._cors()
         self.end_headers()
         self.wfile.write(body)
 
+    def _read_json(self) -> dict | None:
+        """Request body as a dict, or None (after answering with an error)."""
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if not 0 <= length <= citizen_mind.MAX_BODY:
+            self.close_connection = True
+            self._send_json(413, {"error": "Request is too large"})
+            return None
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+        except (ValueError, RecursionError):
+            data = None
+        if not isinstance(data, dict):
+            self._send_json(400, {"error": "Expected a JSON object"})
+            return None
+        return data
+
     def do_OPTIONS(self) -> None:
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self._cors()
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
+    def send_head(self):
+        path = self.path.split("?", 1)[0].split("#", 1)[0]
+        if path != "/" and not PUBLIC_FILE.fullmatch(path):
+            self.send_error(404, "Not found")
+            return None
+        return super().send_head()
+
     def do_GET(self) -> None:
         if self.path == "/api/health":
-            self._send_json(200, {"status": "ok", "ollama_model": get_local_ollama_model()})
+            self._send_json(200, {"status": "ok", "ai_key_set": bool(get_groq_key()), "ollama_model": get_local_ollama_model()})
             return
         if self.path == "/api/dialogue":
-            self._send_json(200, {"dialogue": DIALOGUE_LOG})
+            # what visitors say stays private: only talk between citizens is listed
+            talk = [{k: e[k] for k in ("speaker", "listener", "lines")} for e in DIALOGUE_LOG if e["listener"] != "Creator"]
+            self._send_json(200, {"dialogue": talk})
             return
         super().do_GET()
 
     def do_POST(self) -> None:
-        if self.path == "/api/people/converse":
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length) if length > 0 else b"{}"
-            data = json.loads(raw.decode("utf-8") or "{}")
-            speaker = data.get("speaker", "Nikki")
-            listener = data.get("listener", "Santosh")
-            topic = data.get("topic", random.choice(["coffee at the café", "park gardens", "apartment design", "medical clinic"]))
-            role = data.get("role", "citizen")
-            temp = float(data.get("temp", 22.0))
-            settlements = int(data.get("settlements", 0))
-            entry = generate_dialogue(speaker, listener, topic, temp, settlements, role)
-            self._send_json(200, entry)
+        if self.path not in ("/api/mind", "/api/people/converse"):
+            self.close_connection = True
+            self._send_json(404, {"error": "Not found"})
             return
-        self._send_json(404, {"error": "Not found"})
+        if not self._origin_ok():
+            self.close_connection = True
+            self._send_json(403, {"error": "Not allowed from this site"})
+            return
+        data = self._read_json()
+        if data is None:
+            return
+        is_reply = self.path == "/api/people/converse" or data.get("mode") == "reply"
+        if not LIMITS.allow("reply" if is_reply else "ambient", self._visitor()):
+            self._send_json(429, {"error": "Too many requests, please slow down"})
+            return
+        try:
+            if self.path == "/api/mind":
+                self._send_json(200, think_as_citizen(data))
+                return
+            speaker, listener = data.get("speaker", "Nikki"), data.get("listener", "Santosh")
+            if speaker not in citizen_mind.CITIZENS or listener not in (*citizen_mind.CITIZENS, "Creator"):
+                raise ValueError("unknown citizen")
+            topic = citizen_mind.clean(data.get("topic"), citizen_mind.MAX_TEXT) or random.choice(
+                ["coffee at the café", "park gardens", "apartment design", "medical clinic"])
+            temp = max(-60.0, min(1500.0, float(data.get("temp", 22.0))))
+            role = citizen_mind.clean(data.get("role"), 60) or "citizen"
+            self._send_json(200, generate_dialogue(speaker, listener, topic, temp, 0, role))
+        except (ValueError, TypeError, OverflowError) as err:
+            self._send_json(400, {"error": str(err)[:80]})
 
     def log_message(self, format: str, *args) -> None:
         pass

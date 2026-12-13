@@ -15,6 +15,10 @@ An interactive 3D living-city & planetary simulation built with **Three.js** and
   - **Main Chat (`#chatHistory`):** Direct conversations with individual or paired citizens (side-by-side formation) via Groq (`openai/gpt-oss-120b`), local Ollama fallback, and Cosmos's `en-US-AriaNeural` Edge-TTS voice.
   - **Agent-to-Agent Chat (`#agentChatter`):** Dedicated live feed for citizen-to-citizen conversations across varied topics.
 
+- **Self-Thinking Citizens (`mind.js`, `citizen_mind.py`):** With an AI key set, citizens answer any question, talk to each other, and decide for themselves what to build in Vyoma, while living through their own working day. New towns (with the creator's statue and protected nature) come only when the population grows: one per 10 citizens beyond 31. They refuse harmful requests and can only act inside Vyoma. This is AI reasoning in character, not consciousness; without a key they use simple scripted lines, shown as "simple mode". They walk over to you only when called by name.
+
+**On Render:** set `GROQ_API_KEY` under the service's *Environment* page. `/api/health` shows `"ai_key_set": true` once it works.
+
 ## Quick Start
 1. Set your Groq API key (optional, for LLM-powered dialogue):
    ```powershell

@@ -6,6 +6,7 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="graphics.js?v=5"></script>
+  <script src="mind.js?v=6"></script>
   <style>
     :root {
       --bg: #050811;
@@ -216,7 +217,7 @@
 
     <!-- 1b. Agent-to-Agent Live Chatter (Separate Box) -->
     <div class="section">
-      <div class="section-title">Agent-to-Agent Conversations</div>
+      <div class="section-title">Agent-to-Agent Conversations <span id="mindStatus" style="float:right;text-transform:none;letter-spacing:0;font-weight:600;"></span></div>
       <div style="position:relative;">
         <div id="agentChatter">
           <div class="chat-msg bot">Citizens &amp; Cosmos will chat here with each other...</div>
@@ -2038,7 +2039,11 @@
             const nowH = new Date().getHours() + new Date().getMinutes() / 60;
             const isDaytime = nowH >= 6.0 && nowH < 18.5;
             const spots = window._cityExploreSpots || [];
-            const phase = Math.floor((year + i * 70) / 360) % (isDaytime ? 3 : 2);
+            let phase = Math.floor((year + i * 70) / 360) % (isDaytime ? 3 : 2);
+            if (o.mindTrip) { // somewhere this citizen decided to go
+              if (performance.now() > o.mindTrip.until) o.mindTrip = null;
+              else { wp = [o.mindTrip.x, o.mindTrip.z, o.mindTrip.act]; phase = 0; }
+            }
             o.roamRoofY = null;
             o.inVehicle = false;
             if (phase === 0 || (phase === 1 && spots.length > 0)) {
@@ -2067,7 +2072,7 @@
                 o.x += (wdx / wd) * 0.055;
                 o.z += (wdz / wd) * 0.055;
                 o.worldMesh.rotation.y = Math.atan2(wdx, wdz);
-                o.currentActivity = `Heading to ${act.replace('Working inside ', '').replace('Working at ', '')}`;
+                o.currentActivity = o.mindTrip ? `On the way: ${act}` : `Heading to ${act.replace('Working inside ', '').replace('Working at ', '')}`;
               } else {
                 o.currentActivity = act;
               }
@@ -2236,7 +2241,8 @@
       const people = organisms.filter(o => o.stage >= 4);
       const nowPerf = performance.now();
       if (!window._lastAutoConverseMs) window._lastAutoConverseMs = 0;
-      if (!window._converseInFlight && people.length >= 2 && (year === 15 || (year % 240 === 0 && nowPerf - window._lastAutoConverseMs > 25000))) {
+      const scripted = !window.VyomaMind || window.VyomaMind.scripted(); // the citizens' own thoughts live in mind.js
+      if (scripted && !window._converseInFlight && people.length >= 2 && (year === 15 || (year % 240 === 0 && nowPerf - window._lastAutoConverseMs > 25000))) {
         window._lastAutoConverseMs = nowPerf;
         window._converseInFlight = true;
         const cosmos = people.find(p => p.personName === 'Cosmos');
@@ -2291,17 +2297,19 @@
         if (typeof tx === 'number' && typeof tz === 'number' && localHeight(tx, tz) < 0.05) return { good: false, reason: 'protects water & aquatic life' };
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
-      window.buildAutonomousPlanetCity = function(agent) {
+      window.buildAutonomousPlanetCity = function(agent, chosenName, nature, savedDir) {
+        // Vyoma is enough for 31 citizens: one new city for every 10 people beyond that
+        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 31) / 10)) return null;
         if (window._autoPlanetCities.length >= 16) return null;
         const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
-        let dir = null;
-        for (let t = 0; t < 40; t++) {
+        let dir = savedDir ? new THREE.Vector3(...savedDir).normalize() : null;
+        for (let t = 0; t < 40 && !dir; t++) {
           const cand = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
           const tooClose = cand.distanceTo(bestLandDir) < 0.45 || window._autoPlanetCities.some(c => cand.distanceTo(c.dir) < 0.42);
-          if (!tooClose && planetHeight(cand) > 0.04) { dir = cand; break; }
+          if (!tooClose && elevationAt(cand.x, cand.y, cand.z) - 0.18 > 0.04) { dir = cand; break; }
         }
         if (!dir) return null;
-        const cName = CITY_NAMES[window._autoPlanetCities.length % CITY_NAMES.length];
+        const cName = chosenName || CITY_NAMES[window._autoPlanetCities.length % CITY_NAMES.length];
         const cityCluster = new THREE.Group();
         const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22, emissive: 0xca8a04, emissiveIntensity: 0.28 });
         const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4 }));
@@ -2317,19 +2325,33 @@
           tw.position.set(Math.cos(ang) * 0.14, 0.06, Math.sin(ang) * 0.14);
           cityCluster.add(tw);
         }
+        // Every town keeps a green belt of trees around the Creator's statue, plus its own way of protecting nature
+        const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0x3f8f4a, roughness: 0.95 }));
+        belt.position.y = 0.005; cityCluster.add(belt);
+        const treeMat = new THREE.MeshStandardMaterial({ color: nature === 'gardens' ? 0xf472b6 : 0x166534, roughness: 0.9 }), treeGeo = new THREE.ConeGeometry(0.022, 0.07, 6);
+        const treeN = nature === 'forest' || nature === 'wildlife' ? 14 : 8;
+        for (let t = 0; t < treeN; t++) {
+          const ta = ((t + 0.5) / treeN) * Math.PI * 2, tree = new THREE.Mesh(treeGeo, treeMat);
+          tree.position.set(Math.cos(ta) * 0.23, 0.05, Math.sin(ta) * 0.23); cityCluster.add(tree);
+        }
+        if (nature === 'lake' || nature === 'solar') {
+          const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.012, 14), new THREE.MeshStandardMaterial({ color: nature === 'lake' ? 0x38bdf8 : 0x1d4ed8, roughness: 0.15, metalness: 0.4 }));
+          spot.position.set(0.13, 0.02, 0.13); cityCluster.add(spot);
+        }
         const cCanvas = document.createElement('canvas'); cCanvas.width = 256; cCanvas.height = 56;
         const cCtx = cCanvas.getContext('2d');
         cCtx.fillStyle = 'rgba(15,23,42,0.82)'; cCtx.fillRect(10, 8, 236, 40);
         cCtx.fillStyle = '#7dd3fc'; cCtx.font = 'bold 24px sans-serif'; cCtx.textAlign = 'center';
         cCtx.fillText(cName, 128, 36);
         const cLbl = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cCanvas), transparent: true }));
-        cLbl.scale.set(1.15, 0.28, 1); cLbl.position.set(0, 0.44, 0);
+        cLbl.scale.set(1.15, 0.28, 1); cLbl.position.set(0, 0.3, 0); cLbl.center.set(0.5, -0.9); // name floats above, so the statue stays visible
         cityCluster.add(cLbl);
         cityCluster.position.copy(dir.clone().multiplyScalar(PLANET_R + 0.36));
         cityCluster.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         planetMesh.add(cityCluster);
-        window._autoPlanetCities.push({ name: cName, dir });
+        window._autoPlanetCities.push({ name: cName, dir, builder: agent ? agent.personName : '' });
         settlements.push(cityCluster);
+        if (savedDir) return cName; // came back from an earlier visit
         const who = agent ? agent.personName : 'Santosh';
         appendAgentChat(`🌍 ${who}: Founded ${cName} on the planet with Creator's golden statue at its heart.`);
         if (agent) showSpeechBubble(agent, `Founded ${cName} on the planet!`);
@@ -2401,7 +2423,7 @@
         appendAgentChat(`🏗️ ${who}: Built a ${label} in Vyoma City!`);
         return { x: bx, z: bz, label, builder: who };
       };
-      if (people.length >= 2 && year >= 120 && nowPerf - window._lastAutoBuildMs > 12000) {
+      if (scripted && people.length >= 2 && year >= 120 && nowPerf - window._lastAutoBuildMs > 12000) {
         window._lastAutoBuildMs = nowPerf;
         const builders = people.filter(p => /architect|planner|builder|designer|mayor|solar|transit|energy|innovator|historian/i.test(p.task));
         const agent = (builders.length ? builders : people)[Math.floor(Math.random() * (builders.length || people.length))];
@@ -2414,7 +2436,7 @@
 
       // Living Soul & Inner Reflections (autonomous emotional awareness & friendship moments)
       if (!window._lastSoulMs) window._lastSoulMs = 0;
-      if (people.length >= 2 && (year === 95 || (year % 210 === 0 && nowPerf - window._lastSoulMs > 4500))) {
+      if (scripted && people.length >= 2 && (year === 95 || (year % 210 === 0 && nowPerf - window._lastSoulMs > 4500))) {
         window._lastSoulMs = nowPerf;
         const soulAgent = people[Math.floor(Math.random() * people.length)];
         if (!soulAgent.soul) soulAgent.soul = { awe: 0.82, empathy: 0.86, reflections: [] };
@@ -2801,7 +2823,6 @@
     function speakAsHuman(text, speakerObj = null, queue = false, audioB64 = null) {
       appendChat(`🧑 ${text}`, 'bot');
       if (speakerObj) {
-        speakerObj.stayWithCreator = true;
         showSpeechBubble(speakerObj, text);
       }
       if (audioB64) {
@@ -2896,125 +2917,11 @@
       appendChat(`🌍 Flying to ${label} on the planet! Drag mouse to orbit or click again to visit the next city.`, 'bot');
     }
 
-    function executeCommand(raw) {
-      const cmd = raw.toLowerCase().trim();
-      if (!cmd) return;
-      appendChat(raw, 'user');
-      const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
-
-      if (awaitingSpeciesTraits) {
-        awaitingSpeciesTraits = false;
-        if (planetTemp > 100) setGeoPhase('oceans');
-        const countMatch = cmd.match(/\b(\d+)\b/);
-        const count = countMatch ? Math.min(30, Math.max(1, Number(countMatch[1]))) : 8;
-        const colorMap = { red: 0xef4444, blue: 0x38bdf8, green: 0x22c55e, gold: 0xfacc15, yellow: 0xfacc15, purple: 0xa855f7, orange: 0xf97316 };
-        const colKey = Object.keys(colorMap).find(c => cmd.includes(c));
-        const isHuman = cmd.includes('human') || cmd.includes('intel') || cmd.includes('speak');
-        const stage = isHuman ? 4 : (cmd.includes('fish') ? 2 : 3);
-        const name = isHuman ? 'Human' : (cmd.includes('plant') ? 'Plant' : (cmd.includes('dino') ? 'Dinosaur' : 'SurfaceLife'));
-        for (let i = 0; i < count; i++) spawnOrganism({ stage, species: name, color: colKey ? colorMap[colKey] : null });
-        recolorPlanet(planetTemp);
-        appendChat(`✓ Created ${count} ${colKey ? colKey + ' ' : ''}${name} right in front of you!`, 'bot');
-        updateTelemetry();
-        return;
-      }
-
-      if (cmd === 'go' || cmd.includes('you can go') || cmd.includes('leave') || cmd.includes('dismiss') || cmd.includes('bye')) {
-        organisms.forEach(o => { o.stayWithCreator = false; });
-        appendChat('✓ Citizens returned to their daily tasks in Vyoma City.', 'bot');
-        return;
-      }
-      if (cmd.includes('meteor') || cmd.includes('impact')) {
-        if (viewMode === 'space' || viewMode === 'orbit') setViewMode('surface');
-        launchSurfaceMeteor();
-        return;
-      }
-      if (cmd.includes('spark')) { triggerSpark(); return; }
-      if (cmd.includes('mountain')) { setViewMode('mountain'); appendChat('Perched on the Mountain Peak overlooking Vyoma City!', 'bot'); return; }
-      if (!isAsk && /\b(rain|storm)\b/i.test(cmd)) {
-        globalRainOverride = /\b(stop|clear|no)\b/i.test(cmd) ? false : true;
-        appendChat(globalRainOverride ? '🌧️ Global rain enabled — raining across the entire planet and inside Vyoma City!' : '☀️ Cleared the rain across the planet!', 'bot');
-        return;
-      }
-      if (cmd.includes('surface') && (cmd.includes('life') || cmd.includes('add') || cmd.includes('create') || cmd.includes('spawn'))) {
-        setViewMode('surface');
-        awaitingSpeciesTraits = true;
-        appendChat('Landed on Surface! What characteristics do you want for this surface life? (e.g. "8 fast green herbivores" or "6 intelligent humans")', 'bot');
-        return;
-      }
-      if (cmd.includes('surface') || cmd.includes('land')) { setViewMode('surface'); appendChat('Landed on Surface!', 'bot'); return; }
-      if (cmd.includes('micro')) { document.getElementById('btnMicro').click(); return; }
-      if (cmd.includes('ocean') || cmd.includes('water')) { setGeoPhase('oceans'); appendChat('Oceans formed at 22°C!', 'bot'); return; }
-      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird|rabbit|duck|fox|peacock|wolf|bear|tiger|lion|cheetah|elephant|giraffe|zebra|rhino|rhinoceros|goat|leopard|crocodile|hippo|hippopotamus|hawk|eagle|butterfly|fish|koi|turtle|shark|whale|dolphin)\b/i);
-      if (/\b(city lights|lights everywhere|add.*lights|illuminate|brighten)\b/i.test(cmd)) {
-        const bulbMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-        const poleMatExtra = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
-        const poolMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
-        for (let a = 0; a < 12; a++) {
-          const ang = (a / 12) * Math.PI * 2;
-          const r = 16 + (a % 2) * 5;
-          const lx = Math.cos(ang) * r, lz = -6 + Math.sin(ang) * r;
-          const lg = new THREE.Group();
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.2, 6), poleMatExtra); pole.position.y = 1.1;
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), bulbMatExtra); bulb.position.y = 2.24;
-          const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 10), poolMatExtra); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.07;
-          lg.add(pole, bulb, pool);
-          lg.position.set(lx, Math.max(0.06, localHeight(lx, lz)), lz);
-          localLifeGroup.add(lg);
-        }
-        appendChat('💡 Obeying your command, Creator! Illuminated every avenue, park, and outer ring of Vyoma City with new lights.', 'bot');
-        return;
-      }
-      if (animalMatch && /(create|add|spawn|make|new)/i.test(cmd)) {
-        const kind = animalMatch[1].toLowerCase();
-        const cntMatch = cmd.match(/\b(\d+)\b/);
-        const cnt = cntMatch ? Math.min(10, Math.max(1, Number(cntMatch[1]))) : 1;
-        const def = ANIMAL_DEFS.find(a => a.kind.toLowerCase() === kind) || ANIMAL_DEFS[0];
-        for (let i = 0; i < cnt; i++) {
-          const sx = walkX - Math.sin(walkYaw) * 2.5 + (i - (cnt - 1) / 2) * 0.7;
-          const sz = walkZ - Math.cos(walkYaw) * 2.5;
-          spawnAnimal(def, sx, sz);
-        }
-        appendChat(`✓ Created ${cnt} ${def.kind}${cnt > 1 ? 's' : ''} right in front of you!`, 'bot');
-        return;
-      }
-      if (!isAsk && cmd.includes('fish')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 2, species: 'Fish' }); appendChat('Spawned 10 Fish underwater!', 'bot'); }
-      else if (!isAsk && (cmd.includes('dino') || (cmd.includes('animal') && /\b(spawn|create|add|make)\b/i.test(cmd)))) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 8; i++) spawnOrganism({ stage: 3, species: 'Dinosaur' }); recolorPlanet(planetTemp); appendChat('Spawned 8 Dinosaurs on land!', 'bot'); }
-      else if (!isAsk && (cmd.includes('plant') || cmd.includes('tree')) && /\b(spawn|create|add|seed|plant|make)\b/i.test(cmd)) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 3, species: 'Plant', color: 0x22c55e }); recolorPlanet(planetTemp); appendChat('Seeded plants — land is now turning green!', 'bot'); }
-      else if (cmd.includes('pyramid')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('pyramid', walkX - 3, walkZ - 5); appendChat('Built a 3D Pyramid on the surface!', 'bot'); }
-      else if (cmd.includes('taj')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('taj', walkX + 3, walkZ - 6); appendChat('Built the 3D Taj Mahal on the surface!', 'bot'); }
-      else if (cmd.includes('temple')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('temple', walkX, walkZ - 5); appendChat('Built a 3D Temple on the surface!', 'bot'); }
-      else if (!organisms.some(o => o.stage >= 4) && (cmd.includes('human') || cmd.includes('earth') || cmd.includes('city') || cmd.includes('building') || cmd.includes('people') || cmd.includes('agent'))) {
-        if (planetTemp > 100) setGeoPhase('oceans');
-        setViewMode('surface');
-        for (let i = 0; i < 10; i++) spawnOrganism({ stage: 4, species: 'Human' });
-        buildTown(walkX, walkZ - 6);
-        buildMonument('pyramid', walkX - 7, walkZ - 8);
-        buildMonument('taj', walkX + 7, walkZ - 8);
-        recolorPlanet(planetTemp);
-        speakAsHuman('Greetings, Creator! Our Earth town, buildings, and agents are active and conversing via REST API.');
-      }
-      else if (cmd.includes('microbe') || cmd.includes('cell')) { triggerSpark(); }
-      else if (organisms.some(o => o.stage >= 4)) {
+    async function converseWithCitizens(raw, cmd) {
         const people = organisms.filter(o => o.stage >= 4);
-        const mentioned = people.filter(p => cmd.includes(p.firstName.toLowerCase()));
+        const mentioned = people.filter(p => new RegExp(`\\b${p.firstName.toLowerCase()}\\b`).test(cmd));
         const activeGroup = people.filter(p => p.stayWithCreator);
         const cmdAgent = mentioned[0] || activeGroup[0] || people.find(p => /architect|planner|builder|designer/i.test(p.task)) || people[0];
-        if (/\b(build|construct|make|create|found)\b.*\b(city|town|settlement)\b/i.test(cmd) && typeof window.buildAutonomousPlanetCity === 'function') {
-          const newCityName = window.buildAutonomousPlanetCity(cmdAgent);
-          if (newCityName) {
-            speakAsHuman(`${cmdAgent.personName}: Obeying your command immediately, Traveler! Constructed ${newCityName} on the planet with your golden statue at its heart.`, cmdAgent);
-            return;
-          }
-        }
-        if (/\b(build|construct|make|create|add)\b.*\b(building|tower|house|villa|road|street|boulevard)\b/i.test(cmd) && typeof window.buildAutonomousCityStructure === 'function') {
-          const kindIdx = /\b(road|street|boulevard)\b/i.test(cmd) ? 2 : (/\b(house|villa)\b/i.test(cmd) ? 1 : 0);
-          const built = window.buildAutonomousCityStructure(cmdAgent, kindIdx);
-          if (built) {
-            speakAsHuman(`${cmdAgent.personName}: Right away, Traveler! Constructed a new ${built.label} in Vyoma City on a clear plot.`, cmdAgent);
-            return;
-          }
-        }
         const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
         const CREATOR_PROFILE = {
           name: 'Sri Charan Tirumaladasu',
@@ -3190,12 +3097,41 @@
           });
         }
         const nearbyGroup = people.filter(p => p.stayWithCreator);
+        const nearest = [...people].sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ))[0];
+        const wantsBuild = /\b(build|construct)\b/i.test(cmd);
         const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
         const group = mentioned.length >= 2 ? mentioned : (mentioned.length === 0 && nearbyGroup.length >= 2 ? nearbyGroup : null);
+        const target = group ? group[0] : (mentioned[0] || nearbyGroup[0] || (wantsBuild ? cmdAgent : nearest));
+        // Citizens walk over only when called by name; otherwise they answer from where they are
+        (group || [target]).forEach(p => { if (mentioned.includes(p)) p.stayWithCreator = true; });
+        // First let them think for themselves; the simple replies below are only for when no AI is available
+        const thought = window.VyomaMind ? await window.VyomaMind.reply(raw, target, group ? group[1] : null) : null;
+        if (thought) {
+          thought.lines.forEach((l, li) => speakAsHuman(`${l.who}: ${l.text}`, people.find(p => p.personName === l.who), li > 0, li === 0 ? thought.audio : null));
+          if (thought.built.length) appendChat(`🏗️ ${target.personName} started building: ${thought.built.join(', ')}. Tap "City Builds" to see it.`, 'bot');
+          return;
+        }
+        if (window.VyomaMind && window.VyomaMind.wantsHarm(raw)) {
+          speakAsHuman(`${target.personName}: I won't help with anything that could hurt people, animals or our planet. Ask me for something kind instead.`, target);
+          return;
+        }
+        if (/\b(build|construct|make|create|found)\b.*\b(city|town|settlement)\b/i.test(cmd) && typeof window.buildAutonomousPlanetCity === 'function') {
+          const newCityName = window.buildAutonomousPlanetCity(cmdAgent);
+          if (newCityName) {
+            speakAsHuman(`${cmdAgent.personName}: Obeying your command immediately, Traveler! Constructed ${newCityName} on the planet with your golden statue at its heart.`, cmdAgent);
+            return;
+          }
+        }
+        if (/\b(build|construct|make|create|add)\b.*\b(building|tower|house|villa|road|street|boulevard)\b/i.test(cmd) && typeof window.buildAutonomousCityStructure === 'function') {
+          const kindIdx = /\b(road|street|boulevard)\b/i.test(cmd) ? 2 : (/\b(house|villa)\b/i.test(cmd) ? 1 : 0);
+          const built = window.buildAutonomousCityStructure(cmdAgent, kindIdx);
+          if (built) {
+            speakAsHuman(`${cmdAgent.personName}: Right away, Traveler! Constructed a new ${built.label} in Vyoma City on a clear plot.`, cmdAgent);
+            return;
+          }
+        }
         if (group) {
           const [p1, p2] = group;
-          p1.stayWithCreator = true;
-          p2.stayWithCreator = true;
           fetch(`${apiBase}/api/people/converse`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -3214,9 +3150,6 @@
           });
           return;
         }
-        const nearest = [...people].sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ))[0];
-        const target = mentioned[0] || nearbyGroup[0] || nearest;
-        target.stayWithCreator = true;
         const ctrl = new AbortController();
         const tid = setTimeout(() => ctrl.abort(), 4500);
         fetch(`${apiBase}/api/people/converse`, {
@@ -3238,7 +3171,113 @@
           speakAsHuman(reply, target, false, d && d.audio_b64 ? d.audio_b64 : null);
         })
         .catch(() => { clearTimeout(tid); speakAsHuman(makeNaturalReply(target, null), target); });
+    }
+
+    function executeCommand(raw) {
+      const cmd = raw.toLowerCase().trim();
+      if (!cmd) return;
+      appendChat(raw, 'user');
+      const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
+
+      if (awaitingSpeciesTraits) {
+        awaitingSpeciesTraits = false;
+        if (planetTemp > 100) setGeoPhase('oceans');
+        const countMatch = cmd.match(/\b(\d+)\b/);
+        const count = countMatch ? Math.min(30, Math.max(1, Number(countMatch[1]))) : 8;
+        const colorMap = { red: 0xef4444, blue: 0x38bdf8, green: 0x22c55e, gold: 0xfacc15, yellow: 0xfacc15, purple: 0xa855f7, orange: 0xf97316 };
+        const colKey = Object.keys(colorMap).find(c => cmd.includes(c));
+        const isHuman = cmd.includes('human') || cmd.includes('intel') || cmd.includes('speak');
+        const stage = isHuman ? 4 : (cmd.includes('fish') ? 2 : 3);
+        const name = isHuman ? 'Human' : (cmd.includes('plant') ? 'Plant' : (cmd.includes('dino') ? 'Dinosaur' : 'SurfaceLife'));
+        for (let i = 0; i < count; i++) spawnOrganism({ stage, species: name, color: colKey ? colorMap[colKey] : null });
+        recolorPlanet(planetTemp);
+        appendChat(`✓ Created ${count} ${colKey ? colKey + ' ' : ''}${name} right in front of you!`, 'bot');
+        updateTelemetry();
+        return;
       }
+
+      if (window.VyomaMind && organisms.some(o => o.stage >= 4) && window.VyomaMind.isForCitizens(raw)) {
+        converseWithCitizens(raw, cmd);
+        updateTelemetry();
+        return;
+      }
+      if (cmd === 'go' || cmd.includes('you can go') || cmd.includes('leave') || cmd.includes('dismiss') || cmd.includes('bye')) {
+        organisms.forEach(o => { o.stayWithCreator = false; });
+        appendChat('✓ Citizens returned to their daily tasks in Vyoma City.', 'bot');
+        return;
+      }
+      if (cmd.includes('meteor') || cmd.includes('impact')) {
+        if (viewMode === 'space' || viewMode === 'orbit') setViewMode('surface');
+        launchSurfaceMeteor();
+        return;
+      }
+      if (cmd.includes('spark')) { triggerSpark(); return; }
+      if (cmd.includes('mountain')) { setViewMode('mountain'); appendChat('Perched on the Mountain Peak overlooking Vyoma City!', 'bot'); return; }
+      if (!isAsk && /\b(rain|storm)\b/i.test(cmd)) {
+        globalRainOverride = /\b(stop|clear|no)\b/i.test(cmd) ? false : true;
+        appendChat(globalRainOverride ? '🌧️ Global rain enabled — raining across the entire planet and inside Vyoma City!' : '☀️ Cleared the rain across the planet!', 'bot');
+        return;
+      }
+      if (cmd.includes('surface') && (cmd.includes('life') || cmd.includes('add') || cmd.includes('create') || cmd.includes('spawn'))) {
+        setViewMode('surface');
+        awaitingSpeciesTraits = true;
+        appendChat('Landed on Surface! What characteristics do you want for this surface life? (e.g. "8 fast green herbivores" or "6 intelligent humans")', 'bot');
+        return;
+      }
+      if (cmd.includes('surface') || cmd.includes('land')) { setViewMode('surface'); appendChat('Landed on Surface!', 'bot'); return; }
+      if (cmd.includes('micro')) { document.getElementById('btnMicro').click(); return; }
+      if (cmd.includes('ocean') || cmd.includes('water')) { setGeoPhase('oceans'); appendChat('Oceans formed at 22°C!', 'bot'); return; }
+      const animalMatch = cmd.match(/\b(cat|dog|cow|sheep|deer|bird|rabbit|duck|fox|peacock|wolf|bear|tiger|lion|cheetah|elephant|giraffe|zebra|rhino|rhinoceros|goat|leopard|crocodile|hippo|hippopotamus|hawk|eagle|butterfly|fish|koi|turtle|shark|whale|dolphin)\b/i);
+      if (/\b(city lights|lights everywhere|add.*lights|illuminate|brighten)\b/i.test(cmd)) {
+        const bulbMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        const poleMatExtra = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 });
+        const poolMatExtra = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.2, side: THREE.DoubleSide });
+        for (let a = 0; a < 12; a++) {
+          const ang = (a / 12) * Math.PI * 2;
+          const r = 16 + (a % 2) * 5;
+          const lx = Math.cos(ang) * r, lz = -6 + Math.sin(ang) * r;
+          const lg = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.06, 2.2, 6), poleMatExtra); pole.position.y = 1.1;
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), bulbMatExtra); bulb.position.y = 2.24;
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(0.95, 10), poolMatExtra); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.07;
+          lg.add(pole, bulb, pool);
+          lg.position.set(lx, Math.max(0.06, localHeight(lx, lz)), lz);
+          localLifeGroup.add(lg);
+        }
+        appendChat('💡 Obeying your command, Creator! Illuminated every avenue, park, and outer ring of Vyoma City with new lights.', 'bot');
+        return;
+      }
+      if (animalMatch && /(create|add|spawn|make|new)/i.test(cmd)) {
+        const kind = animalMatch[1].toLowerCase();
+        const cntMatch = cmd.match(/\b(\d+)\b/);
+        const cnt = cntMatch ? Math.min(10, Math.max(1, Number(cntMatch[1]))) : 1;
+        const def = ANIMAL_DEFS.find(a => a.kind.toLowerCase() === kind) || ANIMAL_DEFS[0];
+        for (let i = 0; i < cnt; i++) {
+          const sx = walkX - Math.sin(walkYaw) * 2.5 + (i - (cnt - 1) / 2) * 0.7;
+          const sz = walkZ - Math.cos(walkYaw) * 2.5;
+          spawnAnimal(def, sx, sz);
+        }
+        appendChat(`✓ Created ${cnt} ${def.kind}${cnt > 1 ? 's' : ''} right in front of you!`, 'bot');
+        return;
+      }
+      if (!isAsk && cmd.includes('fish')) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 2, species: 'Fish' }); appendChat('Spawned 10 Fish underwater!', 'bot'); }
+      else if (!isAsk && (cmd.includes('dino') || (cmd.includes('animal') && /\b(spawn|create|add|make)\b/i.test(cmd)))) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 8; i++) spawnOrganism({ stage: 3, species: 'Dinosaur' }); recolorPlanet(planetTemp); appendChat('Spawned 8 Dinosaurs on land!', 'bot'); }
+      else if (!isAsk && (cmd.includes('plant') || cmd.includes('tree')) && /\b(spawn|create|add|seed|plant|make)\b/i.test(cmd)) { if (planetTemp > 100) setGeoPhase('oceans'); for (let i = 0; i < 10; i++) spawnOrganism({ stage: 3, species: 'Plant', color: 0x22c55e }); recolorPlanet(planetTemp); appendChat('Seeded plants — land is now turning green!', 'bot'); }
+      else if (cmd.includes('pyramid')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('pyramid', walkX - 3, walkZ - 5); appendChat('Built a 3D Pyramid on the surface!', 'bot'); }
+      else if (cmd.includes('taj')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('taj', walkX + 3, walkZ - 6); appendChat('Built the 3D Taj Mahal on the surface!', 'bot'); }
+      else if (cmd.includes('temple')) { if (planetTemp > 100) setGeoPhase('oceans'); buildMonument('temple', walkX, walkZ - 5); appendChat('Built a 3D Temple on the surface!', 'bot'); }
+      else if (!organisms.some(o => o.stage >= 4) && (cmd.includes('human') || cmd.includes('earth') || cmd.includes('city') || cmd.includes('building') || cmd.includes('people') || cmd.includes('agent'))) {
+        if (planetTemp > 100) setGeoPhase('oceans');
+        setViewMode('surface');
+        for (let i = 0; i < 10; i++) spawnOrganism({ stage: 4, species: 'Human' });
+        buildTown(walkX, walkZ - 6);
+        buildMonument('pyramid', walkX - 7, walkZ - 8);
+        buildMonument('taj', walkX + 7, walkZ - 8);
+        recolorPlanet(planetTemp);
+        speakAsHuman('Greetings, Creator! Our Earth town, buildings, and agents are active and conversing via REST API.');
+      }
+      else if (cmd.includes('microbe') || cmd.includes('cell')) { triggerSpark(); }
+      else if (organisms.some(o => o.stage >= 4)) converseWithCitizens(raw, cmd);
       else { appendChat(`Applied "${raw}" to Vyoma.`, 'bot'); }
       updateTelemetry();
     }
@@ -3328,7 +3367,7 @@
         spEl.innerHTML = 'No citizens yet.';
       } else {
         spEl.innerHTML = people
-          .map(p => `<div style="margin-bottom:4px;"><strong style="color:${p.gender === 'female' ? '#f472b6' : '#38bdf8'}">${p.personName}</strong> · <span>${p.task}</span><br><em style="color:#94a3b8">Now: ${p.currentActivity || p.trait}</em></div>`)
+          .map(p => `<div style="margin-bottom:4px;"><strong style="color:${p.gender === 'female' ? '#f472b6' : '#38bdf8'}">${p.personName}</strong> · <span>${p.task}</span><br><em style="color:#94a3b8">Now: ${p.currentActivity || p.trait}${p.mindTask ? ' · ' + p.mindTask : ''}</em></div>`)
           .join('');
       }
     }
@@ -4357,6 +4396,7 @@
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
     });
+    if (window.VyomaMind) window.VyomaMind.start();
     animate();
   </script>
 </body>
