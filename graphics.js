@@ -22,7 +22,12 @@
   if (query === 'reset') note.set({});
   const past = note.get(), auto = query === null || query === 'info' || query === 'reset';
   const tries = auto && past.until > Date.now() ? past.tries || 0 : 0, LITE = tries === 1;
-  const infoBox = (text) => { const d = document.createElement('pre'); d.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;margin:0;padding:10px;white-space:pre-wrap;background:#000d;color:#8f8;font:12px monospace;pointer-events:none'; d.textContent = text; document.body.appendChild(d); return d; };
+  const infoBox = (text) => { // a small tag on the left edge, clear of the controls; tap it for the details
+    const d = document.createElement('div'), tag = document.createElement('span'), more = document.createElement('div');
+    d.style.cssText = 'position:fixed;left:0;top:45%;z-index:9999;max-width:70vw;padding:3px 7px;border-radius:0 6px 6px 0;background:#000a;color:#8f8;font:10px monospace;cursor:pointer'; more.style.cssText = 'display:none;white-space:pre-wrap;margin-top:4px';
+    d.append(tag, more); d.onclick = () => { more.style.display = more.style.display === 'none' ? 'block' : 'none'; };
+    d.say = (t) => { tag.textContent = /^Orig/.test(t) ? 'old look' : 'new look'; more.textContent = t; }; d.say(text); document.body.appendChild(d); return d;
+  };
   if (tries > 1) { if (query === 'info') addEventListener('load', () => infoBox('Original look in use. Reason: ' + (past.why || 'the page closed while starting') + '\n' + navigator.userAgent)); return; }
   let gaveUp = false, settled = !auto;
   const failNote = (why) => note.set({ tries: tries + 1, until: Date.now() + 36e5, why: String(why).slice(0, 600) });
@@ -1620,7 +1625,7 @@
     }
     frame++; if (compiled) govern();
     if (compiled && ++shown === 40) settle(); // running well
-    if (query === 'info' && shown % 30 === 1) { info = info || infoBox(''); info.textContent = `New look${LITE ? ' (light version)' : ''}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`; }
+    if (query === 'info' && shown % 30 === 1) { info = info || infoBox(''); info.say(`New look${LITE ? ' (light version)' : ''}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`); }
     const L = LEVELS[G.level], outdoor = (viewMode === 'surface' || viewMode === 'mountain') && !microActive;
     if (frame % 20 === 1) { if (bakedLife && localLifeGroup.children.length === 0) { people.length = animals.length = 0; } dressNew(); }
     renderer.getSize(_sz);
