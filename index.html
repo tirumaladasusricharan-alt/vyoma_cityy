@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="graphics.js?v=5"></script>
-  <script src="mind.js?v=7"></script>
+  <script src="graphics.js?v=6"></script>
+  <script src="mind.js?v=8"></script>
   <style>
     :root {
       --bg: #050811;
@@ -251,6 +251,9 @@
         <button onclick="visitSpot(-198, -6, '100km Western Forest')">🌲 West Forest</button>
         <button onclick="visitSpot(-265, -6, 'Golden Western Beach & Ocean')">🏖️ Beach & Sea</button>
       </div>
+      <select id="enterBuild" aria-label="Go inside a building made by citizens" onpointerdown="listCitizenBuildings()" onfocus="listCitizenBuildings()" onchange="enterCitizenBuilding(this.value); this.value='';" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;font-size:13px;">
+        <option value="">🚪 Go inside a citizens' building…</option>
+      </select>
     </div>
 
     <!-- 3. Time-Lapse Controls -->
@@ -2381,7 +2384,11 @@
         const sg = new THREE.Group();
         const kindIdx = typeof forcedKindIdx === 'number' ? forcedKindIdx : (window._autoAgentStructures.length % 3);
         let label = 'Solar Eco-Tower';
-        if (kindIdx === 0) {
+        if (kindIdx < 2 && window.VyomaMind) { // walk-in, like everything else the citizens build
+          label = kindIdx ? 'AI Agent Villa' : 'Solar Eco-Tower';
+          const m = window.VyomaMind.model(kindIdx ? { name: 'Agent Villa', what: 'villa', shape: 'house', roof: 'gable', size: 'small', floors: 1, color: 'cream', accent: 'terracotta' } : { name: 'Solar Eco-Tower', what: 'energy lab', shape: 'tower', roof: 'solar', size: 'small', floors: 3, color: 'slate', accent: 'blue' }, agent ? agent.personName : 'Santosh');
+          sg.add(m); sg.userData.room = m.userData.room;
+        } else if (kindIdx === 0) {
           const hT = 3.2 + Math.random() * 2.2;
           const tower = new THREE.Mesh(new THREE.BoxGeometry(1.5, hT, 1.5), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
           tower.position.y = hT / 2;
@@ -2417,7 +2424,7 @@
         settlements.push(sg);
         if (window._cityBuildingFootprints) window._cityBuildingFootprints.push({ x: bx, z: bz, r: 1.8 });
         const who = agent ? agent.personName : 'Santosh';
-        window._autoAgentStructures.push({ x: bx, z: bz, label, builder: who });
+        window._autoAgentStructures.push({ x: bx, z: bz, label, builder: who, inside: sg.userData.room ? sg.userData.room / 2 : 0 });
         if (agent) {
           agent.tx = bx; agent.tz = bz;
           if (!agent.soul) agent.soul = { awe: 0.85, empathy: 0.88, reflections: [] };
@@ -2883,6 +2890,19 @@
       walkRoofY = null; currentRoofBuilding = null;
       appendChat(`📍 Entered ${label} — look around with mouse or WASD!`, 'bot');
     }
+
+    // Every building the citizens made can be entered: pick one and step through its door
+    function listCitizenBuildings() {
+      const sel = document.getElementById('enterBuild'), list = (window._autoAgentStructures || []).map((b, i) => [b, i]).filter(([b]) => b.inside);
+      if (sel.options.length === list.length + 1) return;
+      while (sel.options.length > 1) sel.remove(1);
+      list.forEach(([b, i]) => sel.add(new Option(`${b.label} · by ${b.builder}`, String(i))));
+    }
+    function enterCitizenBuilding(i) {
+      const b = i === '' ? null : (window._autoAgentStructures || [])[Number(i)];
+      if (b && b.inside) visitSpot(b.x, b.z + b.inside * 0.82, `${b.label}, designed by ${b.builder}`);
+    }
+    setTimeout(listCitizenBuildings, 4000);
 
     let _cityInspectIdx = 0;
     function inspectCityBuild() {

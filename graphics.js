@@ -971,6 +971,7 @@
       const tint = /SALON/i.test(name) ? [.62, .22, .42] : /MALL|TECH|CLINIC/i.test(name) ? [.36, .46, .58] : [.46, .35, .22];
       splat(lampData, b.bx, b.bz + d / 2 + 0.7, 2.6, tint);
     });
+    localLifeGroup.children.forEach((g) => { const r = g.userData.room; if (r) { rect(lampData, 3, g.position.x, g.position.z, r, r, 255); rect(maskData, 0, g.position.x, g.position.z, r + .5, r + .5, 255); splat(lampData, g.position.x, g.position.z + r / 2 + .7, 2.6, [.46, .35, .22]); } });
     const pts = []; localLifeGroup.traverse(o => { if (o.isPointLight) pts.push(o); });
     pts.forEach((p) => { const e = p.getWorldPosition(new THREE.Vector3()); splat(lampData, e.x, e.z, p.distance < 5 ? 2.2 : 4.2, [.7, .5, .28], p.distance < 5 ? 0.9 : 0); p.parent.remove(p); });
     window._cityBuildingFootprints.forEach(f => { if (f.r === 1.8) rect(maskData, 0, f.x, f.z, 2.3, 2.3, 255); });
@@ -1365,7 +1366,9 @@
         collect(g, new THREE.Matrix4(), new Set(), (mesh, mat, parent) => { const d = describe(mesh, sizeOf(mesh.geometry, mat).clone(), (g.position.x * 0.37 + 9) % 1, true); if (d) { b.add(mesh.geometry, mat, d); dead.push([parent, mesh]); } });
         dead.forEach(([p, m]) => p.remove(m));
         if (!b.empty) { const m = new THREE.Mesh(b.geometry(), matCity); m.castShadow = m.receiveShadow = true; g.add(m); }
-        rect(maskData, 0, g.position.x, g.position.z, 2, 2, 255); U.vyMask.value.needsUpdate = true;
+        const room = g.userData.room; // a citizens' building you can walk into: light it like the other rooms
+        rect(maskData, 0, g.position.x, g.position.z, room ? room + .5 : 2, room ? room + .5 : 2, 255); U.vyMask.value.needsUpdate = true;
+        if (room) { rect(lampData, 3, g.position.x, g.position.z, room, room, 255); U.vyLamp.value.needsUpdate = true; }
       }
     }
   }

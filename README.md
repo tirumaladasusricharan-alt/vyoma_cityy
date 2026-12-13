@@ -21,6 +21,7 @@ With an AI key set, all 36 citizens think for themselves (`mind.js` in the brows
 **How they think**
 - **Any question:** they reason out an answer from their own job, past, memories and what is happening in the city.
 - **Their own decisions:** without orders, they choose what to do next: build on free ground in Vyoma, plant and water trees, feed animals, clean the park, check the water or fix lamps.
+- **Walk-in buildings:** everything they build in Vyoma has an open door and a furnished room that suits it, such as a bakery, library, clinic or home. Use "Go inside a citizens' building" in the panel, or just walk in.
 - **Memory:** they remember conversations and what they did today. Memories, buildings and planted trees are saved in your browser.
 - **Right and wrong:** they refuse harmful requests and suggest something kinder. Someone in distress gets care and is pointed to real help.
 - **Limits:** every AI reply is checked, and only a short list of actions inside Vyoma is allowed. Citizens cannot touch files, settings or the server.
