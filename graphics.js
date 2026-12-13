@@ -187,7 +187,7 @@
         vec3 here = modelMatrix[3].xyz, ahead = normalize(modelMatrix[2].xyz);
       #endif
       if (aMisc.w > 0.001) {
-        float ph = dot(here, ahead) * 2.6 / aMisc.w + (q.x * q.z > 0.0 ? 0.0 : 3.14159), t = clamp(1.0 - q.y / aMisc.w, 0.0, 1.0);
+        float ph = dot(here, ahead) * 2.6 / aMisc.w + aFuv.x, t = clamp(1.0 - q.y / aMisc.w, 0.0, 1.0);
         vec2 stride = vec2(sin(ph) * 0.30, max(0.0, cos(ph)) * 0.10) * aMisc.w * t * t;
         #ifdef USE_INSTANCING
           transformed.y += stride.x / length(instanceMatrix[1].xyz); transformed.z -= stride.y / length(instanceMatrix[2].xyz);
@@ -282,6 +282,9 @@
           A *= 0.72 + 0.55 * texture2D(vyNoise, vec2(o.x * 2.0 + o.y, o.z * 8.0)).g; vyE = A * rim * 0.25 * vyHor.rgb; vyBump = fb * 0.25; vyR = 0.7; return;
         } else if (k == ${K.SLICK}) { A *= 0.8 + 0.35 * a1.r; vyR = 0.24; return; }
         A *= (0.70 + 0.58 * a2.g) * (0.86 + 0.28 * a1.r);
+        // single hairs, lying back along the body; they fade out before they could shimmer
+        vec2 hp = vec2(o.z * 3.2 + o.x, (o.y + abs(o.x) * 0.7) * 17.0); float hf = 1.0 - smoothstep(0.02, 0.10, fwidth(hp.y));
+        A *= 1.0 + (texture2D(vyNoise, hp).b - 0.5) * 0.9 * hf; fb = mix(fb, texture2D(vyNrm, hp * vec2(1.0, 0.6)).xy * 2.0 - 1.0, 0.5 * hf);
         vyE = A * rim * 0.55 * vyHor.rgb; vyBump = fb * 0.50;
         return;
       }
@@ -1063,21 +1066,6 @@
   // Living things. The originals are dozens of separate balls and tubes; here the same parts
   // become distance fields that are blended and re-meshed (surface nets) into one smooth skin.
   // ---------------------------------------------------------------------------
-  function fieldPart(geo, m, o) {
-    const P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), a = geo.parameters || {};
-    m.decompose(P, Q, S); const e = new THREE.Matrix4().makeRotationFromQuaternion(Q).elements;
-    const sx = Math.abs(S.x), sy = Math.abs(S.y), sz = Math.abs(S.z);
-    const p = Object.assign({ x: P.x, y: P.y, z: P.z, e: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], yc: 0, sx, sz }, o);
-    if (geo.type === 'SphereGeometry') Object.assign(p, { t: 0, a: a.radius * sx, b: a.radius * sy, c: a.radius * sz });
-    else if (geo.type === 'CylinderGeometry') Object.assign(p, { t: 1, r0: a.radiusBottom, r1: a.radiusTop, hh: a.height * sy / 2 });
-    else if (geo.type === 'ConeGeometry') Object.assign(p, { t: 1, r0: a.radius, r1: 0.04 * a.radius, hh: a.height * sy / 2 });
-    else if (geo.type === 'LatheGeometry') {
-      const q = a.points, y0 = q[0].y, y1 = q[q.length - 1].y, tab = [];
-      for (let i = 0; i <= 24; i++) { const y = y0 + (y1 - y0) * i / 24; let j = 0; while (j < q.length - 2 && q[j + 1].y < y) j++; tab.push(q[j].x + (q[j + 1].x - q[j].x) * Math.min(1, (y - q[j].y) / Math.max(1e-6, q[j + 1].y - q[j].y))); }
-      Object.assign(p, { t: 2, tab, hh: (y1 - y0) * sy / 2, yc: (y0 + y1) * sy / 2 });
-    } else return null;
-    return p;
-  }
   // Hand-placed parts for people: ball (ellipsoid) and limb (tapered tube between two points)
   const ID = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const ball = (slot, x, y, z, a, b, c, cut) => ({ t: 0, slot, x, y, z, a, b, c, e: ID, cut });
@@ -1248,83 +1236,80 @@
   const pool = {}; const shared = (k, f) => pool[k] || (pool[k] = f());
 
   // --- Animals ---------------------------------------------------------------
-  const COAT = { Lion: 0xb98d58, Tiger: 0xc0692a, Cheetah: 0xcfa468, 'Snow Leopard': 0xc4beb2, Giraffe: 0xe0c592, Deer: 0x94633c, Fox: 0xb0602a, Wolf: 0x75716a, Bear: 0x43291a, Elephant: 0x8a837b, Rhinoceros: 0x7d766d, Hippopotamus: 0x75615c, Crocodile: 0x55542f, Sheep: 0xd9cfbd, 'Mountain Goat': 0xd8d1c4, Ostrich: 0x1c1a19, Penguin: 0x15171b, SeaLion: 0x4e3626, Turtle: 0x4d5a30, Shark: 0x5d666d, Dolphin: 0x6c7d8b, Whale: 0x2e3d4c };
-  function coatKind(k) {
-    if (k === 'Tiger') return K.STRIPE; if (k === 'Cheetah' || k === 'Snow Leopard') return K.SPOT; if (k === 'Giraffe') return K.GIRAFFE; if (k === 'Cow') return K.COW;
-    if (/Elephant|Rhino|Hippo|Crocodile/.test(k)) return K.HIDE; if (/Fish|Dolphin|Shark|Whale|SeaLion|Koi|Turtle/.test(k)) return K.SLICK;
-    return /Dog|Cat|Rabbit|Sheep|Deer|Fox|Wolf|Bear|Lion|Goat/.test(k) ? K.FUR : K.FEATHER;
+  // The anatomy comes from animals.js; here the muscles are melted into one skin, the head twice as fine as the body,
+  // and eyes, ears, horns and feathers are set exactly on its surface.
+  const _e = new THREE.Euler(), _q = new THREE.Quaternion();
+  function beastGeometry(o, div, far, withTail) {
+    const all = [...o.body, ...o.head], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], b = new ActorBatch();
+    const grow = (p, r) => [p.x, p.y, p.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v - r); hi[i] = Math.max(hi[i], v + r); });
+    all.forEach(p => grow(p, reach(p) * .8)); const L = all.length ? Math.max(...hi.map((v, i) => v - lo[i])) : .2, h = L / div, kr = Math.max(h * .5, o.k);
+    const thick = (p, h0) => { // nothing may be thinner than the grid can show
+      const r = h0 * .8, q = { ...p }; if (q.t === 0) { q.a = Math.max(q.a, r); q.b = Math.max(q.b, r); q.c = Math.max(q.c, r); } else { const f = Math.max(1, r / (Math.max(q.r0, q.r1) * Math.min(q.sx, q.sz))); q.r0 = Math.max(q.r0 * Math.min(f, 2), r); q.r1 = Math.max(q.r1, r * .8); } return q;
+    };
+    const phase = (x, z) => (o.biped ? x > 0 : x * z > 0) ? 0 : 3.14159, skin = (src, h0, shift) => {
+      if (!src.length) return []; const parts = src.map(p => thick(p, h0)), r = melt(parts, h0, Math.max(h0 * .5, Math.min(o.k, kr)));
+      b.raw(r, K[o.coat], .9, (i, x, y, z, nx, ny) => {
+        const q = i * 4, part = parts[r.top[i]], w = o.belly && !part.leg ? Math.max(0, Math.min(1, (-ny - .20) * 1.7)) * o.belly[0] : 0, sh = .84 + .16 * Math.max(0, ny), B = o.belly ? o.belly[1] : null, pt = o.paint && o.paint(x, y, z);
+        const c = [0, 1, 2].map(j => { const v = pt ? [pt.r, pt.g, pt.b][j] : r.mix[q + j]; return (w ? v + ([B.r, B.g, B.b][j] - v) * w : v) * sh; });
+        return [c[0], c[1], c[2], r.mix[q + 3] * (1 - w), part.leg ? o.gait : 0, phase(x, z)];
+      });
+      if (shift) for (let i = b.p.length - r.pos.length; i < b.p.length; i += 3) { b.p[i] += shift[0]; b.p[i + 1] += shift[1]; b.p[i + 2] += shift[2]; }
+      return parts;
+    };
+    let face;
+    if (far) { const s = skin(all, h); face = s.slice(o.body.length); } else { skin(o.body, h); face = skin(o.head, h * .5); }
+    if (o.snapAll) face = face.concat(o.body);
+    const field = (x, y, z) => { let s = 0; for (const p of face) s += Math.exp(Math.min(50, -dist(p, x, y, z) / o.k)); return s; };
+    const put = (c, at) => {
+      if (far && (c.fine || Math.max(...c.scale) < L * .02 && c.geo.type === 'SphereGeometry')) return;
+      const s = c.scale, p = c.pos.slice();
+      if (c.snap) { // walk outwards from inside the head until the skin is reached
+        const d = new THREE.Vector3(...c.snap.dir).normalize(), f = c.snap.from, st = L * .002; let t = 0; while (t < L * .5 && field(f[0] + d.x * t, f[1] + d.y * t, f[2] + d.z * t) > 1) t += st;
+        t -= c.snap.sink * s[1]; p[0] = f[0] + d.x * t; p[1] = f[1] + d.y * t; p[2] = f[2] + d.z * t;
+      }
+      if (c.push) c.push.forEach((v, i) => { p[i] += v; }); if (at) at.forEach((v, i) => { p[i] += v; });
+      const m = new THREE.Matrix4().compose(new THREE.Vector3(...p), _q.setFromEuler(_e.set(...(c.rot || [0, 0, 0]))), new THREE.Vector3(...s)), A = c.color, T = c.tip;
+      b.crisp(c.geo, m, K[c.kind] || K.HIDE, .4, (i, x, y, z) => { const w = T ? Math.max(0, Math.min(1, (Math.abs(x) - c.edge) / (c.edge * .35))) : 0; return [A.r + (T ? (T.r - A.r) * w : 0), A.g + (T ? (T.g - A.g) * w : 0), A.b + (T ? (T.b - A.b) * w : 0), 0, c.leg ? o.gait : c.wing ? o.wing : 0, phase(x, z)]; });
+    };
+    o.crisp.forEach(c => put(c));
+    if (withTail && o.tail) { const T = o.tail; if (T.parts.length) skin(T.parts, Math.max(L / 60, h * .4), T.at); (T.crisp || []).forEach(c => put(c, T.at)); }
+    return b.geometry();
   }
-  const animalCache = new Map();
+  function tailGeometry(o) { return beastGeometry({ ...o, body: o.tail.parts, head: [], crisp: o.tail.crisp || [], belly: null, paint: null, k: o.k * .6 }, 26, false, false); }
+  const animalCache = new Map(), MAKERS = { ball, limb };
   function dressAnimal(a) {
-    const g = a.mesh;
-    if (a.isButterfly || g.children.length < 4) return;
-    const move = g.children.filter(c => c.isMesh && c !== a.tail), coat = move.find(c => c.material.map);
-    if (!coat) return;
-    const hex = coat.material.emissive.getHex(), key = [a.kind, hex, coat.scale.x.toFixed(3), coat.scale.y.toFixed(3), a.isBird].join();
-    let e = animalCache.get(key);
+    if (a.dressed || !window.VyomaAnimals) return; a.dressed = true;
+    const g = a.mesh, coat = g.children.find(c => c.isMesh && c.material.map), hex = a.isButterfly ? g.children[0].material.color.getHex() : coat && coat.material.emissive.getHex();
+    const def = ANIMAL_DEFS.find(d => d.kind === a.kind && d.col === hex) || ANIMAL_DEFS.find(d => d.kind === a.kind); if (!def) return;
+    const key = def.kind + def.col + '/' + def.w; let e = animalCache.get(key);
     if (!e) {
-      const kind = coatKind(a.kind), own = COAT[a.kind] || { 0xd97706: 0xcf9c58, 0x78350f: 0x573420, 0xb45309: 0x96643a }[hex], base = own ? new THREE.Color(own) : natural(coat.material.color.clone().setHex(hex), kind === K.FEATHER ? .85 : .65, .05, .72);
-      const box = new THREE.Box3(), torso = move.find(c => c.geometry.type === 'LatheGeometry'), walks = torso && !a.isFish && !a.isBird;
-      move.forEach(c => { c.updateMatrix(); if (!c.geometry.boundingBox) c.geometry.computeBoundingBox(); box.union(box.clone().copy(c.geometry.boundingBox).applyMatrix4(c.matrix)); });
-      const size = box.getSize(new THREE.Vector3()), L = Math.max(size.x, size.y, size.z), girth = torso ? torso.scale.x * .44 : size.x * .25;
-      const gait = walks ? torso.position.y * .96 : a.isBird ? -girth * .9 : 0, biped = /Duck|Peacock|Ostrich/.test(a.kind);
-      const phase = (x, z) => (biped ? x > 0 : x * z > 0) ? 0 : 3.14159;
-      const make = (div) => {
-        const h = L / div, b = new ActorBatch(), parts = [];
-        move.forEach((c) => {
-          const coated = !!c.material.map, dark = c.material.color.getHex() === 0x0f172a, eye = c.geometry.type === 'SphereGeometry' && !coated && Math.max(c.scale.x, c.scale.y, c.scale.z) < L * .055;
-          const color = coated ? base : dark ? new THREE.Color(0x120f0d) : natural(c.material.color, .6, .03, .74), hoof = dark && c.position.y < .05 && walks;
-          const p = eye || hoof ? null : fieldPart(c.geometry, c.matrix, { color, amt: coated ? 1 : 0 });
-          if (p && radiusOf(p) > h * .42) {
-            const r = h * .85; if (p.t === 0) { p.a = Math.max(p.a, r); p.b = Math.max(p.b, r); p.c = Math.max(p.c, r); } else if (p.t === 1) { const s = Math.min(p.sx, p.sz), f = Math.max(1, r / (Math.max(p.r0, p.r1) * s)); p.r0 *= f; p.r1 *= f; }
-            parts.push(p);
-          } else if (div > 30 || !eye) b.crisp(c.geometry, c.matrix, eye || dark ? K.SLICK : K.HIDE, .3, (i, x, y, z) => [color.r, color.g, color.b, 0, gait, phase(x, z)]);
-        });
-        if (parts.length) {
-          const r = melt(parts, h, Math.max(h * .55, girth * .10)), belly = /Tiger|Lion|Cheetah|Leopard|Deer|Fox|Wolf|Dog|Cat|Rabbit|Giraffe|Shark|Dolphin|Whale|Penguin|Goat/.test(a.kind);
-          b.raw(r, kind, .9, (i, x, y, z, nx, ny) => {
-            const q = i * 4, w = belly ? Math.max(0, Math.min(1, (-ny - .25) * 1.6)) * .55 : 0, sh = .88 + .12 * Math.max(0, ny);
-            return [(r.mix[q] + (.72 - r.mix[q]) * w) * sh, (r.mix[q + 1] + (.66 - r.mix[q + 1]) * w) * sh, (r.mix[q + 2] + (.56 - r.mix[q + 2]) * w) * sh, r.mix[q + 3] * (1 - w), gait, phase(x, z)];
-          });
-        }
-        return b.geometry();
-      };
-      e = [null, make(LITE ? 12 : PHONE ? 17 : 23), make(LITE ? 8 : PHONE ? 10 : 13)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 26 : 44)); // close-up body is built on first approach
-      e.tail = new THREE.MeshStandardMaterial({ color: a.tail ? (a.tail.material.map ? base : natural(a.tail.material.color, .6, .03, .74)) : base, roughness: .9 });
-      animalCache.set(key, e);
+      const o = window.VyomaAnimals(def, MAKERS); if (!o) return;
+      const make = (div, far) => beastGeometry(o, div, far, false);
+      e = [null, make(LITE ? 14 : PHONE ? 18 : 24, false), make(LITE ? 10 : PHONE ? 11 : 14, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 16 : PHONE ? 30 : 46, false)); // close-up body is built on first approach
+      e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
     }
-    move.forEach(c => g.remove(c));
+    const tail = a.tail; g.children.filter(c => c.isMesh && c !== tail).forEach(c => g.remove(c));
     const lod = e.map((geo, i) => { const m = new THREE.Mesh(geo || e[1], matActor); m.receiveShadow = true; m.visible = i === 1; g.add(m); return m; });
-    if (a.tail) a.tail.material = e.tail;
-    animals.push({ g, lod, e });
+    if (e.tail) { const t = tail || new THREE.Mesh(); t.geometry = e.tail.geo; t.material = matActor; t.position.set(...e.tail.at); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.receiveShadow = true; if (!tail) { g.add(t); if (!a.isBird) a.tail = t; } }
+    else if (tail) { g.remove(tail); a.tail = null; }
+    g.userData.closeUp = e.detail; animals.push({ g, lod, e });
   }
 
   // Outer herds: every animal is still placed by the simulation through the torso's instance matrix; the loose
   // spheres and tubes around it are fused into one furred body, drawn in that same frame.
   function dressHerds() {
-    const HIDE_COL = { Wildebeest: 0x5a4f45, Deer: 0x94633c, Gazelle: 0xb9844f };
-    _outerHerds.forEach((h) => {
+    if (window.VyomaAnimals) _outerHerds.forEach((h) => {
       const O = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4();
       h.bInst.getMatrixAt(0, O); O.decompose(P, Q, S); if (!(S.x > 0)) return;
-      const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), L = h.sp.w * 1.35;
-      const coat = new THREE.Color(HIDE_COL[h.sp.name] || h.sp.col), dark = new THREE.Color(0x15110e), per = (inst) => Math.round(inst.count / h.sp.count);
+      const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), plan = window.VyomaAnimals({ kind: h.sp.name, col: h.sp.col, w: h.sp.w, h: h.sp.h, d: h.sp.d }, MAKERS);
       const into = O.clone().invert().multiply(F), qn = Q.clone().invert().multiply(new THREE.Quaternion().setFromRotationMatrix(F));
       h.vy = (PHONE ? [18, 10] : [34, 12]).map((div) => {
-        const g0 = L / div, parts = [], b = new ActorBatch();
-        [[h.bInst, coat, 1], [h.hInst, coat, 1], [h.nInst, coat, 1], [h.eInst, dark, 0], [h.dInst, dark, 0]].forEach(([inst, color, amt]) => {
-          for (let i = 0; i < per(inst); i++) {
-            inst.getMatrixAt(i, M); M.premultiply(Fi); const q = fieldPart(inst.geometry, M, { color, amt }); if (!q) continue;
-            if (radiusOf(q) > g0 * .42) { const f = g0 * .85; if (q.t === 0) { q.a = Math.max(q.a, f); q.b = Math.max(q.b, f); q.c = Math.max(q.c, f); } parts.push(q); }
-            else if (div > 20) b.crisp(inst.geometry, M, amt ? K.FUR : K.SLICK, .5, (j, x, y, z) => [color.r, color.g, color.b, 0, legH, 0]);
-          }
-        });
-        const t = melt(parts, g0, Math.max(g0 * .55, h.sp.d * .055));
-        b.raw(t, K.FUR, .9, (i, x, y, z, nx, ny) => { const k = i * 4, w = Math.max(0, Math.min(1, (-ny - .25) * 1.6)) * .5; return [t.mix[k] + (.62 - t.mix[k]) * w, t.mix[k + 1] + (.56 - t.mix[k + 1]) * w, t.mix[k + 2] + (.46 - t.mix[k + 2]) * w, t.mix[k + 3] * (1 - w), legH, 0]; });
-        for (let i = 0; i < b.p.length; i += 3) { // animal frame -> torso instance frame
-          _v.set(b.p[i], b.p[i + 1], b.p[i + 2]).applyMatrix4(into); b.p[i] = _v.x; b.p[i + 1] = _v.y; b.p[i + 2] = _v.z;
-          _n.set(b.n[i], b.n[i + 1], b.n[i + 2]).applyQuaternion(qn).multiply(S).normalize(); b.n[i] = _n.x; b.n[i + 1] = _n.y; b.n[i + 2] = _n.z;
+        const geo = beastGeometry(plan, div, div < 20, true), P0 = geo.attributes.position, N0 = geo.attributes.normal;
+        for (let i = 0; i < P0.count; i++) { // animal frame -> torso instance frame
+          _v.fromBufferAttribute(P0, i).applyMatrix4(into); P0.setXYZ(i, _v.x, _v.y, _v.z);
+          _n.fromBufferAttribute(N0, i).applyQuaternion(qn).multiply(S).normalize(); N0.setXYZ(i, _n.x, _n.y, _n.z);
         }
-        return b.geometry();
+        return geo;
       });
       h.bInst.geometry = h.vy[1]; h.bInst.material = matActor; h.bInst.receiveShadow = true;
       for (const i of [h.hInst, h.nInst, h.wInst, h.dInst, h.eInst]) i.visible = false; // now part of the fused body
@@ -1355,7 +1340,8 @@
   // Structures that the agents build while the city runs get the same treatment as they appear.
   function dressNew() {
     const vehicles = new Map(); organisms.forEach(o => { if (o.vehicleMesh) vehicles.set(o.vehicleMesh, o); });
-    const persons = new Set(organisms.map(o => o.worldMesh)), beasts = new Map(); if (animals.length + animalCache.size === 0) cityAnimals.forEach(a => beasts.set(a.mesh, a));
+    const persons = new Set(organisms.map(o => o.worldMesh)), beasts = new Set(cityAnimals.map(a => a.mesh));
+    if (animals.length) cityAnimals.forEach(a => { if (!a.dressed) dressAnimal(a); }); // newly arrived animals
     for (const g of localLifeGroup.children.slice()) {
       if (seen.has(g)) continue;
       seen.add(g);
