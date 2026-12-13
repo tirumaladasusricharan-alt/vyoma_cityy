@@ -975,7 +975,7 @@
     const pts = []; localLifeGroup.traverse(o => { if (o.isPointLight) pts.push(o); });
     pts.forEach((p) => { const e = p.getWorldPosition(new THREE.Vector3()); splat(lampData, e.x, e.z, p.distance < 5 ? 2.2 : 4.2, [.7, .5, .28], p.distance < 5 ? 0.9 : 0); p.parent.remove(p); });
     window._cityBuildingFootprints.forEach(f => { if (f.r === 1.8) rect(maskData, 0, f.x, f.z, 2.3, 2.3, 255); });
-    [[-13, -8], [13, -8], [0, -14.5]].forEach(([x, z]) => rect(maskData, 0, x, z, 2.9, 3.4, 255));
+    [[-10.5, -14], [13, -8], [0, -14.5]].forEach(([x, z]) => rect(maskData, 0, x, z, 2.9, 3.4, 255));
     U.vyLamp.value.needsUpdate = true; U.vyMask.value.needsUpdate = true;
 
     buildHalos(bulbs); buildSpray(jets); buildGrass();
@@ -1365,7 +1365,8 @@
         const b = new Batch(), dead = []; g.updateMatrix();
         collect(g, new THREE.Matrix4(), new Set(), (mesh, mat, parent) => { const d = describe(mesh, sizeOf(mesh.geometry, mat).clone(), (g.position.x * 0.37 + 9) % 1, true); if (d) { b.add(mesh.geometry, mat, d); dead.push([parent, mesh]); } });
         dead.forEach(([p, m]) => p.remove(m));
-        if (!b.empty) { const m = new THREE.Mesh(b.geometry(), matCity); m.castShadow = m.receiveShadow = true; g.add(m); }
+        if (!b.empty) { const m = new THREE.Mesh(b.geometry(), matCity); m.receiveShadow = true; m.castShadow = !g.userData.inner; g.add(m); }
+        if (g.userData.inner) continue; // furniture inside a room that is already on the maps
         const room = g.userData.room; // a citizens' building you can walk into: light it like the other rooms
         rect(maskData, 0, g.position.x, g.position.z, room ? room + .5 : 2, room ? room + .5 : 2, 255); U.vyMask.value.needsUpdate = true;
         if (room) { rect(lampData, 3, g.position.x, g.position.z, room, room, 255); U.vyLamp.value.needsUpdate = true; }

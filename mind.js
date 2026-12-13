@@ -98,7 +98,7 @@
   }
 
   // ---------------------------------------------------------------- building
-  let unit;
+  let skinBox, unit;
   function checkedPlan(p) {
     if (!p || typeof p !== 'object') return null;
     const name = plain(p.name, 28).replace(/[^\p{L}\p{N} '&-]/gu, ''), what = plain(p.what, 28).replace(/[^\p{L}\p{N} '&-]/gu, '');
@@ -112,103 +112,9 @@
   const titled = (p) => p.name.toLowerCase().includes(p.what.toLowerCase()) ? p.name : `${p.name} (${p.what})`;
   const halfOf = (p) => ({ small: 1.15, medium: 1.45, large: 1.85 })[p.size] + 0.3; // half a plot, with its garden strip
 
-  // ---------------------------------------------------------------- interiors
-  // What a building is for decides how it is furnished. Everything is laid out in a room 2.74 wide and then fitted to the real one.
-  const ROOMS = [
-    ['kitchen', /baker|caf|coffee|tea|restaurant|kitchen|food|diner|canteen|juice|bread|sweet/i],
-    ['books', /librar|book|school|study|learn|archive|museum|history|academy|class|reading/i],
-    ['garden', /green ?house|glass ?house|garden|herb|nursery|plant|flower|botan|seed|farm/i],
-    ['stars', /observ|star|planet|astro|space|sky|telescope|weather|climate/i],
-    ['music', /music|concert|theat|stage|dance|song|chime|sound|acoustic|harmony/i],
-    ['art', /art|galler|mural|paint|craft|design|salon|fashion|studio/i],
-    ['care', /clinic|hospital|health|medic|doctor|care|heal|wellness|vet|shelter|rescue/i],
-    ['calm', /temple|prayer|meditat|shrine|yoga|quiet|peace|memorial/i],
-    ['work', /work|lab|tech|factory|repair|engineer|energy|solar|power|station|garage|carpent|tool|maker|water|recycl/i],
-    ['play', /play|kid|child|toy|game|sport|gym/i],
-    ['home', /home|house|villa|cottage|apartment|hut|cabin|residen|lodge|inn\b/i]
-  ];
-  const roomKind = (p) => (ROOMS.find(r => r[1].test(p.what)) || ROOMS.find(r => r[1].test(p.name)) || [p.shape === 'glasshouse' ? 'garden' : 'hall'])[0];
-
-  function furnish(p, half, open, by) {
-    const g = new THREE.Group(), s = half / 1.37, { box, cyl, ball, cone, dome } = unit, mats = {};
-    const mat = (hex, lit) => mats[hex + (lit ? 'l' : '')] = mats[hex + (lit ? 'l' : '')] || (lit ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7 }));
-    const put = (geo, hex, sx, sy, sz, x, y, z, ry = 0, lit = false) => { const m = new THREE.Mesh(geo, mat(hex, lit)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
-    const WOOD = 0x8a5a33, DARK = 0x4a3222, PALE = 0xd8b88a, CREAM = 0xf3ead8, main = COLORS[p.accent], soft = COLORS[p.color], BOOKS = [0xb4413c, 0x2f6f8f, 0xd9a441, 0x4d7a4a, 0x7a4f8a, 0xe0d5c0];
-    // pieces
-    const rug = (x, z, w, d, hex = main) => { put(box, CREAM, w, 0.012, d, x, 0.012, z); put(box, hex, w * 0.88, 0.014, d * 0.84, x, 0.016, z); put(box, CREAM, w * 0.6, 0.016, d * 0.5, x, 0.019, z); };
-    const plant = (x, z, k = 1) => { put(cyl, 0xb5653a, 0.1 * k, 0.17 * k, 0.1 * k, x, 0.085 * k, z); for (const [a, b, c, r] of [[0, .33, 0, .13], [.08, .25, .04, .1], [-.07, .27, -.05, .1], [.01, .43, -.02, .09]]) put(ball, 0x3f8f4a, r * k, r * 1.15 * k, r * k, x + a * k, b * k, z + c * k); };
-    const table = (x, z, w, d, h = 0.36, hex = WOOD) => { put(box, hex, w, 0.04, d, x, h, z); for (const a of [-1, 1]) for (const b of [-1, 1]) put(box, DARK, 0.035, h, 0.035, x + a * (w / 2 - 0.04), h / 2, z + b * (d / 2 - 0.04)); };
-    const stool = (x, z, hex = main) => { put(cyl, DARK, 0.025, 0.2, 0.025, x, 0.1, z); put(cyl, hex, 0.1, 0.045, 0.1, x, 0.22, z); };
-    const sofa = (x, z, ry, hex = main) => { const c = Math.cos(ry), n = Math.sin(ry), at = (a, b) => [x + a * c + b * n, z - a * n + b * c], b = (hx, sx, sy, sz, a, y, d) => { const [px, pz] = at(a, d); put(box, hx, sx, sy, sz, px, y, pz, ry); }; b(hex, 0.9, 0.17, 0.4, 0, 0.12, 0); b(hex, 0.9, 0.32, 0.1, 0, 0.3, -0.16); b(hex, 0.1, 0.25, 0.4, -0.45, 0.17, 0); b(hex, 0.1, 0.25, 0.4, 0.45, 0.17, 0); b(CREAM, 0.2, 0.18, 0.07, -0.24, 0.3, -0.07); b(0xd9a441, 0.2, 0.18, 0.07, 0.24, 0.3, -0.07); };
-    const shelf = (x, z, ry, fill) => { const c = Math.cos(ry), n = Math.sin(ry), b = (hx, sx, sy, sz, a, y, d = 0) => put(box, hx, sx, sy, sz, x + a * c + d * n, y, z - a * n + d * c, ry); b(DARK, 0.78, 1.16, 0.03, 0, 0.58, -0.08); for (const a of [-0.39, 0.39]) b(WOOD, 0.03, 1.18, 0.2, a, 0.59); for (let k = 0; k < 5; k++) { b(WOOD, 0.78, 0.03, 0.2, 0, 0.03 + k * 0.285); if (k < 4) for (let j = 0; j < 8; j++) { if (fill === 'books') { const h = 0.16 + ((j * 7 + k * 5) % 5) * 0.014; b(BOOKS[(j * 3 + k) % 6], 0.062, h, 0.13, -0.32 + j * 0.088, 0.045 + k * 0.285 + h / 2, 0.02); } else if (j % 2 === 0) b(fill[(j / 2 + k) % fill.length], 0.12, 0.12 + (j % 3) * 0.03, 0.12, -0.28 + j * 0.093, 0.115 + k * 0.285, 0.02); } } };
-    const frame = (x, y, z, w, h, side, a = main, b = soft) => { const W = side ? [0.03, h + 0.07, w + 0.07] : [w + 0.07, h + 0.07, 0.03], I = side ? [0.04, h, w] : [w, h, 0.04], half2 = side ? [0.045, h * 0.45, w] : [w, h * 0.45, 0.045]; put(box, 0xc9973b, ...W, x, y, z); put(box, a, ...I, x, y, z); put(box, b, ...half2, x, y - h * 0.27, z); put(ball, 0xf6e3a1, side ? 0.03 : h * 0.14, h * 0.14, side ? h * 0.14 : 0.03, x, y + h * 0.2, z); };
-    const counter = (x, z, w, hex = main) => { put(box, hex, w, 0.42, 0.3, x, 0.21, z); put(box, PALE, w + 0.06, 0.04, 0.36, x, 0.44, z); for (let k = 0; k < 4; k++) put(box, CREAM, 0.02, 0.34, 0.31, x - w / 2 + (k + 0.5) * w / 4, 0.21, z); };
-    const pendant = (x, z, hex = 0xffe2a8) => { put(cyl, DARK, 0.008, 0.3, 0.008, x, 1.27, z); put(cone, main, 0.15, 0.13, 0.15, x, 1.12, z); put(ball, hex, 0.055, 0.055, 0.055, x, 1.05, z, 0, true); };
-
-    const kind = roomKind(p);
-    if (!open) { pendant(-0.5, -0.15); pendant(0.5, -0.15); if (['home', 'care', 'play'].includes(kind)) { frame(-0.62, 0.98, -1.33, 0.36, 0.28, false); frame(0.62, 0.98, -1.33, 0.36, 0.28, false, soft, 0x2f6f8f); } }
-    if (kind === 'home') {
-      put(box, WOOD, 0.78, 0.16, 1.1, -0.92, 0.1, -0.75); put(box, CREAM, 0.74, 0.12, 1.06, -0.92, 0.22, -0.75); put(box, main, 0.76, 0.05, 0.7, -0.92, 0.29, -0.58); put(box, WOOD, 0.8, 0.5, 0.06, -0.92, 0.3, -1.3); for (const x of [-1.1, -0.74]) put(box, 0xffffff, 0.28, 0.08, 0.18, x, 0.31, -1.13);
-      put(box, WOOD, 0.24, 0.28, 0.24, -0.37, 0.14, -1.2); put(cyl, 0xd9a441, 0.03, 0.14, 0.03, -0.37, 0.35, -1.2); put(cone, 0xffe2a8, 0.1, 0.12, 0.1, -0.37, 0.47, -1.2, 0, true);
-      counter(0.75, -1.15, 1.1, soft); put(box, 0x2b2f36, 0.3, 0.02, 0.24, 0.95, 0.47, -1.15); put(cyl, 0xb9bfc6, 0.07, 0.1, 0.07, 0.95, 0.53, -1.15); put(box, WOOD, 1.0, 0.2, 0.16, 0.75, 0.76, -1.27);
-      sofa(1.1, 0.0, -Math.PI / 2); rug(0.35, 0.0, 0.95, 0.85); table(0.42, 0.0, 0.42, 0.34, 0.2); put(cyl, 0xffffff, 0.035, 0.06, 0.035, 0.42, 0.25, 0); plant(1.15, 0.85); shelf(-1.22, 0.45, Math.PI / 2, 'books');
-    } else if (kind === 'kitchen') {
-      counter(0, -0.62, 1.7); put(box, 0xcfe8ef, 0.7, 0.2, 0.22, -0.4, 0.56, -0.62); for (let k = 0; k < 6; k++) { put(ball, k % 2 ? 0xc98a45 : 0xdba35c, 0.06, 0.04, 0.045, -0.66 + k * 0.105, 0.69, -0.62); } put(box, 0x3a3f47, 0.24, 0.26, 0.24, 0.55, 0.59, -0.62); put(cyl, 0xffffff, 0.035, 0.06, 0.035, 0.3, 0.49, -0.55);
-      put(box, 0x8f4a35, 0.7, 0.95, 0.3, 0, 0.48, -1.2); put(box, 0xff9a3c, 0.36, 0.22, 0.31, 0, 0.42, -1.19, 0, true); put(box, 0x2b2f36, 0.46, 0.05, 0.32, 0, 0.58, -1.19);
-      shelf(-0.9, -1.24, 0, [0xc98a45, 0xe0d5c0, 0xb4413c]); shelf(0.9, -1.24, 0, [0x4d7a4a, 0xd9a441, 0xe0d5c0]);
-      for (const x of [-0.98, 0.98]) { put(cyl, WOOD, 0.22, 0.03, 0.22, x, 0.36, 0.3); put(cyl, DARK, 0.03, 0.36, 0.03, x, 0.18, 0.3); stool(x, -0.06); stool(x, 0.66); put(cyl, 0xffffff, 0.03, 0.05, 0.03, x - 0.07, 0.4, 0.3); put(ball, 0xdba35c, 0.05, 0.035, 0.05, x + 0.08, 0.39, 0.3); }
-      rug(0, 0.45, 0.8, 0.9);
-    } else if (kind === 'books') {
-      for (const x of [-0.86, 0, 0.86]) shelf(x, -1.24, 0, 'books'); shelf(-1.24, -0.45, Math.PI / 2, 'books'); shelf(1.24, -0.45, -Math.PI / 2, 'books');
-      rug(0, -0.25, 1.3, 1.0); table(0, -0.3, 0.9, 0.42); for (const x of [-0.26, 0.26]) { stool(x, 0.05); put(box, CREAM, 0.18, 0.015, 0.13, x, 0.39, -0.25); put(box, BOOKS[x > 0 ? 0 : 1], 0.14, 0.04, 0.1, x * 1.3, 0.4, -0.42); }
-      put(cyl, 0xc9973b, 0.03, 0.12, 0.03, 0, 0.44, -0.36); put(ball, 0x2f7fb0, 0.09, 0.09, 0.09, 0, 0.57, -0.36); sofa(-1.1, 0.5, Math.PI / 2); plant(1.12, 0.6);
-    } else if (kind === 'garden') {
-      for (const x of [-1.05, 1.05]) { put(box, WOOD, 0.4, 0.26, 1.7, x, 0.13, -0.35); put(box, 0x3b2a1c, 0.34, 0.03, 1.62, x, 0.27, -0.35); for (let k = 0; k < 6; k++) { put(ball, k % 2 ? 0x4d9a5b : 0x3f8f4a, 0.12, 0.13 + (k % 3) * 0.04, 0.12, x, 0.36, -1.05 + k * 0.28); put(ball, [0xf472b6, 0xfacc15, 0xf87171][k % 3], 0.045, 0.045, 0.045, x - Math.sign(x) * 0.08, 0.47, -1.02 + k * 0.28); } }
-      put(box, WOOD, 1.2, 0.24, 0.32, 0, 0.12, -1.15); for (let k = 0; k < 5; k++) { put(cone, 0x357a40, 0.09, 0.42 + (k % 2) * 0.14, 0.09, -0.46 + k * 0.23, 0.46, -1.15); }
-      put(cyl, 0xcbd5e1, 0.26, 0.18, 0.26, 0, 0.09, -0.4); put(cyl, 0x4fb3d9, 0.22, 0.02, 0.22, 0, 0.19, -0.4); put(cone, 0xe0f2fe, 0.04, 0.26, 0.04, 0, 0.32, -0.4); put(box, PALE, 0.6, 0.06, 0.2, -0.55, 0.22, 0.75); plant(0.8, 0.85, 1.2);
-    } else if (kind === 'stars') {
-      put(box, 0x16213f, 1.5, 0.7, 0.03, 0, 0.8, -1.31); for (let k = 0; k < 16; k++) put(ball, 0xfff3c4, 0.014, 0.014, 0.012, -0.66 + ((k * 37) % 133) / 100, 0.52 + ((k * 53) % 57) / 100, -1.285, 0, true);
-      put(cyl, DARK, 0.2, 0.05, 0.2, 0, 0.03, -0.45); put(cyl, 0x8a919b, 0.04, 0.5, 0.04, 0, 0.28, -0.45); const t = put(cyl, CREAM, 0.08, 0.75, 0.08, 0, 0.66, -0.45); t.rotation.x = -0.75; const r = put(cyl, 0xc9973b, 0.095, 0.08, 0.095, 0, 0.9, -0.67); r.rotation.x = -0.75;
-      table(-1.0, -0.4, 0.45, 0.9); for (const [z, c, q] of [[-0.65, 0xd9825b, .06], [-0.4, 0x5b8fd6, .08], [-0.14, 0xd9a441, .05]]) put(ball, c, q, q, q, -1.0, 0.38 + q, z); shelf(1.22, -0.4, -Math.PI / 2, 'books'); rug(0, 0.35, 1.1, 0.7, 0x2c3e73); stool(-0.6, -0.4); plant(1.1, 0.7);
-    } else if (kind === 'music') {
-      put(box, WOOD, 2.5, 0.1, 0.95, 0, 0.05, -0.86); for (const x of [-1.2, 1.2]) put(box, 0x8c2f39, 0.26, 1.35, 0.08, x, 0.7, -1.26); put(box, 0x8c2f39, 2.6, 0.2, 0.09, 0, 1.32, -1.26);
-      put(box, 0x1d1b1a, 0.8, 0.42, 0.3, -0.5, 0.36, -1.0); put(box, 0xffffff, 0.7, 0.025, 0.12, -0.5, 0.45, -0.8); for (let k = 0; k < 7; k++) put(box, 0x1d1b1a, 0.03, 0.035, 0.07, -0.78 + k * 0.094, 0.46, -0.83); put(box, DARK, 0.34, 0.16, 0.16, -0.5, 0.18, -0.58);
-      put(cyl, 0xb4413c, 0.16, 0.2, 0.16, 0.5, 0.22, -0.95); put(cyl, CREAM, 0.155, 0.02, 0.155, 0.5, 0.33, -0.95); put(cyl, 0xd9a441, 0.13, 0.012, 0.13, 0.82, 0.55, -0.95); put(cyl, 0x8a919b, 0.012, 0.45, 0.012, 0.82, 0.32, -0.95); put(cyl, 0x8a919b, 0.012, 0.62, 0.012, 0.1, 0.4, -0.6); put(ball, 0x2b2f36, 0.04, 0.05, 0.04, 0.1, 0.74, -0.6);
-      for (const z of [0.1, 0.55]) for (const x of [-0.95, -0.6, 0.6, 0.95]) stool(x, z); rug(0, 0.35, 0.7, 0.8);
-    } else if (kind === 'art') {
-      frame(-1.33, 0.75, -0.6, 0.6, 0.5, true, 0xd9825b, 0x2f6f8f); frame(-1.33, 0.75, 0.2, 0.5, 0.5, true, 0x7a4f8a, 0xd9a441); frame(1.33, 0.75, -0.6, 0.6, 0.5, true, 0x2f9c95, 0xf4a3b4); frame(1.33, 0.75, 0.2, 0.5, 0.5, true, 0xd9a441, 0xb4413c); frame(0, 0.78, -1.32, 0.7, 0.6, false, 0x5b8fd6, 0x4d7a4a);
-      for (const x of [-0.14, 0.14]) { const l = put(box, WOOD, 0.03, 0.9, 0.03, -0.55 + x, 0.45, -0.75); l.rotation.z = x; } const c = put(box, 0xffffff, 0.42, 0.5, 0.03, -0.55, 0.62, -0.72); c.rotation.x = -0.12; put(ball, 0xf472b6, 0.1, 0.12, 0.02, -0.6, 0.66, -0.7); put(ball, 0x5b8fd6, 0.08, 0.07, 0.02, -0.47, 0.55, -0.69);
-      put(box, CREAM, 0.26, 0.42, 0.26, 0.6, 0.21, -0.75); put(ball, 0xc9973b, 0.09, 0.15, 0.09, 0.6, 0.56, -0.75); put(ball, 0xc9973b, 0.06, 0.07, 0.06, 0.6, 0.75, -0.75); put(box, main, 0.7, 0.12, 0.26, 0, 0.2, 0.1); for (const x of [-0.28, 0.28]) put(box, DARK, 0.04, 0.16, 0.2, x, 0.08, 0.1); rug(0, 0.1, 1.2, 0.8, soft); plant(1.1, 0.85); table(-1.05, 0.8, 0.36, 0.36); for (let k = 0; k < 4; k++) put(cyl, BOOKS[k], 0.035, 0.07, 0.035, -1.15 + (k % 2) * 0.18, 0.41, 0.72 + (k >> 1) * 0.15);
-    } else if (kind === 'care') {
-      put(box, 0xe9eef2, 0.6, 0.24, 1.15, -0.95, 0.14, -0.7); put(box, 0xffffff, 0.58, 0.09, 1.12, -0.95, 0.3, -0.7); put(box, 0x8ccfc7, 0.6, 0.04, 0.65, -0.95, 0.36, -0.5); put(box, 0xffffff, 0.4, 0.08, 0.2, -0.95, 0.38, -1.12); put(cyl, 0x8a919b, 0.012, 1.0, 0.012, -0.55, 0.5, -1.15); put(box, 0xcfe8ef, 0.1, 0.16, 0.05, -0.55, 0.95, -1.15);
-      shelf(0.2, -1.24, 0, [0xffffff, 0x8ccfc7, 0xd9564f]); table(0.95, -0.85, 0.6, 0.45, 0.36, 0xe9eef2); put(box, 0x22303c, 0.22, 0.16, 0.03, 0.95, 0.5, -0.95); stool(0.95, -0.45, 0x8ccfc7); put(box, 0xffffff, 0.34, 0.34, 0.02, 0.95, 1.0, -1.31); put(box, 0xd9564f, 0.24, 0.08, 0.03, 0.95, 1.0, -1.3); put(box, 0xd9564f, 0.08, 0.24, 0.03, 0.95, 1.0, -1.3); sofa(1.1, 0.35, -Math.PI / 2, 0x8ccfc7); plant(-1.1, 0.75); rug(0, 0.2, 0.9, 0.8, 0x8ccfc7);
-    } else if (kind === 'calm') {
-      put(box, 0xc9973b, 0.9, 0.16, 0.36, 0, 0.08, -1.12); put(box, WOOD, 0.64, 0.14, 0.28, 0, 0.23, -1.14); put(dome, 0xc9973b, 0.16, 0.2, 0.16, 0, 0.3, -1.14); for (const x of [-0.34, -0.17, 0.17, 0.34]) { put(cyl, 0xb5653a, 0.035, 0.03, 0.035, x, 0.18 + (Math.abs(x) < 0.2 ? 0.14 : 0), -0.98); put(ball, 0xffb347, 0.018, 0.035, 0.018, x, 0.22 + (Math.abs(x) < 0.2 ? 0.14 : 0), -0.98, 0, true); }
-      rug(0, -0.1, 1.7, 1.2, 0x9c5b3c); [[-0.5, -0.4], [0, -0.4], [0.5, -0.4], [-0.5, 0.1], [0, 0.1], [0.5, 0.1]].forEach(([x, z], k) => put(cyl, [main, 0xd9a441, 0x8c2f39][k % 3], 0.15, 0.07, 0.15, x, 0.06, z)); plant(-1.12, -1.05, 1.2); plant(1.12, -1.05, 1.2); put(cyl, 0xcbd5e1, 0.18, 0.2, 0.18, 1.05, 0.1, 0.45); put(cyl, 0x4fb3d9, 0.15, 0.02, 0.15, 1.05, 0.21, 0.45); for (const x of [-0.04, 0.05]) put(ball, 0xf4a3b4, 0.04, 0.025, 0.04, 1.05 + x, 0.23, 0.45 + x); put(box, WOOD, 0.24, 0.16, 0.8, -1.12, 0.12, 0.2);
-    } else if (kind === 'work') {
-      table(0, -1.05, 1.7, 0.42, 0.42); put(box, PALE, 1.7, 0.6, 0.03, 0, 0.9, -1.3); [0x8a919b, 0xb4413c, 0xd9a441, 0x2f6f8f, 0x8a919b, 0x4d7a4a].forEach((c, k) => { put(box, WOOD, 0.03, 0.2, 0.03, -0.65 + k * 0.26, 0.84, -1.27); put(box, c, 0.12, 0.07, 0.04, -0.65 + k * 0.26, 0.97, -1.27); });
-      put(box, 0xb4413c, 0.26, 0.14, 0.16, -0.55, 0.51, -1.05); put(box, 0x2b2f36, 0.3, 0.2, 0.03, 0.45, 0.56, -1.12); put(box, 0x7dd3c8, 0.26, 0.16, 0.035, 0.45, 0.56, -1.118, 0, true); for (let k = 0; k < 4; k++) { const c = put(cyl, k % 2 ? 0x8a919b : 0xc9973b, 0.08 + k * 0.012, 0.03, 0.08 + k * 0.012, -0.15 + k * 0.13, 0.5 + (k % 2) * 0.02, -1.02); c.rotation.x = Math.PI / 2; }
-      shelf(-1.24, -0.3, Math.PI / 2, [0xd9a441, 0x8a919b, 0xb4413c]); put(box, 0x5c6b78, 0.42, 0.7, 0.5, 1.08, 0.35, -0.4); put(cyl, 0xd9a441, 0.12, 0.06, 0.12, 1.08, 0.74, -0.4); for (const z of [-0.52, -0.4, -0.28]) put(ball, z === -0.4 ? 0x7ef0a0 : 0xffb347, 0.022, 0.022, 0.022, 0.86, 0.55, z, 0, true);
-      stool(-0.3, -0.6); stool(0.4, -0.6); for (let k = 0; k < 4; k++) put(box, k % 2 ? PALE : WOOD, 0.2, 0.06, 0.75, 1.08, 0.04 + k * 0.065, 0.5); rug(0, 0.25, 1.0, 0.7); plant(-1.12, 0.75);
-    } else if (kind === 'play') {
-      rug(0, -0.3, 1.7, 1.4, 0x5b8fd6); [[-.3, 0, 0xd9564f], [-.1, 0, 0xfacc15], [.1, 0, 0x4d9a5b], [-.2, .18, 0x5b8fd6], [0, .18, 0xd9564f], [-.1, .36, 0xfacc15]].forEach(([x, y, c]) => put(box, c, 0.17, 0.17, 0.17, x - 0.55, 0.11 + y, -0.8)); const sl = put(box, 0xfacc15, 0.3, 0.04, 0.95, 0.85, 0.36, -0.55); sl.rotation.x = 0.6; put(box, 0xd9564f, 0.32, 0.62, 0.22, 0.85, 0.31, -1.08);
-      put(ball, 0xd9564f, 0.12, 0.12, 0.12, 0.1, 0.13, -0.2); put(ball, 0xfacc15, 0.09, 0.09, 0.09, 0.4, 0.1, 0.1); put(ball, 0xa9744a, 0.13, 0.15, 0.11, -1.1, 0.17, 0.0); put(ball, 0xa9744a, 0.1, 0.1, 0.1, -1.1, 0.39, 0.0); for (const z of [-0.07, 0.07]) put(ball, 0xa9744a, 0.035, 0.035, 0.035, -1.1, 0.48, z); shelf(0, -1.24, 0, [0xd9564f, 0xfacc15, 0x5b8fd6, 0x4d9a5b]); table(-1.0, 0.65, 0.42, 0.42, 0.24); stool(-0.65, 0.65); plant(1.1, 0.75);
-    } else { // a shared hall
-      sofa(-1.1, -0.45, Math.PI / 2); sofa(1.1, -0.45, -Math.PI / 2, soft); rug(0, -0.4, 1.4, 1.1); put(cyl, WOOD, 0.34, 0.035, 0.34, 0, 0.3, -0.42); put(cyl, DARK, 0.05, 0.3, 0.05, 0, 0.15, -0.42); put(cyl, 0xffffff, 0.05, 0.1, 0.05, 0, 0.37, -0.42); for (const [x, z] of [[0, 0], [.04, .03], [-.04, .02]]) put(ball, 0xf472b6, 0.04, 0.04, 0.04, x, 0.46, -0.42 + z);
-      if (!open) { shelf(0, -1.24, 0, 'books'); for (const x of [-0.95, 0.95]) plant(x, -1.15, 1.25); } for (const x of [-0.3, 0.3]) stool(x, 0.12); plant(1.12, 0.7); put(box, WOOD, 0.3, 0.3, 0.5, -1.12, 0.15, 0.65); put(ball, 0xc9973b, 0.07, 0.1, 0.07, -1.12, 0.4, 0.65);
-    }
-    g.scale.set(s, Math.max(0.78, Math.min(1.05, s)), s); g.position.y = 0.2;
-    if (!open && by) { // a small plaque tells who designed the place
-      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56; const c = cv.getContext('2d');
-      c.fillStyle = '#f3ead8'; c.fillRect(0, 0, 256, 56); c.strokeStyle = '#8a5a33'; c.lineWidth = 5; c.strokeRect(3, 3, 250, 50); c.fillStyle = '#4a3222'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 22px serif'; c.fillText(`Designed by ${by}`, 128, 29, 236);
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.11), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); m.position.set(0, kind === 'stars' ? 1.2 : 1.24, -1.27); g.add(m);
-    }
-    return g;
-  }
-
   function shapeOf(p, by) {
     unit = unit || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 20), dome: new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), ball: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 14) };
-    const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, GROUND = 1.5, DOOR = 0.46; // ground floor is a real room with an open doorway
+    const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, skin = skinBox = skinBox || VyomaRooms.skin('top', 'bottom'), GROUND = 1.5, UP = 1.35, DOOR = 0.46; // ground floor is a real room with an open doorway
     const std = (hex, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }), glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
     const wall = std(COLORS[p.color]), trim = std(COLORS[p.accent]), stone = std(0xcbd5e1, 0.8), dark = std(0x334155, 0.5), main2 = std(0x8c5a3c, 0.95), wood = std(0x7a4a28, 0.6), leaf = std(0x3f8f4a, 0.9), glass = glow(0xbae6fd), lit = glow(0xfef08a), bulb = glow(0xfde68a);
     const add = (geo, mat, sx, sy, sz, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
@@ -216,7 +122,7 @@
     add(box, stone, W + 0.5, 0.14, W + 0.5, 0, 0.07, 0);
     const floors = p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(6, p.floors)) : Math.min(3, p.floors);
     let top = 0.14, rw = W, front = w, round = p.shape === 'round';
-    const windows = (y, ww, i) => add(box, i % 3 === 1 ? lit : glass, ww + 0.05, 0.42, ww * 0.8, 0, y, 0) && add(box, i % 3 === 1 ? lit : glass, ww * 0.8, 0.42, ww + 0.05, 0, y, 0);
+    const windows = (y, ww, i) => add(skin, i % 3 === 1 ? lit : glass, ww + 0.05, 0.42, ww * 0.8, 0, y, 0) && add(skin, i % 3 === 1 ? lit : glass, ww * 0.8, 0.42, ww + 0.05, 0, y, 0);
     const solid = new THREE.MeshStandardMaterial({ color: COLORS[p.color], roughness: 0.42, emissive: COLORS[p.color], emissiveIntensity: 0.22 }), pane = new THREE.MeshStandardMaterial({ color: 0xcdeaf5, roughness: 0.08, transparent: true, opacity: 0.26 });
     const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(round ? W * 0.98 : W, 0.08, round ? W * 0.98 : W), std(0xb98a5a, 0.55)); floorMesh.position.y = 0.16;
     if (!round) g.add(floorMesh); else add(cyl, std(0xb98a5a, 0.5), w, 0.08, w, 0, 0.16, 0);
@@ -235,7 +141,7 @@
       top = 1.84; for (const k of [-1, 0, 1]) { add(box, trim, W + 0.1, 0.08, 0.08, 0, top, k * w * 0.97); add(box, trim, 0.08, 0.08, W + 0.1, k * w * 0.97, top, 0); } add(box, pane, W, 0.03, W, 0, top + 0.02, 0); top += 0.05;
     } else {
       for (let i = 0; i < floors; i++) {
-        const F = i ? 1.15 : GROUND;
+        const F = i ? UP : GROUND;
         if (p.shape === 'stepped') rw = W * (1 - i * 0.13);
         if (!i) { // ground floor: hollow, with windows seen from both sides
           if (round) {
@@ -262,7 +168,11 @@
     }
     // door and sign face south, like the rest of the city
     if (p.shape !== 'pavilion') { add(box, main2, DOOR * 2 + 0.1, 0.02, 0.4, 0, 0.16, front + 0.14); add(box, wood, 0.04, 1.14, 0.42, -DOOR + 0.02, 0.76, front - 0.28); add(ball, bulb, 0.02, 0.02, 0.02, -DOOR + 0.05, 0.72, front - 0.45); } // door mat and the door standing open
-    g.add(furnish(p, round ? w * 0.72 : p.shape === 'pavilion' ? w * 0.8 : w - 0.1, p.shape === 'pavilion' || p.shape === 'glasshouse', by));
+    const airy = p.shape === 'pavilion' || p.shape === 'glasshouse', hall = round ? w * 0.72 : p.shape === 'pavilion' ? w * 0.8 : w - 0.1, kind = VyomaRooms.kindOf(p);
+    const inside = VyomaRooms.furnish(kind, { hx: hall, hz: hall, H: 1.42, main: COLORS[p.accent], soft: COLORS[p.color], by, open: airy, lift: !airy && floors > 1 && !round ? 'front' : '' });
+    inside.position.y = 0.2; g.add(inside);
+    if (!airy && floors > 1) g.userData.floors = Array.from({ length: floors - 1 }, (_, i) => ({ y: 0.14 + GROUND + i * UP + 0.12, h: UP - 0.2, half: (round ? w * 0.66 : w * (p.shape === 'stepped' ? 1 - (i + 1) * 0.13 : 1)) - 0.09 }));
+    g.userData.plan = [kind, 'office', 'home', kind, 'books'];
     if (floors > 1 && p.shape !== 'pavilion' && ['flat', 'garden', 'solar'].includes(p.roof)) g.userData.roofY = top + (p.roof === 'garden' ? 0.2 : 0.08);
     g.userData.room = W;
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
@@ -320,7 +230,8 @@
     (window._autoAgentStructures = window._autoAgentStructures || []).push({ x, z, label: titled(p), builder, inside: halfOf(p) - 0.3 });
     const roofY = g.userData.roofY ? g.position.y + g.userData.roofY : 0; // citizens drop in, and taller places have a lift to the roof
     if (window._cityExploreSpots) window._cityExploreSpots.push({ x, z, roofY, label: p.name });
-    if (roofY && window._elevators) window._elevators.push({ x, z, r: (halfOf(p) - 0.3) * 1.1 + 0.6, roofY, name: p.name, kind: 'citizen' });
+    const floors = (g.userData.floors || []).map(f => ({ ...f, y: f.y + g.position.y }));
+    if ((roofY || floors.length) && window._elevators) window._elevators.push({ x, z, r: (halfOf(p) - 0.3) * 1.1 + 0.6, half: halfOf(p) - 0.3, roofY, floors, rooms: g.userData.plan, name: p.name, kind: 'citizen' });
     if (!instant) { // rises over a few seconds
       const t0 = performance.now(); g.scale.y = 0.02;
       const grow = () => { const t = Math.min(1, (performance.now() - t0) / 7000); g.scale.y = 0.02 + 0.98 * (1 - (1 - t) ** 2); if (t < 1) requestAnimationFrame(grow); };
