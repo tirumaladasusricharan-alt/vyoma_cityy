@@ -155,7 +155,7 @@
       vec4 vyL = texture2D(vyLamp, vyUv);
       float vyUp = normal.x * viewMatrix[1].x + normal.y * viewMatrix[1].y + normal.z * viewMatrix[1].z;
       float vyIn = smoothstep(0.35, 0.75, vyL.a) * (1.0 - smoothstep(1.9, 2.2, vyW.y));
-      irradiance += vyL.rgb * vyL.rgb * 7.0 * vyEnv.w * (0.62 + 0.38 * vyUp) * (1.0 - smoothstep(1.4, 5.2, vyW.y));
+      vec3 vyQ = vyL.rgb * vyL.rgb * 12.0; irradiance += vyQ / (1.0 + 0.13 * vyQ) * vyEnv.w * (0.62 + 0.38 * vyUp) * (1.0 - smoothstep(1.4, 5.2, vyW.y));
       #ifdef STANDARD
         iblIrradiance *= 1.0 - 0.72 * vyIn; radiance *= 1.0 - 0.75 * vyIn;
       #endif
@@ -507,13 +507,14 @@
     if (hex === 0xd6b36a) return d(K.STONE, new THREE.Color(0xcdae78), 0.85);
     if (hex === 0xf8fafc && M === 0.12) return d(K.PLAIN, new THREE.Color(0xc9c2b4), 0.3, 0);
     if (g.type === 'ConeGeometry' && P.radialSegments === 4 && P.radius > 1) return d(K.TILE, natural(m.color, 0.5, 0.2, 0.36), 0.8);
+    if (hex === 0xb45309 && R === 0.85) return d(K.BRICK, new THREE.Color(0x8a4a30), 0.85);
     if (hex === 0x991b1b) return d(K.TILE, natural(m.color, 0.5, 0.2, 0.34), 0.8);
     const isWall = m.emissiveIntensity === 0.22 && m.emissive.getHex() === hex;
     const isBody = inBuilding && box && size.y > 0.8 && size.x > 1.3 && size.z > 1.3;
     if (isWall || isBody) {
       m.color.getHSL(_hsl);
       const pick = (seed * 7919) % 1;
-      if (_hsl.l < 0.65 && _hsl.h > 0.5 && _hsl.h < 0.7) return d(K.PANEL, new THREE.Color(_hsl.s > 0.6 ? (_hsl.l > 0.45 ? 0x6688ad : 0x49658c) : [0xb9af9d, 0x8f9499, 0xab967d, 0xc9c2b4, 0x7a8591][Math.floor(pick * 5)]), 0.75);
+      if (_hsl.l < 0.65 && _hsl.h > 0.5 && _hsl.h < 0.7) return d(K.PANEL, new THREE.Color(_hsl.s > 0.6 ? (_hsl.l > 0.45 ? 0x7d90a6 : 0x566a82) : [0xb9af9d, 0x8f9499, 0xab967d, 0xc9c2b4, 0x7a8591][Math.floor(pick * 5)]), 0.75);
       if (_hsl.l < 0.55 && (_hsl.h < 0.12 || _hsl.h > 0.9)) return d(K.BRICK, natural(m.color, 0.55, 0.26, 0.4), 0.85);
       if (pick > 0.66) return d(K.BRICK, natural(m.color, 0.45, 0.3, 0.62), 0.85);
       return d(K.STUCCO, natural(m.color, 0.42, 0.3, 0.74), 0.82);
@@ -838,7 +839,7 @@
   let rt = null, aoA, aoB, chain = [], rtKey = '';
   const fog = new THREE.FogExp2(0x808080, 0.004);
   let skyMesh, skyScene, pmrem, envRT, envKey = '', frame = 0, lightTarget, grass, halos, spray, bakedLife = null;
-  const seen = new WeakSet(), people = [], animals = [], forest = [];
+  const seen = new WeakSet(), people = [], animals = [], forest = [], trimMeshes = [];
 
   function runPass(mat, target) { fsMesh.material = mat; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); }
 
@@ -890,7 +891,7 @@
     const botSet = new Set((window._buildingBots || []).map(b => b.mesh));
     const dyn = new Set(); organisms.forEach(o => { dyn.add(o.worldMesh); if (o.vehicleMesh) dyn.add(o.vehicleMesh); });
     cityAnimals.forEach(a => dyn.add(a.mesh)); dyn.add(window._gCloudInst);
-    const settle = new Set(settlements), chunks = new Map(), paint = new Batch(), water = new Batch(true), signs = [], trees = [], bulbs = [], jets = [], dead = [];
+    const settle = new Set(settlements), chunks = new Map(), trims = new Map(), paint = new Batch(), water = new Batch(true), signs = [], trees = [], bulbs = [], jets = [], dead = [];
     const roots = localLifeGroup.children.slice();
     roots.forEach((g) => {
       seen.add(g);
@@ -901,15 +902,17 @@
       const key = g.isGroup ? Math.round(g.position.x / 27) + ',' + Math.round((g.position.z + 6) / 27) : 'roads';
       if (!chunks.has(key)) chunks.set(key, new Batch());
       const out = chunks.get(key);
-      const visit = (mesh, mat, parent) => {
+      const parts = [], visit = (mesh, mat, parent) => {
         const m = mesh.material, sz = sizeOf(mesh.geometry, mat).clone(), P = mesh.geometry.parameters || {};
         const wx = mat.elements[12], wy = mat.elements[13], wz = mat.elements[14];
         if (m.isMeshBasicMaterial && m.transparent && mesh.geometry.type === 'CircleGeometry') { dead.push([parent, mesh]); return; } // painted light pools -> real light map
         if (m.isMeshBasicMaterial && m.transparent && m.color.getHex() === 0x38bdf8 && mesh.geometry.type === 'CylinderGeometry') { water.add(mesh.geometry, mat); dead.push([parent, mesh]); return; }
         if (m.isMeshBasicMaterial && m.transparent && m.color.getHex() === 0xbae6fd && mesh.geometry.type === 'ConeGeometry') { jets.push([wx, wy, wz]); dead.push([parent, mesh]); return; }
         if (m.isMeshBasicMaterial && m.map && m.map.image && m.map.image.width === 256 && m.map.image.height === 56) { signs.push([mesh, mat, parent]); return; }
+        if (window.VyomaFacades && m.isMeshStandardMaterial && m.color.getHex() === 0xfacc15 && m.metalness === 0.4 && Math.max(sz.x, sz.y) > 3) { window.VyomaFacades.truss(wx, wy, wz, sz.x, sz.y, sz.z, K, (geo, mt, dd) => out.add(geo, mt, dd)); dead.push([parent, mesh]); return; }
         const d = describe(mesh, sz, seed, inB);
         if (!d) return;
+        parts.push({ kind: d.kind, color: d.color, x: wx, y: wy, z: wz, sx: sz.x, sy: sz.y, sz: sz.z, box: mesh.geometry.type === 'BoxGeometry', wall: m.emissiveIntensity === 0.22 });
         if (m.isMeshBasicMaterial && m.color.getHex() === 0xfde68a && P.radius === 0.13) bulbs.push([wx, wy, wz, 1]);
         else if (m.isMeshBasicMaterial && m.color.getHex() === 0xef4444 && mesh.geometry.type === 'SphereGeometry') bulbs.push([wx, wy, wz, 0]);
         if (d.kind === K.PAINT) paint.add(mesh.geometry, mat, d); else out.add(mesh.geometry, mat, d);
@@ -917,6 +920,7 @@
         dead.push([parent, mesh]);
       };
       if (g.isMesh) visit(g, g.matrix, localLifeGroup); else collect(g, g.matrix, botSet, visit);
+      if (inB && window.VyomaFacades) window.VyomaFacades.dress(parts, g.position.x, g.position.z, seed, K, (geo, mat, d) => { if (!trims.has(g)) trims.set(g, new Batch()); trims.get(g).add(geo, mat, d); });
     });
 
     // Park trees: same spots and sizes, real canopies
@@ -944,9 +948,11 @@
     const addMesh = (batch, mat, shadow, name) => {
       if (batch.empty) return null;
       const mesh = new THREE.Mesh(batch.geometry(), mat); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = name;
+      if (name === 'vyCity' || name === 'vyTrim') { mesh.geometry.computeBoundingBox(); mesh.raycast = () => {}; const free = function () { this.array = new this.array.constructor(0); }; for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a.onUpload(free); } // the graphics chip keeps its own copy
       localLifeGroup.add(mesh); seen.add(mesh); return mesh;
     };
     chunks.forEach((b, k) => addMesh(b, matCity, k !== 'roads', 'vyCity'));
+    trimMeshes.length = 0; trims.forEach((b, g) => { const m = addMesh(b, matCity, true, 'vyTrim'); if (m) { m.geometry.computeBoundingBox(); m.userData.at = g.position; trimMeshes.push(m); } });
     addMesh(paint, matPaint, false, 'vyPaint');
     addMesh(water, new THREE.MeshStandardMaterial({ color: 0x1c5a66, roughness: 0.06, metalness: 0.15 }), false, 'vyPool');
 
@@ -965,8 +971,14 @@
     }
     dead.forEach(([p, m]) => p.remove(m));
 
+    if (window.VyomaFacades) { // more street lamps, so the outer avenues are lit as well as the centre
+      const b = new Batch(), clear = (x, z) => window._cityBuildingFootprints.every(f => Math.hypot(x - f.x, z - f.z) > f.r * .8 + .25);
+      const near = (x, z, d) => bulbs.some(q => q[3] && Math.hypot(q[0] - x, q[2] - z) < d);
+      window.VyomaFacades.lampSpots().forEach(([x, z, dx, dz]) => { if (clear(x, z) && !near(x + dx * .34, z + dz * .34, 5)) { window.VyomaFacades.lamp(x, z, dx, dz, K, (g, m, d) => b.add(g, m, d)); bulbs.push([x + dx * .34, 2.29, z + dz * .34, 1]); } });
+      addMesh(b, matCity, true, 'vyLamps');
+    }
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
-    bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 6.4, [.78, .60, .40]); });
+    bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
       const w = Math.max(2.1, b.roamR / 0.22), d = b.baseOz / 0.14;
       rect(lampData, 3, b.bx, b.bz, w, d, 255); rect(maskData, 0, b.bx, b.bz, w + 0.25, d + 0.25, 255); rect(maskData, 0, b.bx, b.bz + d / 2 + 0.3, 1.2, 0.6, 255);
@@ -1528,7 +1540,7 @@
     scene.background = null; fog.density = viewMode === 'mountain' ? .0017 : (s.night > .6 ? .0060 : .0036) * (1 + wet * 1.6); _c.setRGB(...s.hor); fog.color.copy(_c); scene.fog = fog;
     rimLight.intensity = 0; hemiLight.intensity = 0;
     const moonlit = sunUp < .02;
-    if (moonlit) { _d.set(U.vyMoon.value.x, U.vyMoon.value.y * 1.5, U.vyMoon.value.z).normalize(); sunLight.color.setRGB(.50, .64, 1); sunLight.intensity = .30 * dry; }
+    if (moonlit) { _d.set(U.vyMoon.value.x, U.vyMoon.value.y * 1.5, U.vyMoon.value.z).normalize(); sunLight.color.setRGB(.50, .64, 1); sunLight.intensity = .58 * dry; }
     else { const m = Math.max(...s.sun, .001); sunLight.color.setRGB(s.sun[0] / m, s.sun[1] / m, s.sun[2] / m); sunLight.intensity = m * (1 - wet * .86); }
 
     // Shadow frustum follows the viewer, snapped to texels so shadow edges do not crawl
@@ -1556,7 +1568,7 @@
     if (grass) { if (frame % 60 === 1) { const gc = surfGeo.attributes.color, gi = 48 * 97 + 48; G.green = gc.getY(gi) > gc.getX(gi) * 1.3; } grass.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null; grass.geometry.instanceCount = grass.userData.max * L.grass; }
     starPoints.material.opacity = .62 * s.night * dry; starPoints.material.size = 1.7 * U.vyCam.value.w / 720;
     windUniform.value = U.vyHor.value.w;
-    return s.exp;
+    return s.exp * (1 + .22 * s.night);
   }
   function updateActors() {
     for (const r of people) {
@@ -1577,6 +1589,10 @@
       r.lod.forEach((m, i) => { m.visible = i === pick; m.castShadow = d2 < 24 * 24; });
     });
     const away = Math.hypot(cx, cz + 6);
+    trimMeshes.forEach((m) => { // facade detail: finer than a pixel further away, and out of the way while you are upstairs inside that building
+      const p = m.userData.at, b = m.geometry.boundingBox, d = Math.hypot(p.x - cx, p.z - cz), upstairs = walkRoofY !== null && camera.position.y < b.max.y - 1.2 && Math.abs(cx - p.x) < (b.max.x - b.min.x) / 2 - .25 && Math.abs(cz - p.z) < (b.max.z - b.min.z) / 2 - .25;
+      m.visible = d < (PHONE ? 32 : 64) && viewMode === 'surface' && !upstairs; m.castShadow = d < 20;
+    });
     forest.forEach((m) => { m.castShadow = away > 44 && viewMode === 'surface'; });
     _outerHerds.forEach((h) => { if (h.vy) { h.bInst.geometry = h.vy[away > 120 ? 0 : 1]; h.bInst.castShadow = away > 120 && viewMode === 'surface'; } }); // herds graze 170+ units out
     (window._buildingBots || []).forEach(b => { b.mesh.visible = (b.bx - cx) ** 2 + (b.bz - cz) ** 2 < 14 * 14; });
