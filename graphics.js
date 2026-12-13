@@ -16,11 +16,11 @@
 
   // Safety net for weak devices: if the browser died or lost its graphics chip while starting, the next
   // visit tries a lighter version of the new look, and only then (for an hour) the original renderer.
-  // Open the page with ?gfx=info to see what this device is doing, or ?gfx=reset to try again from scratch.
+  // Open the page with ?gfx=debug to see what this device is doing, or ?gfx=reset to try again from scratch.
   const PHONE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.userAgent));
   const KEY = 'vyomaGfx2', note = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } } };
   if (query === 'reset') note.set({});
-  const past = note.get(), auto = query === null || query === 'info' || query === 'reset';
+  const past = note.get(), auto = query === null || query === 'info' || query === 'debug' || query === 'reset';
   const tries = auto && past.until > Date.now() ? past.tries || 0 : 0, LITE = tries === 1;
   const infoBox = (text) => { // a small tag on the left edge, clear of the controls; tap it for the details
     const d = document.createElement('div'), tag = document.createElement('span'), more = document.createElement('div');
@@ -28,7 +28,7 @@
     d.append(tag, more); d.onclick = () => { more.style.display = more.style.display === 'none' ? 'block' : 'none'; };
     d.say = (t) => { tag.textContent = /^Orig/.test(t) ? 'old look' : 'new look'; more.textContent = t; }; d.say(text); document.body.appendChild(d); return d;
   };
-  if (tries > 1) { if (query === 'info') addEventListener('load', () => infoBox('Original look in use. Reason: ' + (past.why || 'the page closed while starting') + '\n' + navigator.userAgent)); return; }
+  if (tries > 1) { if (query === 'debug') addEventListener('load', () => infoBox('Original look in use. Reason: ' + (past.why || 'the page closed while starting') + '\n' + navigator.userAgent)); return; }
   let gaveUp = false, settled = !auto;
   const failNote = (why) => note.set({ tries: tries + 1, until: Date.now() + 36e5, why: String(why).slice(0, 600) });
   function settle() { if (!settled && !gaveUp) { settled = true; note.set(tries ? past : {}); } } // started fine, or the person simply left
@@ -1625,7 +1625,7 @@
     }
     frame++; if (compiled) govern();
     if (compiled && ++shown === 40) settle(); // running well
-    if (query === 'info' && shown % 30 === 1) { info = info || infoBox(''); info.say(`New look${LITE ? ' (light version)' : ''}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`); }
+    if (query === 'debug' && shown % 30 === 1) { info = info || infoBox(''); info.say(`New look${LITE ? ' (light version)' : ''}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`); }
     const L = LEVELS[G.level], outdoor = (viewMode === 'surface' || viewMode === 'mountain') && !microActive;
     if (frame % 20 === 1) { if (bakedLife && localLifeGroup.children.length === 0) { people.length = animals.length = 0; } dressNew(); }
     renderer.getSize(_sz);
