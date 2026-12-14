@@ -519,6 +519,10 @@ class VyomaHandler(SimpleHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
+    def end_headers(self) -> None:
+        self.send_header("Cache-Control", "no-cache")  # browsers keep their copy but ask first whether there is a newer one
+        super().end_headers()
+
     def send_head(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
         if path != "/" and not PUBLIC_FILE.fullmatch(path):

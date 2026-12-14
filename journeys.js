@@ -153,8 +153,9 @@ window.VyomaTrips = (() => {
     while (dir < 0 ? o.x > stop && !o.trip.leave : o.x < stop) { // told to leave on the way there: turn round
       const [x, z] = point(clamp(o.x + dir * 1.6, END, 60), off), dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1;
       if (d < speed) break;
+      if (o.inVehicle && window.VyomaWall.queue(o)) { yield; continue; }
       o.x += dx / d * speed; o.z += dz / d * speed; o.worldMesh.rotation.y = Math.atan2(dx, dz);
-      o.carTilt = o.inVehicle ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
+      o.carTilt = o.inVehicle && Math.hypot(o.x, o.z + 6) > 52 ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
       yield;
     }
     o.carTilt = 0;

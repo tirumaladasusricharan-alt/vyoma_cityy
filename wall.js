@@ -212,6 +212,7 @@ window.VyomaWall = (() => {
       if (g) { if (held(g, g.local(w.x, w.z)[0], g.local(o.x, o.z)[0])) { o.x = w.x; o.z = w.z; } return keep(); }
     }
     if (w.way) { // on the bridge
+      if (o.inVehicle && queue(o)) { o.x = w.x; o.z = w.z; return; }
       go(...cross(w.gate, w.x, w.z, w.way, speed));
       const d = w.gate.local(o.x, o.z)[0]; if (d > OUT + .6 || d < IN - .6) w.way = 0;
       return;
@@ -237,11 +238,21 @@ window.VyomaWall = (() => {
     const way = pts.map(world), [ex, ez] = way[0], T = window.VyomaTrips, walk = Math.hypot(ex - o.x, ez - o.z) > 1.2 && T && T.route(o.x, o.z, ex, ez) || [];
     return { g, way: [...walk, ...way, g.at(IN + 2, SIDE)], foot: walk.length + 1, i: 0 };
   }
+  function queue(o) { // true while this car should wait for the one in front of it
+    const a = o.worldMesh.rotation.y, fx = Math.sin(a), fz = Math.cos(a), me = organisms.indexOf(o);
+    const near = organisms.some((p, i) => {
+      if (p === o || !p.inVehicle || p.asleep) return false; const dx = p.x - o.x, dz = p.z - o.z; if (Math.abs(dx) > 2.2 || Math.abs(dz) > 2.2) return false;
+      const b = p.worldMesh.rotation.y, u = dx * fx + dz * fz, v = Math.abs(dx * fz - dz * fx);
+      return v < .85 && u < 2.1 && Math.cos(b - a) > .5 && (u > .25 || u > -.25 && i < me);
+    });
+    o.queued = near ? (o.queued || 0) + 1 : 0; return near && o.queued < 500; // never stuck for good
+  }
   function drive(o, x, z) { // true while this citizen is still on the way out of the city
     if (rad(o.x, o.z) > OUT - .5) { o.route = null; return false; }
     o.onPath = year; if (o._wall && o._wall.way) { o.inVehicle = true; return true; }
     if (!o.route || year - o.route.at > 2) o.route = plan(o, nearest(x, z));
     const r = o.route, foot = r.i < r.foot; r.at = year; o.inVehicle = !foot;
+    if (foot ? r.i === r.foot - 1 && Math.hypot(r.way[r.i][0] - o.x, r.way[r.i][1] - o.z) < .3 && organisms.some(p => p !== o && p.inVehicle && Math.hypot(p.x - o.x, p.z - o.z) < 1.9) : queue(o)) return true; // the road must be free
     let left = foot ? .075 : .17, hx = 0, hz = 0;
     while (left > 0 && r.i < r.way.length) {
       const [tx, tz] = r.way[r.i], dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
@@ -303,5 +314,5 @@ window.VyomaWall = (() => {
   function visit() { visitSpot(-45, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
-  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
+  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
 })();
