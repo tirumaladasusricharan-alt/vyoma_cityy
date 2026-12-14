@@ -242,5 +242,5 @@
   }
   const stack = (y0, step, h, half, count) => Array.from({ length: Math.max(0, count) }, (_, i) => ({ y: y0 + i * step, h, half }));
 
-  window.VyomaRooms = { bed, kindOf, furnish, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
+  window.VyomaRooms = { bed, what: plan, kindOf, furnish, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
 })();

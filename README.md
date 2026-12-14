@@ -22,6 +22,11 @@ With an AI key set, all 36 citizens think for themselves (`mind.js` in the brows
 - **Walk-in buildings:** every house, shop, tower and landmark in Vyoma, including everything the citizens build, has an open door and a furnished room that suits it. Walk in, or use "Go inside a citizens' building" in the panel.
 - **Names:** every building has its own name on a board. Each citizen's home carries their name, and everything they build later gets a name no other building has.
 - **Lifts:** every tower, skyscraper and apartment block has a working lift to all its floors. Pick one under "🛗 Ride the lift" in the panel, or stand near a tower and use the 🛗 ▲▼ buttons to visit its furnished upper floors and look out over the city. Press E to go straight to the top or back down.
+- **Citizens upstairs:** they go into apartments and skyscrapers by the front door, take the lift to a flat, an office or the rooftop, and come back out. Ride the same lift and you can meet them there.
+- **The beach road:** one long road runs from the west end of the main street, over the mountain pass, to the sand. Citizens walk or drive it, stroll along the shore, sit under the parasols, play ball, chat or watch the sea, then go home. At most 8 are away at once, so the city is never empty.
+- **City wall and river:** a round stone wall with four gates, and a river with crocodiles and hippos around it. The west gate is on the beach road. Open or close the gates with the 🔒 button beside the arrows, the G key, or by typing "open the gates". Citizens are always let through; wild animals never come in.
+- **Plans and reasons:** they plan their day, carry the plan out step by step, and can say why they are doing something or admit what they never got round to.
+- **Opinions and friendships:** they look back on the day, change their minds, and grow closer to or cooler towards each other because of what happened. Friends are the ones they invite to the beach.
 - **Day and night:** at 11 PM by your clock they walk home and sleep in their own beds. At 6 AM they get up and go to their workplaces. Call a sleeping citizen by name and they wake up.
 - **Memory:** they remember conversations and what they did today. Memories, buildings and planted trees are saved in your browser.
 - **Right and wrong:** they refuse harmful requests and suggest something kinder. Someone in distress gets care and is pointed to real help.
@@ -36,7 +41,7 @@ With an AI key set, all 36 citizens think for themselves (`mind.js` in the brows
 
 > Uma, asked about her morning: "I was up at four, and my knees were screaming before the oven even preheated. But the cardamom bread came out perfect."
 
-This is AI reasoning in character, not real consciousness, and answers can be wrong. Without a key, or when the free daily limit runs out, citizens use simple scripted lines, shown as "simple mode".
+This is AI reasoning in character, not real consciousness, and answers can be wrong. Without a key, or when the free daily limit runs out, the city shows "simple mode": citizens keep living by simple scripts, and when you ask them something they tell you what they are doing and say plainly that they cannot think right now. Their own background thoughts may only use a part of the free limit, so that most of it is left for your questions. Some everyday outings are simple habits too, not AI decisions.
 
 **On Render:** set `GROQ_API_KEY` under the service's *Environment* page. `/api/health` shows `"ai_key_set": true` once it works.
 

@@ -479,6 +479,7 @@
   function describe(mesh, size, seed, inBuilding) {
     const m = mesh.material, g = mesh.geometry;
     if (Array.isArray(m) || !m.color || !g.attributes.normal) return null;
+    if (mesh.userData.look) return { kind: K[mesh.userData.look], color: m.color, rough: 0.88, metal: 0, emi: 0, seed }; // says itself what it is made of
     const hex = m.color.getHex(), box = g.type === 'BoxGeometry', P = g.parameters || {};
     const d = (kind, color, rough = 0.8, metal = 0, emi = 0) => ({ kind, color, rough, metal, emi, seed });
     if (m.isMeshBasicMaterial) {
@@ -675,7 +676,7 @@
           if (rk > 0.0) vyBump += (texture2D(vyNrm, side * 0.16).xy * 2.0 - 1.0) * 0.95 * rk * (1.0 - 0.6 * snow);
           A *= 1.0 - 0.35 * vyGlow.w; vyR = mix(vyR, 0.55, vyGlow.w);
         }`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\n vyGround(diffuseColor.rgb);')
+        .replace('#include <color_fragment>', (window.VyomaWall ? window.VyomaWall.CUT : '') + '\n#include <color_fragment>\n vyGround(diffuseColor.rgb);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vyR;')
         .replace('#include <normal_fragment_maps>', BUMP_WORLD);
     };
@@ -916,7 +917,7 @@
         if (m.isMeshBasicMaterial && m.color.getHex() === 0xfde68a && P.radius === 0.13) bulbs.push([wx, wy, wz, 1]);
         else if (m.isMeshBasicMaterial && m.color.getHex() === 0xef4444 && mesh.geometry.type === 'SphereGeometry') bulbs.push([wx, wy, wz, 0]);
         if (d.kind === K.PAINT) paint.add(mesh.geometry, mat, d); else out.add(mesh.geometry, mat, d);
-        if ((d.kind === K.ASPHALT || d.kind === K.PAVING)) rect(maskData, 0, wx, wz, sz.x + 0.1, sz.z + 0.1, 255);
+        if ((d.kind === K.ASPHALT || d.kind === K.PAVING) && !mesh.userData.look) rect(maskData, 0, wx, wz, sz.x + 0.1, sz.z + 0.1, 255);
         dead.push([parent, mesh]);
       };
       if (g.isMesh) visit(g, g.matrix, localLifeGroup); else collect(g, g.matrix, botSet, visit);
@@ -977,6 +978,7 @@
       window.VyomaFacades.lampSpots().forEach(([x, z, dx, dz]) => { if (clear(x, z) && !near(x + dx * .34, z + dz * .34, 5)) { window.VyomaFacades.lamp(x, z, dx, dz, K, (g, m, d) => b.add(g, m, d)); bulbs.push([x + dx * .34, 2.29, z + dz * .34, 1]); } });
       addMesh(b, matCity, true, 'vyLamps');
     }
+    if (window.VyomaWall) window.VyomaWall.bake(K, Batch, addMesh, bulbs, matCity); // the city wall and its gates
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
     bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
@@ -1044,9 +1046,11 @@
     const hts = new Float32Array(97 * 97); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
     const terr = new THREE.DataTexture(hts, 97, 97, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
     matGrass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+    const way = new Float32Array(256); for (let i = 0; i < 256; i++) way[i] = window.VyomaTrips.zAt(-40 - i); // middle line of the beach road
+    const wayTex = new THREE.DataTexture(way, 256, 1, THREE.RedFormat, THREE.FloatType); wayTex.needsUpdate = true;
     matGrass.onBeforeCompile = (s) => {
-      s.uniforms.vyTerr = { value: terr };
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute vec4 aOff; uniform vec4 vyHor; uniform sampler2D vyMask, vyNoise, vyTerr;
+      s.uniforms.vyTerr = { value: terr }; s.uniforms.vyWay = { value: wayTex };
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute vec4 aOff; uniform vec4 vyHor; uniform sampler2D vyMask, vyNoise, vyTerr, vyWay;
         float vyH(vec2 p) { // same triangles as the visible terrain
           if (length(p + vec2(0.0, 6.0)) < 52.0) return 0.06;
           vec2 g = clamp((p + 450.0) / 9.375, 0.0, 95.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
@@ -1057,6 +1061,8 @@
           vec2 gp = aOff.xy + floor((cameraPosition.xz - aOff.xy) / ${T.toFixed(1)} + 0.5) * ${T.toFixed(1)};
           float gd = length(gp - cameraPosition.xz), keep = 1.0 - smoothstep(${(T * 0.3).toFixed(1)}, ${(T * 0.49).toFixed(1)}, gd);
           keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(51.0, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 340.0)));
+          if (gp.x < -46.0 && gp.x > -269.0) keep *= step(2.95, abs(gp.y - texelFetch(vyWay, ivec2(int(-40.0 - gp.x + 0.5), 0), 0).r));
+          { float rr = length(gp + vec2(0.0, 6.0)); keep *= 1.0 - step(56.6, rr) * step(rr, 66.0); keep *= 1.0 - step(51.0, rr) * step(rr, 73.0) * step(min(abs(gp.x), abs(gp.y + 6.0)), 2.7); } // not in the river or on the bridges
           float hy = vyH(gp), town = step(length(gp + vec2(0.0, 6.0)), 51.5);
           keep *= max(town, step(0.22, hy) * step(hy, 3.9) * step(-261.0, gp.x));
           vec4 g0 = texture2D(vyNoise, mat2(0.80, 0.60, -0.60, 0.80) * gp * 0.011), g1 = texture2D(vyNoise, gp * 0.061 + g0.rg * 0.2);
@@ -1243,7 +1249,7 @@
       if (doctor) { const red = shared('red', () => new THREE.MeshStandardMaterial({ color: 0xb3201c, roughness: .7 })); extra(shared('cA', () => new THREE.BoxGeometry(.022, .007, .004)), red, .036, .622, .0535); extra(shared('cB', () => new THREE.BoxGeometry(.007, .022, .004)), red, .036, .622, .0535); }
     }
     keep.forEach(k => g.add(k));
-    people.push(rec);
+    rec.sit = g.userData.hip = .33; people.push(rec);
   }
   const pool = {}; const shared = (k, f) => pool[k] || (pool[k] = f());
 
@@ -1575,6 +1581,7 @@
       const p = r.g.position, moved = Math.hypot(p.x - r.last.x, p.z - r.last.z); r.last.copy(p);
       r.amp += ((moved > .012 && moved < 2 ? 1 : 0) - r.amp) * .15;
       const sw = r.g.children[0] ? r.g.children[0].rotation.x : 0; // swing already computed by the simulation
+      if (r.legs[0] && r.sit !== undefined && r.g.userData.sitting) { r.legs[0].rotation.x = r.legs[1].rotation.x = -1.42; continue; }
       if (r.legs[0]) { const k = Math.max(-.5, Math.min(.5, -sw * 1.5)) * r.amp; r.legs[0].rotation.x = k; r.legs[1].rotation.x = -k; }
     }
     if (frame % 12) return;
