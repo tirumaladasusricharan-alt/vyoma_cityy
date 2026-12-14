@@ -93,7 +93,7 @@ window.VyomaTrips = (() => {
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) grid[j * W + i] = road(OX + i * S) || road(OZ + j * S + 6) ? 10 : 17;
     for (const b of list) for (let j = Math.max(0, Math.floor((b.z - b.r - 1 - OZ) / S)); j <= Math.min(W - 1, (b.z + b.r + 1 - OZ) / S); j++) for (let i = Math.max(0, Math.floor((b.x - b.r - 1 - OX) / S)); i <= Math.min(W - 1, (b.x + b.r + 1 - OX) / S); i++) {
       const dx = OX + i * S - b.x, dz = OZ + j * S - b.z;
-      if ((b.w ? Math.abs(dx) < b.w / 2 + 0.2 && Math.abs(dz) < b.d / 2 + 0.2 : Math.hypot(dx, dz) < b.r - 0.15) && !(Math.abs(dx) < 0.52 && dz > -0.6)) grid[j * W + i] = 0;
+      if ((b.w ? Math.abs(dx) < b.w / 2 + 0.2 && Math.abs(dz) < b.d / 2 + 0.2 : Math.hypot(dx, dz) < b.r - 0.15) && !(b.open ? b.open(dx, dz) : Math.abs(dx) < 0.52 && dz > -0.6)) grid[j * W + i] = 0;
     }
     const seen = new Uint8Array(W * W), edge = [Math.round((-6 - OZ) / S) * W + Math.round(-OX / S)]; seen[edge[0]] = 1; // whatever cannot be reached from the main crossing is closed
     while (edge.length) { const k = edge.pop(), i = k % W; for (const q of [i ? k - 1 : -1, i < W - 1 ? k + 1 : -1, k - W, k + W]) if (q >= 0 && q < W * W && grid[q] && !seen[q]) { seen[q] = 1; edge.push(q); } }

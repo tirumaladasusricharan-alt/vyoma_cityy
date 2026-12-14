@@ -228,15 +228,45 @@ window.VyomaWall = (() => {
   // Driving out to the fields: on foot to the nearest road, then in the right-hand lane to a gate
   const LINES = [-40, -26, -12.5, 0, 12.5, 26, 40], SIDE = .68;
   const field = (x, z) => { const k = Math.max(1, (WILD + 2) / rad(x, z)); return [x * k, CZ + (z - CZ) * k]; }; // never in the river
-  function plan(o, g) { // in metres along the gate's boulevard (u) and beside it (v)
-    const u = g.dx * o.x + g.dz * (o.z - CZ), v = -g.dz * o.x + g.dx * (o.z - CZ), world = ([a, b]) => [g.dx * a - g.dz * b, CZ + g.dz * a + g.dx * b], pts = [];
-    const close = (t, other) => LINES.filter((l) => Math.hypot(l, other) < 51).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
-    if (Math.abs(v) > 3) {
-      const row = close(v, u), col = close(u, v), lane = (c) => c + (v < 0 ? -SIDE : SIDE);
-      if (Math.abs(v - row) < Math.abs(u - col) && row) { const c = close(u, row), b = row + (lane(c) > u ? SIDE : -SIDE); pts.push([u, b], [lane(c), b], [lane(c), SIDE]); } else pts.push([lane(col), v], [lane(col), SIDE]);
-    } else pts.push([Math.min(u, 50), SIDE]);
-    const way = pts.map(world), [ex, ez] = way[0], T = window.VyomaTrips, walk = Math.hypot(ex - o.x, ez - o.z) > 1.2 && T && T.route(o.x, o.z, ex, ez) || [];
-    return { g, way: [...walk, ...way, g.at(IN + 2, SIDE)], foot: walk.length + 1, i: 0 };
+  // The streets as one-way lanes between crossings. A lane that would touch a building, the temple or a fountain is closed.
+  const solid = (b) => b.w ? [b.w / 2, b.d / 2] : [b.r, b.r].map((r) => r === 1.8 ? 1.2 : r === 3.5 ? 2.8 : r * .9);
+  const hits = (x0, z0, x1, z1, m) => (window._cityBuildingFootprints || []).some((b) => { const [w, d] = solid(b); return Math.max(x0, x1) + m > b.x - w && Math.min(x0, x1) - m < b.x + w && Math.max(z0, z1) + m > b.z - d && Math.min(z0, z1) - m < b.z + d; });
+  let lanes = null, lanesFor = -1;
+  function streets() {
+    const n = (window._cityBuildingFootprints || []).length; if (lanes && lanesFor === n) return lanes;
+    lanes = []; lanesFor = n; const at = LINES.map((x) => LINES.map((z) => Math.hypot(x, z) < 51));
+    const add = (i, j, p, q, x0, z0, x1, z1, gate) => { const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, a = [x0 - dz * SIDE, CZ + z0 + dx * SIDE], b = [x1 - dz * SIDE, CZ + z1 + dx * SIDE]; if (!hits(...a, ...b, .5)) lanes.push({ from: i * 7 + j, to: gate ? -1 : p * 7 + q, dx, dz, a, b, len: l, gate }); };
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+      if (!at[i][j]) continue;
+      for (const [p, q] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (at[p] && at[p][q]) add(i, j, p, q, LINES[i], LINES[j], LINES[p], LINES[q]);
+      for (const g of GATES) if (LINES[i] === g.dx * 40 && LINES[j] === g.dz * 40) add(i, j, 0, 0, LINES[i], LINES[j], g.dx * (IN + 2), g.dz * (IN + 2), g);
+    }
+    return lanes;
+  }
+  function plan(o, g) { // the shortest way to the gate over open lanes, starting from the kerb that suits best; another gate if that one cannot be reached
+    const all = streets(), tries = [g, ...GATES.filter((q) => q !== g)]; let best = null;
+    for (const gate of tries) {
+      const cost = new Map(), next = new Map(), todo = new Set(all); all.forEach((l) => cost.set(l, l.gate === gate ? l.len : 1e9));
+      while (todo.size) {
+        let l = null; todo.forEach((q) => { if (!l || cost.get(q) < cost.get(l)) l = q; }); todo.delete(l); if (cost.get(l) >= 1e9) break;
+        for (const p of todo) if (p.to === l.from && p.dx * l.dx + p.dz * l.dz > -.5) { const c = cost.get(l) + p.len + (p.dx === l.dx && p.dz === l.dz ? 0 : 3); if (c < cost.get(p)) { cost.set(p, c); next.set(p, l); } }
+      }
+      let start = null, least = 1e9;
+      for (const l of all) { if (cost.get(l) >= 1e9) continue; const t = clamp((o.x - l.a[0]) * l.dx + (o.z - l.a[1]) * l.dz, 0, l.gate ? 11 : l.len - 1.5), x = l.a[0] + l.dx * t, z = l.a[1] + l.dz * t, c = Math.hypot(x - o.x, z - o.z) * 4 + cost.get(l) - t; if (c < least) { least = c; start = [l, x, z]; } }
+      if (start) { best = { gate, start, next }; break; }
+    }
+    if (!best) return { g, way: [], foot: 0, i: 0, none: true };
+    const way = [best.start.slice(1)]; let l = best.start[0];
+    for (let n; (n = best.next.get(l)); l = n) if (n.dx !== l.dx || n.dz !== l.dz) way.push(n.dx ? [l.b[0], n.a[1]] : [n.a[0], l.b[1]]); // where the two lanes cross
+    way.push(best.gate.at(IN + 2, SIDE));
+    const [ex, ez] = way[0], T = window.VyomaTrips, walk = Math.hypot(ex - o.x, ez - o.z) > 1.2 && T && T.route(o.x, o.z, ex, ez) || [];
+    return { g: best.gate, way: [...walk, ...way], foot: walk.length + 1, i: 0 };
+  }
+  function keepOut(o) { // whatever happens, a car is never inside a building
+    for (const b of window._cityBuildingFootprints || []) {
+      const [w, d] = solid(b), dx = o.x - b.x, dz = o.z - b.z, ox = w + .42 - Math.abs(dx), oz = d + .42 - Math.abs(dz);
+      if (ox > 0 && oz > 0) { if (ox < oz) o.x += Math.sign(dx || 1) * ox; else o.z += Math.sign(dz || 1) * oz; o.nudged = (o.nudged || 0) + 1; }
+    }
   }
   function queue(o) { // true while this car should wait for the one in front of it
     const a = o.worldMesh.rotation.y, fx = Math.sin(a), fz = Math.cos(a), me = organisms.indexOf(o);
@@ -251,7 +281,7 @@ window.VyomaWall = (() => {
     if (rad(o.x, o.z) > OUT - .5) { o.route = null; return false; }
     o.onPath = year; if (o._wall && o._wall.way) { o.inVehicle = true; return true; }
     if (!o.route || year - o.route.at > 2) o.route = plan(o, nearest(x, z));
-    const r = o.route, foot = r.i < r.foot; r.at = year; o.inVehicle = !foot;
+    const r = o.route, foot = r.i < r.foot; r.at = year; if (r.none) { o.inVehicle = false; return true; } o.inVehicle = !foot;
     if (foot ? r.i === r.foot - 1 && Math.hypot(r.way[r.i][0] - o.x, r.way[r.i][1] - o.z) < .3 && organisms.some(p => p !== o && p.inVehicle && Math.hypot(p.x - o.x, p.z - o.z) < 1.9) : queue(o)) return true; // the road must be free
     let left = foot ? .075 : .17, hx = 0, hz = 0;
     while (left > 0 && r.i < r.way.length) {
@@ -314,5 +344,5 @@ window.VyomaWall = (() => {
   function visit() { visitSpot(-45, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
-  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
+  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
 })();

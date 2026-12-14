@@ -377,7 +377,7 @@
         vec2 f = fract(q), b = min(f, 1.0 - f) * vec2(0.42, 0.21);
         float j = (1.0 - smoothstep(0.004, 0.011, min(b.x, b.y))) * wall;
         A *= (0.74 + 0.42 * n1.r) * (0.84 + 0.3 * n2.r) * (0.94 + 0.12 * vyHash(floor(q))) * (1.0 - 0.32 * j) * grime;
-        vyR = max(vyR, 0.6) + 0.1 * n2.a; vyM = 0.0; vyBump = nb * 0.20;
+        vyR = max(vyR, 0.6) + 0.1 * n2.a; vyM = 0.0; vyBump = nb * 0.20; vyE = A * vec3(1.0, 0.66, 0.34) * vSurf.z * vyEnv.x; // floodlit at night
       } else if (k == ${K.DOME}) {
         vec2 q = vec2(atan(N.z, N.x) * 3.82, N.y * 5.0);
         float l = max(vyLine(fract(q.x) - 0.5, 0.05), vyLine(fract(q.y) - 0.5, 0.05));
@@ -979,6 +979,7 @@
       addMesh(b, matCity, true, 'vyLamps');
     }
     if (window.VyomaWall) window.VyomaWall.bake(K, Batch, addMesh, bulbs, matCity); // the city wall and its gates
+    if (window.VyomaTemple) window.VyomaTemple.bake(K, Batch, addMesh, bulbs, matCity, { melt, ball, limb }); // the grand temple
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
     bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
@@ -992,7 +993,8 @@
     const pts = []; localLifeGroup.traverse(o => { if (o.isPointLight) pts.push(o); });
     pts.forEach((p) => { const e = p.getWorldPosition(new THREE.Vector3()); splat(lampData, e.x, e.z, p.distance < 5 ? 2.2 : 4.2, [.7, .5, .28], p.distance < 5 ? 0.9 : 0); p.parent.remove(p); });
     window._cityBuildingFootprints.forEach(f => { if (f.r === 1.8) rect(maskData, 0, f.x, f.z, 2.3, 2.3, 255); });
-    [[-10.5, -14], [13, -8], [0, -14.5]].forEach(([x, z]) => rect(maskData, 0, x, z, 2.9, 3.4, 255));
+    rect(maskData, 0, -10.5, -14, 2.9, 3.4, 255);
+    if (window.VyomaTemple) { const { foot: f, hall: h } = window.VyomaTemple; rect(maskData, 0, f.x, f.z, f.w + .3, f.d + .3, 255); rect(lampData, 3, ...h, 255); splat(lampData, 0, -8.2, 3.4, [.7, .5, .28]); }
     U.vyLamp.value.needsUpdate = true; U.vyMask.value.needsUpdate = true;
 
     buildHalos(bulbs); buildSpray(jets); buildGrass();
