@@ -1458,14 +1458,16 @@
   const planetData = new Uint8Array(96 * 97 * 4), planetTex = new THREE.DataTexture(planetData, 96, 97, THREE.RGBAFormat);
   planetTex.wrapS = THREE.RepeatWrapping; planetTex.magFilter = planetTex.minFilter = THREE.LinearFilter;
   let planetVersion = -1;
+  const towns = Array.from({ length: 17 }, () => new THREE.Vector4(0, 0, 0, 0)); // where people live: Vyoma City and the cities its citizens founded (direction, reach of its lights)
   function syncPlanet() {
+    const far = window._autoPlanetCities || []; towns.forEach((t, i) => { const c = i ? far[i - 1] : null, d = i ? c && c.dir : bestLandDir; if (d) t.set(d.x, d.y, d.z, i ? .10 : .19); else t.set(0, 0, 0, 0); });
     const c = planetGeo.attributes.color; if (c.version === planetVersion) return; planetVersion = c.version;
     for (let y = 0; y < 97; y++) for (let x = 0; x < 96; x++) { const i = y * 97 + x, k = (y * 96 + x) * 4; planetData[k] = Math.sqrt(c.getX(i)) * 255; planetData[k + 1] = Math.sqrt(c.getY(i)) * 255; planetData[k + 2] = Math.sqrt(c.getZ(i)) * 255; planetData[k + 3] = 255; }
     planetTex.needsUpdate = true;
   }
   function dressSpace() {
     const GL = `
-      varying vec3 vP0; varying vec2 vP1; uniform sampler2D tPlanet;
+      varying vec3 vP0; varying vec2 vP1; uniform sampler2D tPlanet; uniform vec4 vyTowns[17];
       #ifndef USE_FOG
         uniform sampler2D vyNoise; uniform vec4 vyHor;
       #endif
@@ -1473,7 +1475,7 @@
       vec4 tri(vec3 d, float s) { vec3 b = pD * pD; return texture2D(vyNoise, d.yz * s) * b.x + texture2D(vyNoise, d.zx * s + 0.31) * b.y + texture2D(vyNoise, d.xy * s + 0.67) * b.z; }`;
     planetMat.vertexColors = false;
     planetMat.onBeforeCompile = (s) => {
-      s.uniforms.tPlanet = { value: planetTex };
+      s.uniforms.tPlanet = { value: planetTex }; s.uniforms.vyTowns = { value: towns };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n varying vec3 vP0; varying vec2 vP1;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vP0 = position; vP1 = uv;');
       s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + GL)
         .replace('#include <color_fragment>', `{
@@ -1491,9 +1493,13 @@
           diffuseColor.rgb = mix(q, vec3(0.78), pCld * 0.82); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.95, 0.30, pSea * (1.0 - pCld));')
         .replace('#include <normal_fragment_maps>', `{ vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx); float dt = dot(dx, r1), hh = pHgt * 0.045 + pCld * 0.03;
+          #if NUM_DIR_LIGHTS > 0
+            float day = smoothstep(0.0, 0.30, dot(normal, directionalLights[0].direction)); dt = dt == 0.0 ? 1e-6 : dt; r1 *= day; r2 *= day; // no glints on the dark side
+          #endif
           normal = normalize(abs(dt) * normal - sign(dt) * (dFdx(hh) * r1 + dFdy(hh) * r2)); }`)
         .replace('#include <emissivemap_fragment>', `#if NUM_DIR_LIGHTS > 0
-          totalEmissiveRadiance += vec3(1.0, 0.64, 0.28) * 3.2 * pow(clamp(tri(pD, 8.0).r * 1.22, 0.0, 1.0), 9.0) * smoothstep(0.46, 0.62, tri(pD, 1.1).a) * pGrn * (1.0 - pCld) * smoothstep(0.08, -0.14, dot(normal, directionalLights[0].direction));
+          float lit = 0.0; for (int i = 0; i < 17; i++) if (vyTowns[i].w > 0.0) lit = max(lit, 1.0 - smoothstep(0.35, 1.0, distance(pD, vyTowns[i].xyz) / vyTowns[i].w)); // the rest of the planet is wild and dark
+          totalEmissiveRadiance += vec3(1.0, 0.64, 0.28) * 3.2 * pow(clamp(tri(pD, 8.0).r * 1.22, 0.0, 1.0), 9.0) * lit * (1.0 - pSea) * (1.0 - pCld) * smoothstep(0.08, -0.14, dot(normal, directionalLights[0].direction));
         #endif`);
     };
     planetMat.customProgramCacheKey = () => 'vyPlanet'; planetMat.needsUpdate = true; syncPlanet();
