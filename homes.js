@@ -11,45 +11,51 @@
   // Called while the town is laid out: keeps the plot, the house itself is built when everything else stands
   function plan(s) { s.foot = foot(s.x, s.z, s.w, s.d); (window._cityBuildingFootprints = window._cityBuildingFootprints || []).push(s.foot); seeds.push(s); }
 
-  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2]];
+  // Houses keep their distance from roads, from each other and from everything else, and every front door opens
+  // onto its own clear yard, so nobody ever looks out at a neighbour's wall.
+  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2]], SIDE = 1, YARD = 4.6, START = [1.7, 1.6];
   const hit = (a, b) => a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2];
   function build(room) {
     const F = window._cityBuildingFootprints, list = seeds; seeds = [];
     window._cityBuildingFootprints = F.filter(f => !list.some(s => s.foot === f));
-    const solid = window._cityBuildingFootprints.map(f => { const w = (f.w || f.r * 1.5) / 2, d = (f.d || f.r * 1.5) / 2; return [f.x - w, f.x + w, f.z - d, f.z + d + 0.9]; }); // the way to a front door stays open
+    const solid = window._cityBuildingFootprints.map(f => { const w = (f.w || f.r * 1.5) / 2, d = (f.d || f.r * 1.5) / 2; return [f.x - w, f.x + w, f.z - d, f.z + d]; });
     solid.push([-5.2, 5.2, -16, 5.5]); // the grand temple and its forecourt
-    for (const [x, z] of window._cityTrees || []) solid.push([x - 0.35, x + 0.35, z - 0.35, z + 0.35]);
-    const box = (s) => [s.l, s.r, s.b, s.f], road = (a, b) => ROADS.some(([r, m]) => [r, -r].some(q => a < q + m && b > q - m));
-    for (const s of list) { s.l = s.x - s.w / 2; s.r = s.x + s.w / 2; s.b = s.z - s.d / 2; s.f = s.z + s.d / 2; }
-    const open = (q, me) => !solid.some(o => hit(q, o)) && !list.some(o => o !== me && hit(q, [o.l - 0.45, o.r + 0.45, o.b - 0.45, o.f + 0.6])) && !road(q[0] + 0.55, q[1] - 0.55) && !road(q[2] + 6.55, q[3] + 5.45);
-    const near = (ax, az) => { // the nearest plot with room for a whole house
+    for (const [x, z] of window._cityTrees || []) solid.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]);
+    const road = (a, b) => ROADS.some(([r, m]) => [r, -r].some(q => a < q + m && b > q - m)), placed = [];
+    const body = (q) => [q[0] - SIDE, q[1] + SIDE, q[2] - SIDE, q[3] + SIDE], yard = (q) => [q[0] + 0.3, q[1] - 0.3, q[3], q[3] + YARD];
+    const fits = (q, me) => !road(q[0], q[1]) && !road(q[2] + 6, q[3] + 6) && !solid.some(o => hit([q[0] - 0.55, q[1] + 0.55, q[2] - 0.55, q[3] + 0.55], o) || hit(yard(q), o) || hit(q, yard(o)))
+      && !placed.some(o => o !== me && (hit(body(q), o.q) || hit(yard(q), o.q) || hit(q, yard(o.q))));
+    const start = (x, z) => [x - START[0], x + START[0], z - START[1], z + START[1]];
+    const near = (ax, az, hw, hd) => { // the nearest plot with room for a whole house
       let best = null, far = 1e9;
-      for (let x = -38; x <= 38; x += 0.5) for (let z = -44; z <= 32; z += 0.5) { const d = Math.hypot(x - ax, z - az); if (d < far && !(window.VyomaGrowth && window.VyomaGrowth.covers(x, z, 1.5)) && localHeight(x, z) >= 0 && open([x - 2.35, x + 2.35, z - 2.2, z + 2.6], null)) { far = d; best = [x, z]; } }
+      for (let x = -54; x <= 54; x += 0.5) for (let z = -60; z <= 48; z += 0.5) { const d = Math.hypot(x - ax, z - az); if (d < far && !(window.VyomaGrowth && window.VyomaGrowth.covers(x, z, 1.8)) && localHeight(x, z) >= 0 && fits([x - hw, x + hw, z - hd, z + hd], null)) { far = d; best = [x, z]; } }
       return best;
     };
-    for (const [who, ax, az, wall, roof, love] of BUILDERS) { // the five builders live where they always did, as near as there is room
-      const best = near(ax, az);
-      if (best) list.push({ owner: who, x: best[0], z: best[1], wall, roof, love, sign: window.claimName(`${who} Home`), l: best[0] - 1.7, r: best[0] + 1.7, b: best[1] - 1.6, f: best[1] + 1.6 });
-    }
+    for (const [owner, x, z, wall, roof, love] of BUILDERS) list.push({ owner, x, z, wall, roof, love, sign: window.claimName(`${owner} Home`) }); // the five builders live where they always did, as near as there is room
+    const put = (s, x, z) => { s.q = start(x, z); placed.push(s); };
+    const waiting = list.filter(s => { const q = start(s.x, s.z); if (!fits(q, null)) return true; put(s, s.x, s.z); return false; });
+    const settle = (who) => { for (const s of who) { const at = near(s.x, s.z, 2, 1.9); if (at) put(s, at[0], at[1]); else console.warn('no plot for', s.owner); } };
+    settle(waiting);
     const grow = () => { for (let moved = true; moved;) { // everyone takes a small step outwards in turn, so neighbours share fairly
       moved = false;
-      for (const s of list) for (const k of ['b', 'l', 'r', 'f']) {
-        const t = 0.1, g = 0.55; if (k === 'l' || k === 'r' ? s.r - s.l > MAXW - t : s.f - s.b > MAXD - t) continue;
-        const q = k === 'l' ? [s.l - t - g, s.l - g, s.b - g, s.f + g] : k === 'r' ? [s.r + g, s.r + t + g, s.b - g, s.f + g] : k === 'b' ? [s.l - g, s.r + g, s.b - t - g, s.b - g] : [s.l - g, s.r + g, s.f + g, s.f + t + g + 0.35];
-        if (q[1] > q[0] && q[3] > q[2] && open(k === 'f' ? [q[0] + 0.3, q[1] - 0.3, q[2], q[3]] : q, s)) { s[k] += k === 'l' || k === 'b' ? -t : t; moved = true; }
+      for (const s of placed) for (const k of [2, 0, 1, 3]) {
+        if (k < 2 ? s.q[1] - s.q[0] > MAXW - 0.1 : s.q[3] - s.q[2] > MAXD - 0.1) continue;
+        const q = s.q.slice(); q[k] += k % 2 ? 0.1 : -0.1;
+        if (fits(q, s)) { s.q = q; moved = true; }
       }
     } };
     grow();
-    const tight = list.filter(s => s.r - s.l < 3.55 || s.f - s.b < 2.95); // squeezed between neighbours: these move to the nearest open plot
-    for (const s of tight) { const at = near(s.x, s.z); if (!at) continue; s.x = at[0]; s.z = at[1]; s.l = at[0] - 1.7; s.r = at[0] + 1.7; s.b = at[1] - 1.6; s.f = at[1] + 1.6; }
-    if (tight.length) grow();
-    for (const s of list) house(s, room);
+    const tight = placed.filter(s => s.q[1] - s.q[0] < 3.55 || s.q[3] - s.q[2] < 3.15); // squeezed all the same: these move too
+    for (const s of tight) placed.splice(placed.indexOf(s), 1);
+    settle(tight); grow();
+    for (const s of placed) [s.l, s.r, s.b, s.f] = s.q;
+    for (const s of placed) house(s, room);
   }
   function house(s, room) {
     const w = Math.round((s.r - s.l) * 100) / 100, d = Math.round((s.f - s.b) * 100) / 100, x = (s.l + s.r) / 2, z = (s.b + s.f) / 2;
     const love = s.love || LOVES[s.owner] || KINDS[[...s.owner].reduce((a, c) => a + c.charCodeAt(0), 0) % KINDS.length];
     room({
-      x, z, w, d, h: H, wallCol: s.wall, floorCol: 0xd6c3a5, roofCol: s.roof, sign: s.sign, room: { kind: 'home', owner: s.owner, home: { love, flip: Math.round(Math.abs(x * 5 + z)) % 2 === 1 } },
+      x, z, w, d, h: H, wallCol: s.wall, floorCol: 0xd6c3a5, roofCol: s.roof, sign: s.sign, room: { kind: 'home', owner: s.owner, home: { sign: s.sign, love, flip: Math.round(Math.abs(x * 5 + z)) % 2 === 1 } },
       propsFn: (g) => {
         const roof = new THREE.MeshStandardMaterial({ color: new THREE.Color(s.roof).lerp(new THREE.Color(0x857468), 0.45), roughness: 0.7 }), add = (geo, mat, a, b, c, X, Y, Z, rx = 0, look = '') => { const q = new THREE.Mesh(geo, mat); q.scale.set(a, b, c); q.position.set(X, Y, Z); q.rotation.x = rx; if (look) q.userData.look = look; g.add(q); };
         const cube = new THREE.BoxGeometry(1, 1, 1), up = 0.42, run = d / 2 + 0.22;
@@ -121,6 +127,10 @@
     }
 
     // living room on one side, kitchen and dining on the other, the way in between
+    { // the owner's name, facing whoever comes in
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const c = cv.getContext('2d'); c.fillStyle = '#f7f1e3'; c.fillRect(0, 0, 512, 96); c.strokeStyle = '#b98a3a'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 86); c.fillStyle = '#3b2a1a'; c.font = 'bold 52px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${r.owner}\u2019s Home`, 256, 50, 470);
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.19), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); m.position.set(0, 1.46, P + WALL / 2 + 0.012); g.add(m);
+    }
     const D = Z1 - P, mz = (P + Z1) / 2, SX = -X + 0.24, sl = Math.min(1.0, D - 0.3);
     put(box, main, 0.4, 0.17, sl, SX, 0.13, mz, { look: 'CLOTH' }); put(box, main, 0.1, 0.34, sl, SX - 0.15, 0.3, mz, { look: 'CLOTH' }); for (const a of [-1, 1]) { put(box, main, 0.4, 0.26, 0.09, SX, 0.17, mz + a * sl / 2, { look: 'CLOTH' }); put(box, a > 0 ? GOLD : CREAM, 0.07, 0.17, 0.19, SX - 0.06, 0.3, mz + a * sl * 0.27, { look: 'CLOTH' }); }
     const room2 = X - 0.5; if (room2 > 1.2) { rug(SX + 0.52, mz, 0.62, sl); table(SX + 0.52, mz, 0.26, Math.min(0.5, sl * 0.6), 0.2); put(cyl, WHITE, 0.03, 0.05, 0.03, SX + 0.52, 0.245, mz + 0.08); put(box, BOOKS[1], 0.1, 0.02, 0.13, SX + 0.52, 0.23, mz - 0.1); }
@@ -136,5 +146,6 @@
   }
   const bed = (r) => { const { X, Z0, P, way } = layout(r), l = Math.min(1.16, P - Z0 - 0.06); return { cx: r.x, cz: r.z, x: r.x + (-X + 0.42) * way, y: r.y + 0.085 + 0.31 + 0.05, head: r.z + Z0 + 0.1, len: l - 0.08, door: r.d / 2 + 0.6 }; };
   const rooms = (r) => layout(r).wide ? 5 : 4;
-  window.VyomaHomes = { plan, build, furnish, bed, rooms };
+  const doorway = (x, z) => (window._rooms || []).some(r => r.home && Math.abs(x - r.x) < 1 && z > r.z + r.d / 2 - 0.2 && z < r.z + r.d / 2 + 2.6); // no lamp post in front of a door
+  window.VyomaHomes = { doorway, plan, build, furnish, bed, rooms };
 })();

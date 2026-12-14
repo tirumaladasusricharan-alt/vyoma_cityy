@@ -973,7 +973,7 @@
     dead.forEach(([p, m]) => p.remove(m));
 
     if (window.VyomaFacades) { // more street lamps, so the outer avenues are lit as well as the centre
-      const b = new Batch(), clear = (x, z) => window._cityBuildingFootprints.every(f => Math.hypot(x - f.x, z - f.z) > f.r * .8 + .25);
+      const b = new Batch(), clear = (x, z) => !window.VyomaHomes.doorway(x, z) && window._cityBuildingFootprints.every(f => Math.hypot(x - f.x, z - f.z) > f.r * .8 + .25);
       const near = (x, z, d) => bulbs.some(q => q[3] && Math.hypot(q[0] - x, q[2] - z) < d);
       window.VyomaFacades.lampSpots().forEach(([x, z, dx, dz]) => { if (clear(x, z) && !near(x + dx * .34, z + dz * .34, 5)) { window.VyomaFacades.lamp(x, z, dx, dz, K, (g, m, d) => b.add(g, m, d)); bulbs.push([x + dx * .34, 2.29, z + dz * .34, 1]); } });
       addMesh(b, matCity, true, 'vyLamps');
