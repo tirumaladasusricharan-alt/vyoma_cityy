@@ -7,8 +7,8 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="animals.js?v=1"></script>
   <script src="facades.js?v=1"></script>
-  <script src="journeys.js?v=1"></script>
-  <script src="wall.js?v=1"></script>
+  <script src="journeys.js?v=2"></script>
+  <script src="wall.js?v=2"></script>
   <script src="graphics.js?v=10"></script>
   <script src="rooms.js?v=3"></script>
   <script src="mind.js?v=12"></script>
@@ -2083,7 +2083,9 @@
               }
               let tx = bx + ((i % 3) - 1) * 0.28, tz = bz + ((i % 2) - 0.5) * 0.25;
               // Route pedestrians around outside walls to the open +Z front doorway before walking inside
-              if (!o.roamRoofY && Math.hypot(bx - o.x, bz - o.z) > 1.2) {
+              const path = o.roamRoofY ? null : window.VyomaTrips.walkTo(o, tx, tz);
+              if (path) [tx, tz] = path;
+              else if (!o.roamRoofY && Math.hypot(bx - o.x, bz - o.z) > 1.2) {
                 if (o.z < bz + 0.5 && Math.abs(o.x - bx) > 0.6) {
                   tx = bx + (o.x >= bx ? 3.2 : -3.2);
                   tz = bz + 3.6;
@@ -2097,7 +2099,7 @@
               if (wd > 0.35) {
                 o.x += (wdx / wd) * 0.055;
                 o.z += (wdz / wd) * 0.055;
-                o.worldMesh.rotation.y = Math.atan2(wdx, wdz);
+                const turn = Math.atan2(wdx, wdz) - o.worldMesh.rotation.y; o.worldMesh.rotation.y += Math.max(-0.16, Math.min(0.16, Math.atan2(Math.sin(turn), Math.cos(turn))));
                 o.currentActivity = o.mindTrip ? `On the way: ${act}` : `Heading to ${act.replace(/^(?:Working|Studying|Playing|Helping) (?:inside|at) /, '')}`;
               } else {
                 o.currentActivity = act;
@@ -2107,10 +2109,12 @@
               giveVehicle(o, i);
               const fieldAng = (i * 2.39996 + Math.floor(year / 360) * 0.9) % (Math.PI * 2);
               const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 12) : (64 + (i % 6) * 7);
-              const [fx, fz] = window.VyomaWall.via(o, Math.cos(fieldAng) * fieldRad, -6 + Math.sin(fieldAng) * fieldRad); // out through a city gate
+              const [fx, fz] = window.VyomaWall.field(Math.cos(fieldAng) * fieldRad, -6 + Math.sin(fieldAng) * fieldRad);
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
-              if (fd > 1.2) {
+              if (window.VyomaWall.drive(o, fx, fz)) { // along the roads and out through a city gate
+                o.currentActivity = !o.inVehicle ? 'Walking to the car' : fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
+              } else if (fd > 1.2) {
                 const inCity = Math.hypot(o.x, o.z + 6) < 57.0;
                 if (inCity) {
                   // Inside Vyoma City: stay strictly on paved boulevard & ring road grid (right-hand lane)
@@ -2164,7 +2168,7 @@
         window.VyomaWall.guide(o);
         if (o.stage >= 3 && !o.asleep) {
           // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
-          if (!o.roamRoofY && !o.trip && window._cityBuildingFootprints) {
+          if (!o.roamRoofY && !o.trip && o.onPath !== year && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
               const b = window._cityBuildingFootprints[bi];
               const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
@@ -2189,7 +2193,7 @@
           if (o.trip && o.inVehicle) giveVehicle(o, i);
           if (o.vehicleMesh) {
             o.vehicleMesh.visible = !!(o.inVehicle || o.parked);
-            o.vehicleMesh.rotation.order = 'YXZ'; o.vehicleMesh.rotation.x = o.inVehicle ? -(o.pitch || 0) : 0;
+            o.vehicleMesh.rotation.order = 'YXZ'; o.vehicleMesh.rotation.x = o.inVehicle ? -(o.carTilt || 0) : 0;
             if (o.parked) {
               o.vehicleMesh.position.set(o.parked.x, groundY(o.parked.x, o.parked.z), o.parked.z); o.vehicleMesh.rotation.y = o.parked.ry;
             } else if (o.inVehicle) {

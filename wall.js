@@ -187,9 +187,13 @@ window.VyomaWall = (() => {
 
   // ---------------------------------------------------------------- crossing
   const ready = (g) => { g.pass = performance.now() + 2500; return g.t > .6; }; // open up for someone who is let through
-  function cross(g, x, z, way, speed) { // one step over the bridge; waits in front of a door that is still shut
-    const [d, s] = g.local(x, z), to = d + way * speed, line = way > 0 ? R - 3.2 : R + 1.3, meets = way > 0 ? d < line && to >= line : d > line && to <= line;
-    if (Math.abs(d - R) < 8 && !ready(g) && meets) return [x, z];
+  const STOP = [R - 4.3, R + 1.9]; // where to wait for the doors, inside and outside
+  function held(g, d0, d) { // moving from d0 to d: ask for the gate, and say whether to wait
+    if (d > d0 ? d < R - 12 || d0 > R : d > R + 12 || d0 < R) return false; // not coming up to it
+    const clear = ready(g); return !clear && (d > d0 ? d0 <= STOP[0] && d > STOP[0] : d0 >= STOP[1] && d < STOP[1]);
+  }
+  function cross(g, x, z, way, speed) { // one step over the bridge
+    const [d, s] = g.local(x, z), to = d + way * speed; if (held(g, d, to)) return [x, z];
     return g.at(to, s + clamp(clamp(s, -1.6, 1.6) - s, -.08, .08));
   }
   // Keeps one citizen to the gates. Called after every step; the wall decides only near the wall.
@@ -198,12 +202,14 @@ window.VyomaWall = (() => {
     const keep = () => { w.x = o.x; w.z = o.z; };
     if (o.asleep || o.stage < 3) { w.way = 0; return keep(); }
     const r0 = rad(w.x, w.z), r1 = rad(o.x, o.z), step = Math.hypot(o.x - w.x, o.z - w.z), inside = r0 < (IN + OUT) / 2;
+    const bound = o.stayWithCreator ? (rad(walkX, walkZ) < R) !== inside : inside ? !!(o.inVehicle || (o.trip && o.trip.kind === 'beach')) : !o.inVehicle || !!o.trip; // has to get to the other side
+    if (bound && !w.way && r0 > R - 13 && r0 < OUT + 4) { const g = across(o.x, o.z, 2.9); if (g && held(g, g.local(w.x, w.z)[0], g.local(o.x, o.z)[0])) { o.x = w.x; o.z = w.z; return; } }
     if (!w.way && (inside ? r1 < IN : r1 > OUT)) return keep();
     if (!w.way && step > 3 && (r1 < IN || r1 > OUT) && !o.inVehicle) return keep(); // put somewhere else
     const speed = clamp(step, o.inVehicle ? .16 : .07, .17), go = (x, z) => { if (x !== w.x || z !== w.z) o.worldMesh.rotation.y = Math.atan2(x - w.x, z - w.z); o.x = x; o.z = z; keep(); };
     if (o.trip) { // the beach road leads straight through
       const g = across(o.x, o.z); w.way = 0;
-      if (g) { const d = g.local(o.x, o.z)[0], d0 = g.local(w.x, w.z)[0], a = R - 3.2, b = R + 1.3; if (Math.abs(d - R) < 8 && !ready(g) && (d0 < a && d >= a || d0 > b && d <= b)) { o.x = w.x; o.z = w.z; } return keep(); }
+      if (g) { if (held(g, g.local(w.x, w.z)[0], g.local(o.x, o.z)[0])) { o.x = w.x; o.z = w.z; } return keep(); }
     }
     if (w.way) { // on the bridge
       go(...cross(w.gate, w.x, w.z, w.way, speed));
@@ -211,22 +217,39 @@ window.VyomaWall = (() => {
       return;
     }
     const edge = inside ? IN : OUT, a0 = Math.atan2(w.z - CZ, w.x);
-    const wants = o.stayWithCreator ? (rad(walkX, walkZ) < R) !== inside : inside ? !!(o.inVehicle || o.trip) : !o.inVehicle || !!o.trip;
-    if (!wants) { // turn round at the wall, or drive on along the river
+    if (!bound) { // turn round at the wall, or drive on along the river
       const a = inside ? a0 : Math.atan2(o.z - CZ, o.x); o.x = Math.cos(a) * edge; o.z = CZ + Math.sin(a) * edge; o.vx *= -1; o.vz *= -1; return keep();
     }
     const g = nearest(w.x, w.z), [gx, gz] = g.at(edge), ga = Math.atan2(gz - CZ, gx), da = Math.atan2(Math.sin(ga - a0), Math.cos(ga - a0));
     if (Math.abs(da) * edge < 1.4) { w.gate = g; w.way = inside ? 1 : -1; o.x = w.x; o.z = w.z; return; }
     const a = a0 + Math.sign(da) * Math.max(speed, .12) / edge; go(Math.cos(a) * edge, CZ + Math.sin(a) * edge); // follow the wall to the gate
   }
-  // Where a car heading for the fields should steer: along the boulevard to a gate first
-  function via(o, x, z) {
-    const r = rad(o.x, o.z), rt = rad(x, z); if (rt < WILD + 2) { const k = (WILD + 2) / rt; x *= k; z = CZ + (z - CZ) * k; }
-    if (r > OUT) return [x, z];
-    const g = nearest(x, z), [, s] = g.local(o.x, o.z), lines = [-40, -26, -12.5, 0, 12.5, 26, 40];
-    if (Math.abs(s) < 1.7 || r > IN - 2) return [g.dx * 80, CZ + g.dz * 80];
-    const close = (v) => lines.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a, 0); // first across to the boulevard
-    return g.dx ? [close(o.x) + (o.z < CZ ? -.68 : .68), CZ] : [0, CZ + close(o.z - CZ) + (o.x < 0 ? .68 : -.68)];
+  // Driving out to the fields: on foot to the nearest road, then in the right-hand lane to a gate
+  const LINES = [-40, -26, -12.5, 0, 12.5, 26, 40], SIDE = .68;
+  const field = (x, z) => { const k = Math.max(1, (WILD + 2) / rad(x, z)); return [x * k, CZ + (z - CZ) * k]; }; // never in the river
+  function plan(o, g) { // in metres along the gate's boulevard (u) and beside it (v)
+    const u = g.dx * o.x + g.dz * (o.z - CZ), v = -g.dz * o.x + g.dx * (o.z - CZ), world = ([a, b]) => [g.dx * a - g.dz * b, CZ + g.dz * a + g.dx * b], pts = [];
+    const close = (t, other) => LINES.filter((l) => Math.hypot(l, other) < 51).sort((a, b) => Math.abs(a - t) - Math.abs(b - t))[0];
+    if (Math.abs(v) > 3) {
+      const row = close(v, u), col = close(u, v), lane = (c) => c + (v < 0 ? -SIDE : SIDE);
+      if (Math.abs(v - row) < Math.abs(u - col) && row) { const c = close(u, row), b = row + (lane(c) > u ? SIDE : -SIDE); pts.push([u, b], [lane(c), b], [lane(c), SIDE]); } else pts.push([lane(col), v], [lane(col), SIDE]);
+    } else pts.push([Math.min(u, 50), SIDE]);
+    const way = pts.map(world), [ex, ez] = way[0], T = window.VyomaTrips, walk = Math.hypot(ex - o.x, ez - o.z) > 1.2 && T && T.route(o.x, o.z, ex, ez) || [];
+    return { g, way: [...walk, ...way, g.at(IN + 2, SIDE)], foot: walk.length + 1, i: 0 };
+  }
+  function drive(o, x, z) { // true while this citizen is still on the way out of the city
+    if (rad(o.x, o.z) > OUT - .5) { o.route = null; return false; }
+    o.onPath = year; if (o._wall && o._wall.way) { o.inVehicle = true; return true; }
+    if (!o.route || year - o.route.at > 2) o.route = plan(o, nearest(x, z));
+    const r = o.route, foot = r.i < r.foot; r.at = year; o.inVehicle = !foot;
+    let left = foot ? .075 : .17, hx = 0, hz = 0;
+    while (left > 0 && r.i < r.way.length) {
+      const [tx, tz] = r.way[r.i], dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+      if (d <= left) { o.x = tx; o.z = tz; left -= d; r.i++; } else { o.x += dx / d * left; o.z += dz / d * left; left = 0; }
+      if (d > .001) { hx = dx; hz = dz; }
+    }
+    if (hx || hz) { const a = o.worldMesh.rotation.y, t = Math.atan2(hx, hz) - a, turn = Math.atan2(Math.sin(t), Math.cos(t)); o.worldMesh.rotation.y = a + clamp(turn, -.11, .11); } // steer round corners
+    return true;
   }
   const blocked = (x, z) => { const r = rad(x, z); return r > IN && r < OUT; }; // for pets of the city
   function escort(a) { // a wild animal that turned up in the city is let out through a gate
@@ -280,5 +303,5 @@ window.VyomaWall = (() => {
   function visit() { visitSpot(-45, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
-  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, via, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
+  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
 })();

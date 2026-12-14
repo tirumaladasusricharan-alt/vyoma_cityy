@@ -127,6 +127,19 @@ window.VyomaTrips = (() => {
     return out;
   }
 
+  // everyday walks: the next point on a path round the buildings and in by the front door, or null
+  function walkTo(o, x, z) {
+    if (Math.hypot(o.x, o.z + 6) > 53 || Math.hypot(x, z + 6) > 53) { o.walk = null; return null; }
+    let w = o.walk;
+    if (!w || Math.abs(w.x - x) + Math.abs(w.z - z) > 0.6 || year - w.at > 2 || Math.hypot(o.x - w.ox, o.z - w.oz) > 0.5) { // a new place to go, or moved by something else
+      const way = Math.hypot(x - o.x, z - o.z) < 1.2 ? [] : route(o.x, o.z, x, z); if (!way) { o.walk = null; return null; }
+      w = o.walk = { x, z, way, i: 0 };
+    }
+    while (w.i < w.way.length && Math.hypot(w.way[w.i][0] - o.x, w.way[w.i][1] - o.z) < 0.4) w.i++;
+    w.at = year; w.ox = o.x; w.oz = o.z; o.onPath = year;
+    return w.i < w.way.length ? w.way[w.i] : [x, z];
+  }
+
   // ---------------------------------------------------------------- moving
   const face = (o, x, z) => { if (Math.hypot(x - o.x, z - o.z) > 0.01) o.worldMesh.rotation.y = Math.atan2(x - o.x, z - o.z); };
   function* follow(o, pts, speed = WALK) {
@@ -141,10 +154,10 @@ window.VyomaTrips = (() => {
       const [x, z] = point(clamp(o.x + dir * 1.6, END, 60), off), dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz) || 1;
       if (d < speed) break;
       o.x += dx / d * speed; o.z += dz / d * speed; o.worldMesh.rotation.y = Math.atan2(dx, dz);
-      o.pitch = o.inVehicle ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
+      o.carTilt = o.inVehicle ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
       yield;
     }
-    o.pitch = 0;
+    o.carTilt = 0;
   }
   const say = (o, text) => { o.currentActivity = text; };
   const late = (t) => t.leave || performance.now() > t.until;
@@ -264,7 +277,7 @@ window.VyomaTrips = (() => {
   function end(o, done) {
     const t = o.trip; if (!t) return;
     o.trip = null; if (!done) t.run.return(); // lets a half-finished journey give back its seat and ball
-    freeBay(o); o.tripY = null; o.inVehicle = false; o.sitting = false; o.pitch = 0; o.worldMesh.visible = true;
+    freeBay(o); o.tripY = null; o.inVehicle = false; o.sitting = false; o.carTilt = 0; o.worldMesh.visible = true;
     if (t.over) t.over(!!(done && t.been));
   }
   function step(o) { // one simulation step; the caller places the mesh
@@ -304,5 +317,5 @@ window.VyomaTrips = (() => {
   }
   const leave = (o) => { if (o.trip) { o.trip.leave = true; return true; } return false; };
 
-  return { zAt, onRoad, surface, ground, buildRoad, canReach, doorOf, route, step, cancel: (o) => end(o, false), leave, toBeach, toBuilding, backHome, free, count, get seats() { return SPOTS; }, END, WEST, HALF };
+  return { zAt, onRoad, surface, ground, buildRoad, canReach, doorOf, route, walkTo, step, cancel: (o) => end(o, false), leave, toBeach, toBuilding, backHome, free, count, get seats() { return SPOTS; }, END, WEST, HALF };
 })();
