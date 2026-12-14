@@ -1092,7 +1092,7 @@
     return { t: 1, slot, x: (A[0] + B[0]) / 2, y: (A[1] + B[1]) / 2, z: (A[2] + B[2]) / 2, e: [e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]], r0, r1, hh: Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]) / 2, yc: 0, sx: 1, sz: sz || 1 };
   }
   const radiusOf = (p) => p.t === 0 ? Math.min(p.a, p.b, p.c) : p.t === 1 ? Math.max(p.r0, p.r1) * Math.min(p.sx, p.sz) : Math.max(...p.tab) * Math.min(p.sx, p.sz);
-  const reach = (p) => p.t === 0 ? Math.max(p.a, p.b, p.c) : Math.hypot(p.hh + Math.abs(p.yc), (p.t === 1 ? Math.max(p.r0, p.r1) : Math.max(...p.tab)) * Math.max(p.sx, p.sz));
+  const reach = (p) => p.round ? p.hh + Math.max(p.r0, p.r1) : p.t === 0 ? Math.max(p.a, p.b, p.c) : Math.hypot(p.hh + Math.abs(p.yc), (p.t === 1 ? Math.max(p.r0, p.r1) : Math.max(...p.tab)) * Math.max(p.sx, p.sz));
   function dist(o, X, Y, Z) {
     const dx = X - o.x, dy = Y - o.y, dz = Z - o.z, e = o.e;
     const x = e[0] * dx + e[1] * dy + e[2] * dz, y = e[3] * dx + e[4] * dy + e[5] * dz, z = e[6] * dx + e[7] * dy + e[8] * dz;
@@ -1105,6 +1105,7 @@
     }
     const yy = y - o.yc, u = Math.max(0, Math.min(1, (yy + o.hh) / (2 * o.hh)));
     let r; if (o.t === 1) r = o.r0 + (o.r1 - o.r0) * u; else { const f = u * 24, i = Math.min(23, f | 0); r = o.tab[i] + (o.tab[i + 1] - o.tab[i]) * (f - i); }
+    if (o.round && Math.abs(yy) > o.hh) return Math.hypot(x, Math.abs(yy) - o.hh, z) - r; // rounded ends: no ridge where a muscle starts
     const ra = Math.max(r * o.sx, 1e-4), rc = Math.max(r * o.sz, 1e-4), a = x / ra, c = z / rc, k0 = Math.sqrt(a * a + c * c), k1 = Math.sqrt((a / ra) ** 2 + (c / rc) ** 2), q = Math.abs(yy) - o.hh;
     d = k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(ra, rc);
     return q <= 0 ? Math.max(d, q) : d > 0 ? Math.sqrt(d * d + q * q) : q;
@@ -1258,9 +1259,14 @@
   // and eyes, ears, horns and feathers are set exactly on its surface.
   const _e = new THREE.Euler(), _q = new THREE.Quaternion();
   function beastGeometry(o, div, far, withTail) {
-    const all = [...o.body, ...o.head], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], b = new ActorBatch();
-    const grow = (p, r) => [p.x, p.y, p.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v - r); hi[i] = Math.max(hi[i], v + r); });
-    all.forEach(p => grow(p, reach(p) * .8)); const L = all.length ? Math.max(...hi.map((v, i) => v - lo[i])) : .2, h = L / div, kr = Math.max(h * .5, o.k);
+    const b = new ActorBatch(), extent = (list) => {
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; list.forEach(p => { const r = reach(p) * .8; [p.x, p.y, p.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v - r); hi[i] = Math.max(hi[i], v + r); }); });
+      return list.length ? Math.max(...hi.map((v, i) => v - lo[i])) : .2;
+    };
+    // body, head and every leg get a grid of their own, fine enough for their own thickness: slim legs stay slim and apart
+    const trunk = o.body.filter(p => !p.leg), L = extent([...o.body, ...o.head]), h = extent(trunk.length ? trunk : o.body) / div, kr = Math.max(h * .5, o.k), legs = {};
+    if (trunk.length) o.body.forEach(p => { if (p.leg) { const id = (p.x > 0 ? 1 : 0) + (p.z > 0 ? 2 : 0); (legs[id] = legs[id] || []).push(p); } });
+    const thin = (p) => p.t === 0 ? Math.min(p.a, p.b, p.c) : Math.min(p.r0, p.r1);
     const thick = (p, h0) => { // nothing may be thinner than the grid can show
       const r = h0 * .8, q = { ...p }; if (q.t === 0) { q.a = Math.max(q.a, r); q.b = Math.max(q.b, r); q.c = Math.max(q.c, r); } else { const f = Math.max(1, r / (Math.max(q.r0, q.r1) * Math.min(q.sx, q.sz))); q.r0 = Math.max(q.r0 * Math.min(f, 2), r); q.r1 = Math.max(q.r1, r * .8); } return q;
     };
@@ -1275,7 +1281,9 @@
       return parts;
     };
     let face;
-    if (far) { const s = skin(all, h); face = s.slice(o.body.length); } else { skin(o.body, h); face = skin(o.head, h * .5); }
+    skin(trunk.length ? [...trunk, ...o.body.filter(p => p.leg && p.t === 1 && thin(p) > h * .9)] : o.body, h); // thighs also belong to the body, so they flow into it
+    Object.values(legs).forEach(l => skin(l, Math.max(extent(l) / (far ? 12 : div > 30 ? 40 : 24), Math.min(h, Math.min(...l.map(thin)) * (far ? 1.6 : div > 30 ? 1.1 : 1.4)))));
+    face = skin(o.head, Math.min(h, extent(o.head) / (far ? Math.min(div, 11) : div)));
     if (o.snapAll) face = face.concat(o.body);
     const field = (x, y, z) => { let s = 0; for (const p of face) s += Math.exp(Math.min(50, -dist(p, x, y, z) / o.k)); return s; };
     const put = (c, at) => {
@@ -1303,7 +1311,7 @@
     if (!e) {
       const o = window.VyomaAnimals(def, MAKERS); if (!o) return;
       const make = (div, far) => beastGeometry(o, div, far, false);
-      e = [null, make(LITE ? 14 : PHONE ? 18 : 24, false), make(LITE ? 10 : PHONE ? 11 : 14, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 16 : PHONE ? 30 : 46, false)); // close-up body is built on first approach
+      e = [null, make(LITE ? 13 : PHONE ? 15 : 18, false), make(PHONE || LITE ? 12 : 13, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 24 : 38, false)); // close-up body is built on first approach
       e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
     }
     const tail = a.tail; g.children.filter(c => c.isMesh && c !== tail).forEach(c => g.remove(c));
@@ -1321,7 +1329,7 @@
       h.bInst.getMatrixAt(0, O); O.decompose(P, Q, S); if (!(S.x > 0)) return;
       const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), plan = window.VyomaAnimals({ kind: h.sp.name, col: h.sp.col, w: h.sp.w, h: h.sp.h, d: h.sp.d }, MAKERS);
       const into = O.clone().invert().multiply(F), qn = Q.clone().invert().multiply(new THREE.Quaternion().setFromRotationMatrix(F));
-      h.vy = (PHONE ? [18, 10] : [34, 12]).map((div) => {
+      h.vy = (PHONE ? [14, 8] : [22, 9]).map((div) => {
         const geo = beastGeometry(plan, div, div < 20, true), P0 = geo.attributes.position, N0 = geo.attributes.normal;
         for (let i = 0; i < P0.count; i++) { // animal frame -> torso instance frame
           _v.fromBufferAttribute(P0, i).applyMatrix4(into); P0.setXYZ(i, _v.x, _v.y, _v.z);
