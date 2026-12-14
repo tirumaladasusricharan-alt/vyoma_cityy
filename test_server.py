@@ -233,6 +233,19 @@ class TestFallback(unittest.TestCase):
             self.assertEqual(vyoma_server.ask_groq("s", "u", "reply"), "ok")
             self.assertLess(nap.call_args[0][0], 4)
 
+    def test_a_question_waits_when_every_model_turns_out_to_be_busy(self):
+        import io, urllib.error
+        ok = mock.MagicMock(); ok.__enter__.return_value.read.return_value = b'{"choices":[{"message":{"content":"ok"}}]}'
+        busy = [urllib.error.HTTPError("u", 429, "busy", {"retry-after": "4"}, io.BytesIO()) for _ in vyoma_server.GROQ_MODELS["reply"]]
+        with mock.patch.dict(vyoma_server._model_rest_until, clear=True), mock.patch.object(vyoma_server, "get_groq_key", return_value="test"), \
+                mock.patch.object(vyoma_server.time, "sleep", side_effect=lambda s: vyoma_server._model_rest_until.clear()), mock.patch("urllib.request.urlopen", side_effect=busy + [ok]):
+            self.assertEqual(vyoma_server.ask_groq("s", "u", "reply"), "ok")
+
+    def test_the_same_answer_is_not_given_twice(self):
+        raw = iter([json.dumps({"lines": [{"who": "Nikki", "text": t}]}) for t in ("It was rough.", "The machine leaked all night.")])
+        r = vyoma_server.citizen_mind.think({"mode": "reply", "speaker": "Nikki", "text": "why?", "state": {"history": ["Person: how did you sleep", "Nikki: It was rough."]}}, lambda s, u, m: next(raw), "now")
+        self.assertEqual(r["lines"][0]["text"], "The machine leaked all night.")
+
     def test_unusable_answer_is_asked_again(self):
         raw = iter(["not json", json.dumps({"lines": [{"who": "Nikki", "text": "Badly, you woke me."}]})])
         r = vyoma_server.citizen_mind.think({"mode": "reply", "speaker": "Nikki", "text": "how is your sleep going on"}, lambda s, u, m: next(raw), "now")

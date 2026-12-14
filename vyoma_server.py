@@ -89,16 +89,23 @@ def ambient_may_use(model_id: str) -> bool:
 
 
 def ask_groq(system_prompt: str, user_prompt: str, group: str = "reply", as_json: bool = False) -> str | None:
+    answer = _ask_groq_once(system_prompt, user_prompt, group, as_json)
+    if answer or group != "reply" or not get_groq_key():
+        return answer
+    # every model is busy: when that is only for a few seconds, wait rather than leave the person's question unanswered
+    soonest = min(_model_rest_until.get(m, 0) for m in GROQ_MODELS[group]) - time.time()
+    if not 0 < soonest <= 11:
+        return None
+    time.sleep(soonest + 0.1)
+    return _ask_groq_once(system_prompt, user_prompt, group, as_json)
+
+
+def _ask_groq_once(system_prompt: str, user_prompt: str, group: str, as_json: bool) -> str | None:
     key = get_groq_key()
     if not key:
         return None
-    deadline = time.time() + 16
-    models = GROQ_MODELS[group]
-    if group == "reply":  # all busy for a few seconds only: wait for the first one rather than leave the question unanswered
-        soonest = min(_model_rest_until.get(m, 0) for m in models) - time.time()
-        if 0 < soonest <= 7:
-            time.sleep(soonest + 0.1)
-    for model_id in models:
+    deadline = time.time() + 10
+    for model_id in GROQ_MODELS[group]:
         left = deadline - time.time()
         if left < 1 or _model_rest_until.get(model_id, 0) > time.time():
             continue
@@ -112,7 +119,7 @@ def ask_groq(system_prompt: str, user_prompt: str, group: str = "reply", as_json
                     {"role": "user", "content": user_prompt},
                 ],
                 "temperature": 0.85,
-                "max_tokens": 1100 if group == "reply" else 800,
+                "max_tokens": 800 if group == "reply" else 800,
                 "reasoning_effort": "low" if "gpt-oss" in model_id else "none",
             }
             if as_json:

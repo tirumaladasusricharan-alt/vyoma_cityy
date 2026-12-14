@@ -427,6 +427,9 @@ def safe_state(raw) -> dict:
     }
 
 
+_BUILD_TALK = re.compile(r"\b(?:build|construct|make|create|design|add|put up|want|need|idea)", re.I)  # only then the long building rules are worth their tokens
+
+
 def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state: dict, now: str) -> tuple[str, str]:
     who = describe(speaker)
     if partner:
@@ -438,13 +441,13 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
         "If asked, say honestly that you are an AI character who reasons, not a conscious being.",
         who, HUMAN, THINK, VALUES, RESPECT, SANDBOX,
-        ACTIONS + (BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
+        ACTIONS + ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
     ]
     if mode == "reply":
         call = "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
-            "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Never dodge, never change the subject, never answer an older question again. "
+            "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Never dodge, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
@@ -521,8 +524,12 @@ def think(payload: dict, ask_model, now: str) -> dict:
         raw = ask_model(system, user, mode)
         result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
                                6 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
-        if not raw or (result and result["lines"]):
+        said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}
+        again = mode == "reply" and result and any(line["text"][:210].strip().lower() in said for line in result["lines"])
+        if not raw or (result and result["lines"] and not again):
             break
+        if again:
+            user += "\nYou already said exactly that. Answer this new message with something new."
     if result and result["lines"]:
         if mode == "talk" and len({line["who"] for line in result["lines"]}) == 1:  # the model forgot to name the friend
             for i, line in enumerate(result["lines"]):
