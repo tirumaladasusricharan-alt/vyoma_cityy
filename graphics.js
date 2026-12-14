@@ -58,7 +58,7 @@
   };
   const setV = (u, c, w) => { u.value.x = c.r ?? c.x ?? c[0]; u.value.y = c.g ?? c.y ?? c[1]; u.value.z = c.b ?? c.z ?? c[2]; if (w !== undefined) u.value.w = w; };
 
-  const CITY = { x: 0, z: -6, size: 112, res: 640 };
+  const CITY = { x: 0, z: -6, size: 148, res: 846 };
 
   function dataTexture(data, size, repeat) {
     const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
@@ -653,7 +653,7 @@
           vec4 c1 = texture2D(vyNoise, side * vec2(0.045, 0.03)), c2 = texture2D(vyNoise, side * 0.33);
           float green = smoothstep(0.0, 0.05, A.g - max(A.r, A.b)), hot = step(A.g * 2.2, A.r), sand = (1.0 - green) * step(A.b * 1.35, A.r) * (1.0 - hot);
           vec3 lush = mix(vec3(0.060, 0.110, 0.022), vec3(0.115, 0.150, 0.036), n1.r), dry = mix(vec3(0.25, 0.215, 0.085), vec3(0.18, 0.165, 0.060), n1.g);
-          vec3 grass = mix(lush, dry, smoothstep(0.42, 0.72, n0.r * 0.7 + n1.b * 0.35) * smoothstep(50.0, 75.0, length(w + vec2(0.0, 6.0))));
+          vec3 grass = mix(lush, dry, smoothstep(0.42, 0.72, n0.r * 0.7 + n1.b * 0.35) * smoothstep(68.0, 92.0, length(w + vec2(0.0, 6.0))));
           grass = mix(grass, vec3(0.115, 0.085, 0.052), smoothstep(0.66, 0.78, n1.a * 0.75 + n2.g * 0.28) * 0.75);
           grass *= 0.62 + 0.75 * n3.b;
           vec3 rock = mix(vec3(0.17, 0.155, 0.14), vec3(0.33, 0.31, 0.285), c1.r) * (0.55 + 0.75 * c2.g);
@@ -662,7 +662,7 @@
           base = mix(base, vec3(0.37, 0.295, 0.19) * (0.82 + 0.3 * n2.r) * (0.85 + 0.3 * n3.g), sand);
           float slate = (1.0 - green) * (1.0 - hot) * step(A.r, A.b) * step(A.r, 0.4);
           base = mix(base, mix(dry * (0.62 + 0.75 * n3.b), rock * 1.05, smoothstep(0.40, 0.62, n1.r * 0.6 + n2.b * 0.45)), slate);
-          float shore = max(smoothstep(-260.0, -270.0, w.x + (n1.r - 0.5) * 10.0), 0.85 * (1.0 - smoothstep(-0.06, 0.24, vWPos.y + (n1.g - 0.5) * 0.22)) * step(56.0, length(w + vec2(0.0, 6.0)))) * (1.0 - hot) * step(A.r, 0.4);
+          float shore = max(smoothstep(-260.0, -270.0, w.x + (n1.r - 0.5) * 10.0), 0.85 * (1.0 - smoothstep(-0.06, 0.24, vWPos.y + (n1.g - 0.5) * 0.22)) * step(73.4, length(w + vec2(0.0, 6.0)))) * (1.0 - hot) * step(A.r, 0.4);
           base = mix(base, mix(vec3(0.37, 0.295, 0.19), vec3(0.17, 0.135, 0.09), 1.0 - smoothstep(-0.26, 0.02, vWPos.y)) * (0.82 + 0.3 * n2.r) * (0.86 + 0.28 * n3.g), shore);
           sand = max(sand, shore);
           float alive = (1.0 - hot) * (1.0 - sand) * step(A.r, 0.8);
@@ -980,6 +980,7 @@
     }
     if (window.VyomaWall) window.VyomaWall.bake(K, Batch, addMesh, bulbs, matCity); // the city wall and its gates
     if (window.VyomaTemple) window.VyomaTemple.bake(K, Batch, addMesh, bulbs, matCity, { melt, ball, limb }); // the grand temple
+    if (window.VyomaGrowth) window.VyomaGrowth.bake(K, Batch, addMesh, bulbs, matCity); // malls, casinos, theatres and the farmyard
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
     bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
@@ -995,6 +996,7 @@
     window._cityBuildingFootprints.forEach(f => { if (f.r === 1.8) rect(maskData, 0, f.x, f.z, 2.3, 2.3, 255); });
     rect(maskData, 0, -10.5, -14, 2.9, 3.4, 255);
     if (window.VyomaTemple) { const { foot: f, hall: h } = window.VyomaTemple; rect(maskData, 0, f.x, f.z, f.w + .3, f.d + .3, 255); rect(lampData, 3, ...h, 255); splat(lampData, 0, -8.2, 3.4, [.7, .5, .28]); }
+    if (window.VyomaGrowth) window.VyomaGrowth.ground((x, z, w, d) => rect(maskData, 0, x, z, w, d, 255), (x, z, w, d) => rect(lampData, 3, x, z, w, d, 255), (x, z, r, c) => splat(lampData, x, z, r, c));
     U.vyLamp.value.needsUpdate = true; U.vyMask.value.needsUpdate = true;
 
     buildHalos(bulbs); buildSpray(jets); buildGrass();
@@ -1045,8 +1047,8 @@
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     for (let i = 0; i < N; i++) off.push(rnd() * T, rnd() * T, rnd(), rnd());
     g.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(off), 4)); g.instanceCount = N;
-    const hts = new Float32Array(97 * 97); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
-    const terr = new THREE.DataTexture(hts, 97, 97, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
+    const hts = new Float32Array(121 * 121); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
+    const terr = new THREE.DataTexture(hts, 121, 121, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
     matGrass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
     const way = new Float32Array(256); for (let i = 0; i < 256; i++) way[i] = window.VyomaTrips.zAt(-40 - i); // middle line of the beach road
     const wayTex = new THREE.DataTexture(way, 256, 1, THREE.RedFormat, THREE.FloatType); wayTex.needsUpdate = true;
@@ -1054,21 +1056,21 @@
       s.uniforms.vyTerr = { value: terr }; s.uniforms.vyWay = { value: wayTex };
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute vec4 aOff; uniform vec4 vyHor; uniform sampler2D vyMask, vyNoise, vyTerr, vyWay;
         float vyH(vec2 p) { // same triangles as the visible terrain
-          if (length(p + vec2(0.0, 6.0)) < 52.0) return 0.06;
-          vec2 g = clamp((p + 450.0) / 9.375, 0.0, 95.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
+          if (length(p + vec2(0.0, 6.0)) < 70.0) return 0.06;
+          vec2 g = clamp((p + 562.5) / 9.375, 0.0, 119.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
           float a = texelFetch(vyTerr, i, 0).r, b = texelFetch(vyTerr, i + ivec2(1, 0), 0).r, c = texelFetch(vyTerr, i + ivec2(0, 1), 0).r, d = texelFetch(vyTerr, i + ivec2(1, 1), 0).r;
           return f.x + f.y <= 1.0 ? a + f.x * (b - a) + f.y * (c - a) : d + (1.0 - f.x) * (c - d) + (1.0 - f.y) * (b - d);
         }`)
         .replace('#include <begin_vertex>', `
           vec2 gp = aOff.xy + floor((cameraPosition.xz - aOff.xy) / ${T.toFixed(1)} + 0.5) * ${T.toFixed(1)};
           float gd = length(gp - cameraPosition.xz), keep = 1.0 - smoothstep(${(T * 0.3).toFixed(1)}, ${(T * 0.49).toFixed(1)}, gd);
-          keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(51.0, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 340.0)));
-          if (gp.x < -46.0 && gp.x > -269.0) keep *= step(2.95, abs(gp.y - texelFetch(vyWay, ivec2(int(-40.0 - gp.x + 0.5), 0), 0).r));
-          { float rr = length(gp + vec2(0.0, 6.0)); keep *= 1.0 - step(56.6, rr) * step(rr, 66.0); keep *= 1.0 - step(51.0, rr) * step(rr, 73.0) * step(min(abs(gp.x), abs(gp.y + 6.0)), 2.7); } // not in the river or on the bridges
-          float hy = vyH(gp), town = step(length(gp + vec2(0.0, 6.0)), 51.5);
+          keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(68.4, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 440.0)));
+          if (gp.x < -63.0 && gp.x > -269.0) keep *= step(2.95, abs(gp.y - texelFetch(vyWay, ivec2(int(-40.0 - gp.x + 0.5), 0), 0).r));
+          { float rr = length(gp + vec2(0.0, 6.0)); keep *= 1.0 - step(74.0, rr) * step(rr, 83.4); keep *= 1.0 - step(68.4, rr) * step(rr, 90.4) * step(min(abs(gp.x), abs(gp.y + 6.0)), 2.7); } // not in the river or on the bridges
+          float hy = vyH(gp), town = step(length(gp + vec2(0.0, 6.0)), 68.9);
           keep *= max(town, step(0.22, hy) * step(hy, 3.9) * step(-261.0, gp.x));
           vec4 g0 = texture2D(vyNoise, mat2(0.80, 0.60, -0.60, 0.80) * gp * 0.011), g1 = texture2D(vyNoise, gp * 0.061 + g0.rg * 0.2);
-          float dry = smoothstep(0.42, 0.72, g0.r * 0.7 + g1.b * 0.35) * smoothstep(50.0, 75.0, length(gp + vec2(0.0, 6.0)));
+          float dry = smoothstep(0.42, 0.72, g0.r * 0.7 + g1.b * 0.35) * smoothstep(68.0, 92.0, length(gp + vec2(0.0, 6.0)));
           keep *= 1.0 - 0.85 * smoothstep(0.50, 0.60, g1.a * 0.75 + 0.14) * (1.0 - town);
           float gh = 0.45 + 0.9 * texture2D(vyNoise, gp * 0.09).r + 0.35 * aOff.w, ga = aOff.z * 6.2831;
           vec3 transformed = vec3(position.x * cos(ga) - position.z * sin(ga), position.y * gh, position.x * sin(ga) + position.z * cos(ga)) * keep * 1.25;

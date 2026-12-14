@@ -134,7 +134,8 @@
   const flipped = (r) => Math.round(Math.abs(r.x * 5 + r.z)) % 2 === 1;
   function dress(r) {
     const g = new THREE.Group(), [main, soft] = pair(r.x + r.z * 3), flip = flipped(r);
-    for (const q of r.zones || [{}]) {
+    if (r.home) { const f = window.VyomaHomes.furnish(r, main, soft); f.position.y = 0.085; g.add(f); }
+    else for (const q of r.zones || [{}]) {
       const f = furnish(q.kind || r.kind, { hx: q.hx || r.w / 2 - 0.1, hz: q.hz || r.d / 2 - 0.1, H: q.H || r.h - 0.2, main, soft, flip: flip && !r.zones, lift: r.zones ? '' : r.lift, by: r.owner ? `${r.owner}’s home` : '', plain: true });
       f.position.set(q.dx || 0, 0.085, q.dz || 0); g.add(f);
     }
@@ -146,7 +147,9 @@
   function bed(name) {
     const r = (window._rooms || []).find(q => q.owner === name), b = r ? null : (window._autoAgentStructures || []).find(q => q.label === `${name} Home` && q.inside);
     if (!r && !b) return null;
+    if (r && r.home) return window.VyomaHomes.bed(r);
     const x = (r || b).x, z = (r || b).z, hx = r ? r.w / 2 - 0.1 : b.inside - 0.1, hz = r ? r.d / 2 - 0.1 : hx, fit = Math.min(Math.max(0.78, Math.min(1.05, hx / 1.37)), ((r ? r.h - 0.2 : 1.42) - 0.02) / 1.4);
+    if (r && r.zones) { const q = r.zones[0], k = Math.min(Math.max(0.78, Math.min(1.05, Math.min(q.hx, q.hz) / 1.37)), (q.H - 0.02) / 1.4), bx = x + q.dx; return { cx: bx, cz: z, x: bx - 0.92 * q.hx / 1.37, y: r.y + 0.085 + 0.33 * k + 0.05, head: z - 1.2 * q.hz / 1.37, len: q.hz / 1.37, door: Math.hypot(r.w, r.d) * 0.52 + 0.7 }; }
     return { cx: x, cz: z, x: x - 0.92 * hx / 1.37 * (r && flipped(r) ? -1 : 1), y: (r ? r.y + 0.085 : b.y + 0.2) + 0.33 * fit + 0.05, head: z - 1.2 * hz / 1.37, len: 1.0 * hz / 1.37, door: r ? Math.hypot(r.w, r.d) * 0.52 + 0.7 : b.inside * 1.12 + 1 };
   }
 

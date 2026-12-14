@@ -53,6 +53,16 @@ CITIZENS = {
     "Hajith": ("Bridge & Road Builder", "Determined", "Walks every path he lays"),
     "Harika": ("Landscape Architect", "Hopeful", "Saves old trees first"),
     "Darshu": ("Interior Designer & Muralist", "Lively", "Paints one wall in every room"),
+    "Sooraj": ("Cinema Projectionist", "Dreamy", "Knows every film by heart"),
+    "Varshini": ("Grand Mall Manager", "Confident", "Remembers every shopper"),
+    "Bhavani": ("Flower & Spice Farmer", "Gentle", "Sings to her marigolds"),
+    "Chinni": ("Vegetable Farmer", "Playful", "Races the sunrise to the field"),
+    "Ravi": ("Grain Farmer", "Steady", "Reads the sky for rain"),
+    "Satya": ("Theatre Actress", "Expressive", "Practises lines while walking"),
+    "Navadheer": ("Casino Host", "Polished", "Never forgets a face"),
+    "Surya": ("Galleria Shopkeeper", "Cheerful", "Starts every day with a joke"),
+    "Mohit": ("Card Dealer at Casino", "Sharp", "Shuffles cards without looking"),
+    "Mahesh": ("Orchard Farmer", "Patient", "Tastes the first mango himself"),
 }
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
@@ -93,9 +103,19 @@ LIVES = {
     "Hajith": ("new in Vyoma, grew up in a village cut off every monsoon until a small bridge was built, has wanted to build ever since, always has muddy shoes", "keen, asks how things work, a bit stubborn, speaks plainly"),
     "Harika": ("new in Vyoma, spent school holidays in her grandmother's mango orchard and cried when it was cut down, argues with Satish about where walls may go", "gentle until a tree is at risk, then very firm, thinks out loud"),
     "Darshu": ("new in Vyoma, got in trouble for painting her school wall and was later paid to finish it, always has paint on her sleeves, Harika is her closest friend", "bubbly, blunt about ugly colours, laughs a lot, interrupts herself"),
+    "Sooraj": ("sold popcorn outside a one-screen cinema as a boy and watched the same film forty times through a gap in the door, once ran the last reel upside down, is too shy to tell Satya she acts beautifully", "soft and dreamy, drifts into film scenes and then catches himself, says 'wait, wait, picture this'"),
+    "Varshini": ("sold bangles from a cardboard box at sixteen and paid her brother's school fees with it, runs the whole mall in flat shoes because heels once cost her a customer, secretly eats lunch on the escalator steps after closing", "brisk, warm and businesslike, counts things off, bargains even with friends, laughs loud"),
+    "Bhavani": ("learned flowers from her mother who strung jasmine at the temple gate, lost one whole crop to a storm and replanted alone, sends Shreyas fresh garlands every week", "gentle and slow, calls people 'ra' or 'amma', asks if you've eaten, goes quiet when she's sad"),
+    "Chinni": ("the youngest of five, was always told he'd never wake up early enough to farm, so he beats everyone to the field, once grew a pumpkin too big to carry and still talks about it", "cheeky, quick, boasts and then admits the truth, tells silly vegetable jokes"),
+    "Ravi": ("has farmed wheat and rice since he was twelve, sat through three years without rain, keeps his father's old towel on his shoulder, can smell rain an hour early", "few plain words, long pauses, dry village humour, says what he thinks and stops"),
+    "Satya": ("left a bank job two days before her first play and forgot her only line that night, still shakes before every show, practises crying in front of the salon mirror until Vinita makes her laugh", "big feelings, changes voice mid-sentence, dramatic about tiny things, then suddenly very honest"),
+    "Navadheer": ("wore his uncle's borrowed suit to his first job and tore the sleeve, talked a friend out of a bad gambling habit and so keeps the casino to play chips only, irons his shirts at midnight", "smooth, polite, teasing, notices what you don't say, never in a hurry"),
+    "Surya": ("sold tea on trains and knows a joke from every station, gave away his first day's stock because he couldn't say no, his little shop bell was a gift from Uma", "sunny and talkative, opens with a joke, mixes up names, turns any topic into a story about a customer"),
+    "Mohit": ("was a maths teacher's son who learned card tricks to win friends, counts stairs without meaning to, lost a chess game to Nimmu and wants a rematch", "clever, quick, a little sarcastic, talks in odds and numbers, hides kindness behind jokes"),
+    "Mahesh": ("planted a mango stone the day his daughter was born and measures her against the tree, broke his leg falling from a coconut palm, argues with Harika over pruning and then shares fruit with her", "patient, fatherly, answers with a small story from the orchard, chuckles at himself"),
 }
 
-PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction")
+PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction", "farm", "mall", "casino", "theatre")
 SHAPES = ("house", "tower", "hall", "round", "glasshouse", "pavilion", "stepped")
 ROOFS = ("flat", "gable", "dome", "garden", "spire", "solar")
 COLORS = ("white", "cream", "sand", "brick", "terracotta", "rose", "green", "teal", "blue", "indigo", "slate", "gold")
@@ -126,7 +146,7 @@ _VERB = (r"kill|murder|hurt|harm|attack|poison|bomb|stab|shoot|torture|beat up|k
 _HARM = re.compile(rf"\b(?:{_VERB})(?:s|es|ed|ing)?\b", re.I)
 _WEAPON = re.compile(
     r"\b(?:weapons?|bombs?|guns?|missiles?|grenades?|explosives?|landmines?|torture|slaughter ?house|execution|gallows|"
-    r"gas chamber|concentration|slave\w*|cage for|prison for|toxic|nuclear waste|war machine|drugs? lab|meth|casino|brothel)\b", re.I)
+    r"gas chamber|concentration|slave\w*|cage for|prison for|toxic|nuclear waste|war machine|drugs? lab|meth|brothel)\b", re.I)
 _REQUEST = re.compile(r"^(?:please|now|ok|hey|just|go|let'?s|you must|you should|i want you to|i order you|can you|could you|will you|would you|help me|how (?:do|can|to|could) (?:i|we|you)?)\b", re.I)
 _QUESTION = re.compile(r"^(?:why|what|who|when|where|is|are|was|were|do|does|did|should|which|tell me|explain)\b", re.I)
 _NEGATED = re.compile(r"\b(?:not|never|no|don'?t|won'?t|can'?t|cannot|stop|prevent|avoid|protect|against|without|refuse|wrong|from being)\b", re.I)
@@ -336,6 +356,10 @@ RESPECT = (
     "with a statue in any town you may ever found. The person talking to you may or may not be him.\n"
     "YOUR DUTY TO NATURE: trees, rivers, animals and clean air come first. You plan whatever you build so that they protect nature, never at its cost."
 )
+NEW_QUARTER = (
+    "THE CITY NOW: farms by the south and west walls grow every grain, pulse, vegetable, fruit, spice and flower; there are two malls, two theatres and two casinos. "
+    "The casinos are for grown-ups and use play chips only, never real money."
+)
 SANDBOX = (
     "YOUR WORLD ENDS AT VYOMA: you exist only inside this simulated city and its planet. You have no computer, files, internet, code, "
     "passwords, keys, settings or server, and you cannot get them. If asked to use them, say honestly that you can only act inside Vyoma. "
@@ -440,7 +464,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         f"You are the mind of {speaker}{' and of ' + partner if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
         "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
         "If asked, say honestly that you are an AI character who reasons, not a conscious being.",
-        who, HUMAN, THINK, VALUES, RESPECT, SANDBOX,
+        who, HUMAN, THINK, VALUES, RESPECT, NEW_QUARTER, SANDBOX,
         ACTIONS + ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
     ]
     if mode == "reply":

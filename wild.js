@@ -6,7 +6,7 @@
   const HUNTERS = { // top speed, how long the breath lasts, how close it creeps before running, and prey of its own size (herds: 0 wildebeest, 1 deer, 2 gazelles)
     Cheetah: { run: .200, breath: 260, near: 13, herds: [2] }, Lion: { run: .150, breath: 230, near: 9, herds: [0, 1] }, Tiger: { run: .150, breath: 210, near: 8, herds: [1] }, Wolf: { run: .135, breath: 420, near: 12, herds: [2], prey: /^(Sheep|Rabbit)$/ }, Fox: { run: .105, breath: 200, near: 6, herds: [], prey: /^Rabbit$/ }
   };
-  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 338 && x > -272 && y >= .12 && y < 2.2; };
+  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 425 && x > -272 && y >= .12 && y < 2.2; };
   const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
 
   // ---------------------------------------------------------------- legs and body

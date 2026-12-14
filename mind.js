@@ -11,7 +11,8 @@
   const STORE = 'vyomaMind1';
   const PLACES = {
     cafe: [-4.6, -2.4, 'the Café'], clinic: [5.6, -9.6, 'the Clinic'], salon: [-4.6, -9.6, 'the Salon'], temple: [0, -13.2, 'the Temple'],
-    tower: [-5, -14.2, 'the Tower Lobby'], park: [5.2, 1.9, 'the Park'], plaza: [2.4, -1.2, 'the Plaza'], construction: [9.5, 2.2, 'the Construction Site']
+    tower: [-5, -14.2, 'the Tower Lobby'], park: [5.2, 1.9, 'the Park'], plaza: [2.4, -1.2, 'the Plaza'], construction: [9.5, 2.2, 'the Construction Site'],
+    farm: [-19.3, 44.2, 'the Farm'], mall: [-30.6, -52.6, 'the Grand Mall'], casino: [19.2, -51.7, 'the Casino'], theatre: [-19.2, -51.5, 'the Theatre']
   };
   const CARE = { // looking after the planet: where they go and what they are seen doing
     plant_tree: ['park', 'Planting a tree'], water_trees: ['park', 'Watering the trees'], feed_animals: ['plaza', 'Feeding the animals'],
@@ -93,10 +94,11 @@
     });
   }
   function isFree(x, z, h) {
-    if (Math.hypot(x, z + 6) + h * 1.5 > 50 || localHeight(x, z) < 0.05) return false;
+    if (Math.hypot(x, z + 6) + h * 1.5 > 68 || localHeight(x, z) < 0.05) return false;
+    if (window.VyomaGrowth.covers(x, z, h)) return false; // farmland and the new quarter
     const gap = 0.35;
     if (Math.abs(x) < 2.4 + h + gap || Math.abs(z + 6) < 2.4 + h + gap) return false;                        // boulevards and sidewalks
-    for (const r of [12.5, 26, 40]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
+    for (const r of [12.5, 26, 40, 56]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
     if (Math.hypot(x - walkX, z - walkZ) < h + 2) return false;                                              // never on top of the visitor
     if (taken.some(b => x + h + gap > b[0] && x - h - gap < b[1] && z + h + gap > b[2] && z - h - gap < b[3])) return false;
     return (window._cityBuildingFootprints || []).every(b => Math.hypot(x - b.x, z - b.z) >= b.r + h + 0.5);
@@ -104,7 +106,7 @@
   function findPlot(district, h) {
     survey(false);
     const turn = DISTRICTS[district], free = []; // every free plot, best match for the wished district first
-    for (let gx = -50; gx <= 50; gx += 1.5) for (let gz = -56; gz <= 44; gz += 1.5) {
+    for (let gx = -66; gx <= 66; gx += 1.5) for (let gz = -72; gz <= 60; gz += 1.5) {
       const x = gx + Math.random() * .7, z = gz + Math.random() * .7;
       if (!isFree(x, z, h)) continue;
       const r = Math.hypot(x, z + 6), off = typeof turn === 'number' ? Math.abs(Math.atan2(Math.sin(Math.atan2(z + 6, x) - turn), Math.cos(Math.atan2(z + 6, x) - turn))) * 40 : 0;
@@ -283,7 +285,7 @@
   function raiseHomes() {
     for (const o of HOMES) {
       const p = checkedPlan({ what: 'home', name: o.name, shape: 'house', roof: 'gable', size: 'small', floors: 1, color: o.color, accent: o.accent, features: ['flowers', 'lamps'], district: 'center' });
-      if (!p || !byName(o.by)) continue;
+      if (!p || !byName(o.by) || (window._rooms || []).some(r => r.owner === o.by)) continue; // already built with the city
       let best = null, far = Infinity;
       for (let x = -48; x <= 48; x += 1.5) for (let z = -54; z <= 42; z += 1.5) {
         const d = Math.hypot(x - o.at[0], z - o.at[1]);
@@ -308,7 +310,7 @@
   const idle = (o) => window.VyomaTrips.free(o) && !o.mindTrip;
   // Set one citizen going. True when they really set off.
   function setOff(who, go, { by, doing, pal, why, over } = {}) {
-    const T = window.VyomaTrips, name = who.personName; why = plain(why, 90);
+    const T = window.VyomaTrips, name = who.personName; why = plain(why, 90); if (go === 'casino' && who.ageGroup !== 'adult') go = 'theatre'; // grown-ups only
     if (go === 'beach') {
       if (hour() >= 15 || hour() < 6) { appendAgentChat(`🌇 ${name}: it is too late for the beach today, we are all back in town by sunset`); return false; }
       const friend = byName(pal), along = friend && idle(friend) && liking(friend.personName, name) > -2 ? friend : null; // a friend may come along, or may not want to
@@ -432,7 +434,7 @@
       me: person(me), partner: partner ? person(partner) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
     };
   }
-  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 31) / 10)); // Vyoma is enough for 31
+  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 46) / 10)); // the bigger Vyoma is enough for 46
   async function ask(body, wait) {
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), wait);
     try {

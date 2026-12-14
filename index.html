@@ -6,15 +6,18 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="animals.js?v=3"></script>
-  <script src="facades.js?v=1"></script>
+  <script src="facades.js?v=2"></script>
   <script src="statue.js?v=2"></script>
-  <script src="wild.js?v=1"></script>
-  <script src="journeys.js?v=5"></script>
-  <script src="wall.js?v=5"></script>
+  <script src="wild.js?v=2"></script>
+  <script src="journeys.js?v=6"></script>
+  <script src="wall.js?v=6"></script>
   <script src="temple.js?v=1"></script>
-  <script src="graphics.js?v=14"></script>
-  <script src="rooms.js?v=3"></script>
-  <script src="mind.js?v=14"></script>
+  <script src="homes.js?v=1"></script>
+  <script src="farm.js?v=1"></script>
+  <script src="growth.js?v=1"></script>
+  <script src="graphics.js?v=15"></script>
+  <script src="rooms.js?v=4"></script>
+  <script src="mind.js?v=15"></script>
   <style>
     :root {
       --bg: #050811;
@@ -205,7 +208,7 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
       <div>
         <h1>Vyoma City 3D</h1>
-        <div class="subtitle">City View · 36 Unique Citizens · Medical, Café, Salon &amp; Parks</div>
+        <div class="subtitle">City View · 46 Unique Citizens · Medical, Café, Malls, Theatres &amp; Farms</div>
       </div>
       <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:4px 9px;font-size:0.75rem;flex-shrink:0;background:#0ea5e9;color:#020617;border:none;font-weight:700;">◀ Hide</button>
     </div>
@@ -258,6 +261,18 @@
         <button onclick="VyomaTemple.visit()">🛕 Temple</button>
         <button onclick="visitSpot(-5.0,-12.5,'Skyscraper Lobby')">🏢 Tower</button>
         <button onclick="visitSpot(9.5,2.2,'Construction Site')">🏗️ Site</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:4px;">
+        <button onclick="VyomaGrowth.visit('farm')">🌾 Farms</button>
+        <button onclick="VyomaGrowth.visit('orchard')">🥭 Orchard</button>
+        <button onclick="VyomaGrowth.visit('grandmall')">🛍️ Grand Mall</button>
+        <button onclick="VyomaGrowth.visit('galleria')">🏬 Galleria</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:4px;">
+        <button onclick="VyomaGrowth.visit('casino')">🎰 Lotus Casino</button>
+        <button onclick="VyomaGrowth.visit('starcasino')">⭐ Star Casino</button>
+        <button onclick="VyomaGrowth.visit('theatre')">🎭 Theatre</button>
+        <button onclick="VyomaGrowth.visit('cinema')">🎬 Cinema</button>
       </div>
       <div class="btn-row">
         <button onclick="inspectCityBuild()">🏙️ City Builds</button>
@@ -501,7 +516,7 @@
     localWorldGroup.visible = false;
     scene.add(localWorldGroup);
 
-    const surfGeo = new THREE.PlaneGeometry(900, 900, 96, 96);
+    const surfGeo = new THREE.PlaneGeometry(1125, 1125, 120, 120);
     surfGeo.rotateX(-Math.PI / 2);
     const sPos = surfGeo.attributes.position;
     const sCols = [];
@@ -514,8 +529,8 @@
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
-      if (distCity < 58.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 52) / 6.0));
-      // Himalayan-style icy mountain belt (112..162), then Forest & Plains (-166..-285), then Deep Western Ocean (x < -285)!
+      if (distCity < 82.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 76) / 6.0));
+      // Himalayan-style icy mountain belt (124..162), then Forest & Plains (-166..-285), then Deep Western Ocean (x < -285)!
       if (distCity > 162.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 162.0) / 14.0);
         let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
@@ -536,7 +551,7 @@
         }
         return hPlain;
       }
-      const mtnEnvelope = distCity > 112.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 112.0) / 50.0)) * Math.PI) : 0;
+      const mtnEnvelope = distCity > 124.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 124.0) / 38.0)) * Math.PI) : 0;
       const ridge = mtnEnvelope * (9.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 8.5 + Math.sin(x * 0.15 - z * 0.11) * 3.8);
       return Math.max(0.28, 0.95 + base * 0.42) + ridge;
     }
@@ -561,7 +576,7 @@
     }
     const _terrainDetailTex = new THREE.CanvasTexture(_tDetC);
     _terrainDetailTex.wrapS = _terrainDetailTex.wrapT = THREE.RepeatWrapping;
-    _terrainDetailTex.repeat.set(48, 48);
+    _terrainDetailTex.repeat.set(60, 60);
 
     const _wDetC = document.createElement('canvas'); _wDetC.width = 128; _wDetC.height = 128;
     const _wDetX = _wDetC.getContext('2d');
@@ -572,27 +587,27 @@
     }
     const _waterWaveTex = new THREE.CanvasTexture(_wDetC);
     _waterWaveTex.wrapS = _waterWaveTex.wrapT = THREE.RepeatWrapping;
-    _waterWaveTex.repeat.set(40, 40);
+    _waterWaveTex.repeat.set(50, 50);
 
     const surfTerrain = new THREE.Mesh(surfGeo, new THREE.MeshStandardMaterial({ vertexColors: true, map: _terrainDetailTex, bumpMap: _terrainDetailTex, bumpScale: 0.22, roughness: 0.86 }));
     localWorldGroup.add(surfTerrain);
-    // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
+    // Exact O(1) barycentric height on the rendered 120x120 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      return Math.hypot(x, z + 6) < 52.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
+      return Math.hypot(x, z + 6) < 70.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
     }
     function lawnY(x, z) { // the visible ground itself, which already rises a little before the city ends
-      const gx = Math.max(0, Math.min(95, Math.floor((x + 450) / 9.375)));
-      const gz = Math.max(0, Math.min(95, Math.floor((z + 450) / 9.375)));
-      const fx = Math.max(0, Math.min(1, (x + 450) / 9.375 - gx));
-      const fz = Math.max(0, Math.min(1, (z + 450) / 9.375 - gz));
-      const i00 = gz * 97 + gx, i10 = i00 + 1, i01 = i00 + 97, i11 = i01 + 1;
+      const gx = Math.max(0, Math.min(119, Math.floor((x + 562.5) / 9.375)));
+      const gz = Math.max(0, Math.min(119, Math.floor((z + 562.5) / 9.375)));
+      const fx = Math.max(0, Math.min(1, (x + 562.5) / 9.375 - gx));
+      const fz = Math.max(0, Math.min(1, (z + 562.5) / 9.375 - gz));
+      const i00 = gz * 121 + gx, i10 = i00 + 1, i01 = i00 + 121, i11 = i01 + 1;
       const h00 = sPos.getY(i00), h10 = sPos.getY(i10), h01 = sPos.getY(i01), h11 = sPos.getY(i11);
       if (fx + fz <= 1) return h00 + fx * (h10 - h00) + fz * (h01 - h00);
       return h11 + (1 - fx) * (h01 - h11) + (1 - fz) * (h10 - h11);
     }
 
     const surfWater = new THREE.Mesh(
-      new THREE.PlaneGeometry(900, 900),
+      new THREE.PlaneGeometry(1125, 1125),
       new THREE.MeshStandardMaterial({ color: 0x0284c7, transparent: true, opacity: 0.82, roughness: 0.08, metalness: 0.35, bumpMap: _waterWaveTex, bumpScale: 0.24, side: THREE.DoubleSide })
     );
     surfWater.rotation.x = -Math.PI / 2;
@@ -658,7 +673,7 @@
         tries++;
         let fx, fz;
         if (placed % 4 === 0) {
-          const ang = Math.random() * 6.28, rad = 60 + Math.random() * 48;
+          const ang = Math.random() * 6.28, rad = 87 + Math.random() * 35;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         } else if (placed % 3 !== 0) {
           // Dense 100km Western Forest belt (-166..-280) leading right up to the Western Ocean!
@@ -667,7 +682,7 @@
         } else {
           // Outer Plains Groves beyond the mountains
           const ang = Math.PI * (0.45 + Math.random() * 1.1);
-          const rad = 170 + Math.random() * 110;
+          const rad = 170 + Math.random() * 180;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         }
         const fy = groundY(fx, fz);
@@ -697,7 +712,7 @@
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
     for (let m = 0; m < 28; m++) {
       const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const rad = 122 + Math.random() * 26;
+      const rad = 133 + Math.random() * 18;
       const mx = Math.cos(ang) * rad, mh = 12 + Math.random() * 14, mr = 7 + Math.random() * 5;
       let mz = -6 + Math.sin(ang) * rad;
       const roadZ = window.VyomaTrips.zAt(mx), pass = mr * 1.16 + 5.5; // the beach road runs through the pass between two peaks
@@ -719,8 +734,8 @@
     // Surface & seafloor rocks (strictly outside Vyoma City roads & buildings)
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
     for (let i = 0; i < 60; i++) {
-      const rx = (Math.random() - 0.5) * 150, rz = (Math.random() - 0.5) * 150;
-      if (Math.hypot(rx, rz + 6) < 60.0 || window.VyomaTrips.onRoad(rx, rz)) continue;
+      const rx = (Math.random() - 0.5) * 210, rz = (Math.random() - 0.5) * 210;
+      if (Math.hypot(rx, rz + 6) < 87.0 || window.VyomaTrips.onRoad(rx, rz)) continue;
       const ry = localHeight(rx, rz);
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.45, 0), matRock);
       rk.position.set(rx, ry + 0.12, rz);
@@ -1119,7 +1134,17 @@
         { name: 'Swaroop', gender: 'male', age: 'adult', role: 'Carpenter & Home Builder', mood: 'Easygoing', trait: 'Carves small wooden animals', pitch: 0.95, rate: 0.95, col: 0x65a30d, skin: 0xdca47b, hairCol: 0x292524 },
         { name: 'Hajith', gender: 'male', age: 'adult', role: 'Bridge & Road Builder', mood: 'Determined', trait: 'Walks every path he lays', pitch: 0.98, rate: 0.98, col: 0x0d9488, skin: 0xd49a73, hairCol: 0x1c1917, glasses: true },
         { name: 'Harika', gender: 'female', age: 'adult', role: 'Landscape Architect', mood: 'Hopeful', trait: 'Saves old trees first', pitch: 1.11, rate: 0.98, col: 0x16a34a, skin: 0xe3b28e, hairCol: 0x1c1917 },
-        { name: 'Darshu', gender: 'female', age: 'adult', role: 'Interior Designer & Muralist', mood: 'Lively', trait: 'Paints one wall in every room', pitch: 1.15, rate: 1.01, col: 0xd946ef, skin: 0xf0c19d, hairCol: 0x292524 }
+        { name: 'Darshu', gender: 'female', age: 'adult', role: 'Interior Designer & Muralist', mood: 'Lively', trait: 'Paints one wall in every room', pitch: 1.15, rate: 1.01, col: 0xd946ef, skin: 0xf0c19d, hairCol: 0x292524 },
+        { name: 'Sooraj', gender: 'male', age: 'adult', role: 'Cinema Projectionist', mood: 'Dreamy', trait: 'Knows every film by heart', pitch: 0.95, rate: 0.97, col: 0x1d4ed8, skin: 0xd49a73, hairCol: 0x1c1917, glasses: true },
+        { name: 'Varshini', gender: 'female', age: 'adult', role: 'Grand Mall Manager', mood: 'Confident', trait: 'Remembers every shopper', pitch: 1.12, rate: 1.02, col: 0xc026d3, skin: 0xf0c19d, hairCol: 0x1c1917 },
+        { name: 'Bhavani', gender: 'female', age: 'adult', role: 'Flower & Spice Farmer', mood: 'Gentle', trait: 'Sings to her marigolds', pitch: 1.08, rate: 0.95, col: 0xdb2777, skin: 0xc98d63, hairCol: 0x1c1917 },
+        { name: 'Chinni', gender: 'male', age: 'adult', role: 'Vegetable Farmer', mood: 'Playful', trait: 'Races the sunrise to the field', pitch: 1.00, rate: 1.03, col: 0x84cc16, skin: 0xc98d63, hairCol: 0x1c1917 },
+        { name: 'Ravi', gender: 'male', age: 'adult', role: 'Grain Farmer', mood: 'Steady', trait: 'Reads the sky for rain', pitch: 0.88, rate: 0.94, col: 0xca8a04, skin: 0xb97a50, hairCol: 0x1c1917 },
+        { name: 'Satya', gender: 'female', age: 'adult', role: 'Theatre Actress', mood: 'Expressive', trait: 'Practises lines while walking', pitch: 1.13, rate: 0.97, col: 0xbe123c, skin: 0xe8b996, hairCol: 0x1c1917 },
+        { name: 'Navadheer', gender: 'male', age: 'adult', role: 'Casino Host', mood: 'Polished', trait: 'Never forgets a face', pitch: 0.93, rate: 0.98, col: 0x7c2d12, skin: 0xe2b18c, hairCol: 0x1c1917 },
+        { name: 'Surya', gender: 'male', age: 'adult', role: 'Galleria Shopkeeper', mood: 'Cheerful', trait: 'Starts every day with a joke', pitch: 0.97, rate: 1.02, col: 0xf97316, skin: 0xd69c74, hairCol: 0x1c1917 },
+        { name: 'Mohit', gender: 'male', age: 'adult', role: 'Card Dealer at Casino', mood: 'Sharp', trait: 'Shuffles cards without looking', pitch: 0.96, rate: 1.00, col: 0x334155, skin: 0xdca47b, hairCol: 0x1c1917, glasses: true },
+        { name: 'Mahesh', gender: 'male', age: 'adult', role: 'Orchard Farmer', mood: 'Patient', trait: 'Tastes the first mango himself', pitch: 0.87, rate: 0.95, col: 0x15803d, skin: 0xc08457, hairCol: 0x1c1917 }
       ];
       const idx = organisms.length;
       const fam = FAMILIES[Math.floor(idx / 3) % FAMILIES.length];
@@ -1210,19 +1235,19 @@
       };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-      const w1 = new THREE.Mesh(new THREE.BoxGeometry(106, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 106), walkMat); w2.position.set(cx, 0.03, cz);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(140.8, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 140.8), walkMat); w2.position.set(cx, 0.03, cz);
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const laneWhite = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(104, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 104), roadMat); r2.position.set(cx, 0.05, cz);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(138.8, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 138.8), roadMat); r2.position.set(cx, 0.05, cz);
       for (const off of [-0.09, 0.09]) {
-        const s1 = new THREE.Mesh(new THREE.BoxGeometry(104, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
-        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 104), stripeMat); s2.position.set(cx + off, 0.055, cz);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(138.8, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 138.8), stripeMat); s2.position.set(cx + off, 0.055, cz);
         localLifeGroup.add(s1, s2);
       }
-      for (let d = -50; d <= 50; d += 2.2) {
+      for (let d = -67.6; d <= 67.6; d += 2.2) {
         if (Math.abs(d) < 2.2) continue;
         for (const lOff of [-0.9, 0.9]) {
           const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.08), laneWhite); d1.position.set(cx + d, 0.056, cz + lOff);
@@ -1231,9 +1256,10 @@
         }
       }
       // Outer Ring Avenues (inner, mid & outer expanded grid)
-      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0]) {
-        const rx = new THREE.Mesh(new THREE.BoxGeometry(100, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
-        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, 100), roadMat); rz.position.set(cx + rOff, 0.048, cz);
+      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0, -56.0, 56.0]) {
+        const long = Math.abs(rOff) > 50 ? 81.8 : 113.8; // the newest streets close the grid just inside the wall
+        const rx = new THREE.Mesh(new THREE.BoxGeometry(long, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
+        const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, long), roadMat); rz.position.set(cx + rOff, 0.048, cz);
         localLifeGroup.add(rx, rz);
       }
       localLifeGroup.add(w1, w2, r1, r2);
@@ -1564,10 +1590,10 @@
         [cx - 11.0, cz + 6.8, 1.0], [cx + 11.2, cz - 6.8, 1.1], [cx - 2.7, cz - 14.8, 1.05],
         [cx + 2.7, cz - 14.8, 1.05], [cx - 2.4, cz + 11.0, 1.0]
       ];
-      treeCoords.forEach(([tx, tz, sc]) => buildTree(tx, tz, sc));
+      treeCoords.forEach(([tx, tz, sc]) => buildTree(tx, tz, sc)); window._cityTrees = treeCoords;
 
       // 30 Individual Cozy Citizen Houses (Common-Sense Non-Overlapping Residential Plots!)
-      const residents = ['Nikki', 'Santosh', 'Tanishma', 'Anell', 'Vinita', 'Gowthami', 'Vaishnavi', 'Mitesh', 'Madhav', 'Shreyas', 'Uma', 'Nimmu', 'Bindu', 'Sofie', 'Charan', 'Aria', 'Kiran', 'Leo', 'Maya', 'Dev', 'Tara', 'Zara', 'Rohan', 'Elena', 'Liam', 'Meher', 'Pavan', 'Vamshi', 'Yeshu', 'Cosmos', 'Jaswanth']; // who lives where, in the order of CITIZENS; the five builders' homes are in mind.js
+      const residents = ['Nikki', 'Santosh', 'Tanishma', 'Anell', 'Vinita', 'Gowthami', 'Vaishnavi', 'Mitesh', 'Madhav', 'Shreyas', 'Uma', 'Nimmu', 'Bindu', 'Sofie', 'Charan', 'Aria', 'Kiran', 'Leo', 'Maya', 'Dev', 'Tara', 'Zara', 'Rohan', 'Elena', 'Liam', 'Meher', 'Pavan', 'Vamshi', 'Yeshu', 'Cosmos', 'Jaswanth']; // who lives where, in the order of CITIZENS; the five builders' homes are in homes.js
       const houseCols = [0xfef3c7, 0xdbeafe, 0xfce7f3, 0xdcfce7, 0xfde68a, 0xe0e7ff];
       const roofCols = [0xb45309, 0x1e3a8a, 0x9f1239, 0x15803d, 0x7c2d12, 0x334155];
       for (let hIdx = 0; hIdx < 31; hIdx++) {
@@ -1587,7 +1613,8 @@
         }
         const hc = houseCols[hIdx % houseCols.length], owner = cx === 0 && cz === -6 ? residents[hIdx] : ''; // only the first town is theirs
         const rc = roofCols[hIdx % roofCols.length];
-        buildWalkableRoom({
+        if (owner) window.VyomaHomes.plan({ owner, x: hx, z: hz, w: 2.1, d: 2.1, wall: hc, roof: rc, hip: true, sign: claimName(`${owner} Home`) }); // built in homes.js, as big as its plot allows
+        else buildWalkableRoom({
           x: hx, z: hz, w: 2.1, h: 1.75, d: 2.1, wallCol: hc, floorCol: 0xd6d3d1, roofCol: rc, sign: owner ? claimName(`${owner} Home`) : nameOf('house', housesBuilt++), room: { kind: 'home', owner },
           propsFn: (g) => {
             const pitched = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.75, 4), new THREE.MeshStandardMaterial({ color: rc, roughness: 0.7 }));
@@ -1764,6 +1791,7 @@
       }
       window._gCloudInst = _gCloudInst; window._gCloudData = _gCloudData; window._gCloudMat = _gCloudMat; window._cDummy = _cDummy; window._puffOffsets = _puffOffsets;
       localLifeGroup.add(_gCloudInst);
+      if (cx === 0 && cz === -6) window.VyomaGrowth.install(buildWalkableRoom); // farmland, malls, casinos, theatres and ten new homes
     }
 
     function buildMonument(type, x, z, name = { pyramid: 'Golden Pyramid', taj: 'Taj Mahal' }[type] || 'Krishna Temple') {
@@ -2044,7 +2072,9 @@
           if (o.stage >= 4) {
             const roleL = (o.task || '').toLowerCase();
             let wp = [9.5, -0.5, 'Helping at Construction Site'];
-            if (/bakery/.test(roleL)) wp = [13.5, -2.4, 'Working inside Artisan Bakery'];
+            const own = window.VyomaGrowth.work(o.personName, clockH); // farms, malls, casinos and theatres
+            if (own) wp = own;
+            else if (/bakery/.test(roleL)) wp = [13.5, -2.4, 'Working inside Artisan Bakery'];
             else if (/barista|chef|caf/.test(roleL)) wp = [-4.6, -2.4, 'Working inside Café'];
             else if (/doctor|paramedic|nurse|medic/.test(roleL)) wp = [5.6, -9.6, 'Working inside Medical Clinic'];
             else if (/stylist|salon/.test(roleL)) wp = [-4.6, -9.6, 'Working inside Salon'];
@@ -2058,7 +2088,7 @@
               wp = (i % 2 === 0) ? [-5.0, -14.2, 'Working inside Tower Lobby'] : [5.2, -14.5, 'Working inside Skyscraper Lobby'];
             }
             const isDaytime = clockH >= 6.0 && clockH < 18.5;
-            const spots = window._cityExploreSpots || [];
+            const spots = window.VyomaGrowth.spots(o);
             let phase = Math.floor((year + i * 70) / 360) % (isDaytime && !goIn ? 3 : 2);
             if (o.mindTrip) { // somewhere this citizen decided to go
               if (performance.now() > o.mindTrip.until) o.mindTrip = null;
@@ -2103,25 +2133,25 @@
                 o.x += (wdx / wd) * 0.055;
                 o.z += (wdz / wd) * 0.055;
                 const turn = Math.atan2(wdx, wdz) - o.worldMesh.rotation.y; o.worldMesh.rotation.y += Math.max(-0.16, Math.min(0.16, Math.atan2(Math.sin(turn), Math.cos(turn))));
-                o.currentActivity = o.mindTrip ? `On the way: ${act}` : `Heading to ${act.replace(/^(?:Working|Studying|Playing|Helping) (?:inside|at) /, '')}`;
+                o.currentActivity = o.mindTrip || /^(?!Working|Studying|Playing|Helping)\w+ing /.test(act) ? `On the way: ${act}` : `Heading to ${act.replace(/^(?:Working|Studying|Playing|Helping) (?:inside|at) /, '')}`;
               } else {
                 o.currentActivity = act;
               }
             } else if (phase === 2 && isDaytime) {
-              // Daytime-only exploration of inner fields (60..108m) and outer plains (170..230m) using comfortable vehicles
+              // Daytime-only exploration of inner fields (85..124m) and outer plains (170..263m) using comfortable vehicles
               giveVehicle(o, i);
               const fieldAng = (i * 2.39996 + Math.floor(year / 360) * 0.9) % (Math.PI * 2);
-              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 12) : (64 + (i % 6) * 7);
+              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 22) : (89 + (i % 6) * 6);
               const [fx, fz] = window.VyomaWall.field(Math.cos(fieldAng) * fieldRad, -6 + Math.sin(fieldAng) * fieldRad);
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
               if (window.VyomaWall.drive(o, fx, fz)) { // along the roads and out through a city gate
                 o.currentActivity = !o.inVehicle ? 'Walking to the car' : fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
               } else if (fd > 1.2) {
-                const inCity = Math.hypot(o.x, o.z + 6) < 57.0;
+                const inCity = Math.hypot(o.x, o.z + 6) < 74.4;
                 if (inCity) {
                   // Inside Vyoma City: stay strictly on paved boulevard & ring road grid (right-hand lane)
-                  const roadLines = [-40, -26, -12.5, 0, 12.5, 26, 40];
+                  const roadLines = [-56, -40, -26, -12.5, 0, 12.5, 26, 40, 56];
                   const nearX = roadLines.reduce((a, b) => Math.abs(b - o.x) < Math.abs(a - o.x) ? b : a, 0);
                   const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
                   const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
@@ -2169,20 +2199,20 @@
           }
         }
         window.VyomaWall.guide(o);
-        if (o.inVehicle) window.VyomaWall.keepOut(o); else if (!o.roamRoofY && !o.trip && o.onPath !== year) window.VyomaTemple.hold(o);
+        if (o.inVehicle) window.VyomaWall.keepOut(o); else if (!o.roamRoofY && !o.trip && o.onPath !== year) { window.VyomaTemple.hold(o); window.VyomaGrowth.hold(o); }
         if (o.stage >= 3 && !o.asleep) {
           // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
           if (!o.roamRoofY && !o.trip && o.onPath !== year && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
               const b = window._cityBuildingFootprints[bi]; if (b.open) continue; // the grand temple looks after its own doors
               const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
-              const minR = o.inVehicle ? (b.r + 0.9) : b.r;
-              if (bd < minR) {
+              const minR = o.inVehicle ? (b.r + 0.9) : b.r, m = o.inVehicle ? 0.5 : 0.2, ex = b.w ? b.w / 2 + m - Math.abs(bdx) : 0, ez = b.w ? b.d / 2 + m - Math.abs(bdz) : 0; // real walls where the building has them
+              if (b.w ? ex > 0 && ez > 0 : bd < minR) {
                 const viaFrontDoor = !o.inVehicle && Math.abs(bdx) < 0.72 && bdz >= -0.35;
                 if (!viaFrontDoor) {
                   const inv = 1 / (bd || 1);
-                  o.x = b.x + bdx * inv * (minR + 0.16);
-                  o.z = b.z + bdz * inv * (minR + 0.16);
+                  if (b.w) { if (ex < ez) o.x += (bdx < 0 ? -1 : 1) * (ex + 0.05); else o.z += (bdz < 0 ? -1 : 1) * (ez + 0.05); }
+                  else { o.x = b.x + bdx * inv * (minR + 0.16); o.z = b.z + bdz * inv * (minR + 0.16); }
                   o.vx *= -1; o.vz *= -1;
                 }
               }
@@ -2326,8 +2356,8 @@
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
       window.buildAutonomousPlanetCity = function(agent, chosenName, nature, savedDir) {
-        // Vyoma is enough for 31 citizens: one new city for every 10 people beyond that
-        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 31) / 10)) return null;
+        // The bigger Vyoma is enough for 46 citizens: one new city for every 10 people beyond that
+        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 46) / 10)) return null;
         if (window._autoPlanetCities.length >= 16) return null;
         const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
         let dir = savedDir ? new THREE.Vector3(...savedDir).normalize() : null;
@@ -2554,7 +2584,7 @@
             } else {
               const nx = a.x + a.vx, nz = a.z + a.vz;
               const hNext = groundY(nx, nz);
-              if (Math.abs(nx) > 425 || Math.abs(nz) > 425 || hNext > -0.42) {
+              if (Math.abs(nx) > 537 || Math.abs(nz) > 537 || hNext > -0.42) {
                 a.vx *= -1; a.vz *= -1;
               } else {
                 a.x = nx; a.z = nz;
@@ -2598,7 +2628,7 @@
             const minBound = a.isPredator ? 168.0 : window.VyomaWall.WILD; // beyond the river around the city wall
             const gNext = groundY(nx, nz);
             const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.25);
-            if (Math.abs(nx) > 350 || Math.abs(nz) > 350 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
+            if (Math.abs(nx) > 440 || Math.abs(nz) > 440 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
               if (distCity < minBound && window.VyomaWall.escort(a)) { /* shown out through a gate */ } else if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
                 a.vx = Math.cos(outAng) * 0.03; a.vz = Math.sin(outAng) * 0.03;
@@ -2622,7 +2652,7 @@
               a.x = nx; a.z = nz;
             }
           } else {
-            if (Math.abs(nx) > 46 || Math.abs(nz + 6) > 46 || (!a.isBird && !a.isButterfly && (window.VyomaWall.blocked(nx, nz) || window.VyomaTemple.blocked(nx, nz)))) {
+            if (Math.abs(nx) > 46 || Math.abs(nz + 6) > 46 || (!a.isBird && !a.isButterfly && (window.VyomaWall.blocked(nx, nz) || window.VyomaTemple.blocked(nx, nz) || window.VyomaGrowth.blocked(nx, nz)))) {
               if (!a.turnCooldown || year > a.turnCooldown) {
                 a.vx *= -1; a.vz *= -1;
                 a.turnCooldown = year + 16;
@@ -3206,8 +3236,8 @@
       }
     }
 
-    // Initialize Vyoma City immediately with all 36 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
-    for (let i = 0; i < 36; i++) spawnOrganism({ stage: 4, species: 'Human' });
+    // Initialize Vyoma City immediately with all 46 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
+    for (let i = 0; i < 46; i++) spawnOrganism({ stage: 4, species: 'Human' });
     buildTown(0, -6);
     window.VyomaTrips.buildRoad();
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door
@@ -3693,7 +3723,7 @@
           tries++;
           const inDeepOcean = (def.kind === 'Whale' || def.kind === 'Shark' || def.kind === 'Dolphin' || spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
-          const rad = 60.0 + Math.random() * 44.0;
+          const rad = 87.0 + Math.random() * 35.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
@@ -3708,7 +3738,7 @@
         while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 114.0 + Math.random() * 44.0;
+          const rad = 126.0 + Math.random() * 34.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
@@ -3735,7 +3765,7 @@
             }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 60.0 + Math.random() * 44.0;
+            const rad = 87.0 + Math.random() * 35.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
           const gy = groundY(wx, wz);
@@ -3766,7 +3796,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 60.0 + Math.random() * 46.0;
+          const rad = 87.0 + Math.random() * 35.0;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (ty >= 0.12 && ty <= 2.15 && Math.abs(groundY(tx + 3, tz) - ty) < 0.65 && Math.abs(groundY(tx, tz + 3) - ty) < 0.65) {
@@ -3811,7 +3841,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 180 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 170 + Math.random() * 88;
+          const rad = 170 + Math.random() * 120;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (tx > -270 && ty >= 0.14 && ty < 2.1) { hx = tx; hz = tz; found = true; }
@@ -4039,7 +4069,7 @@
     const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
     const offRoad = (x, z) => window.VyomaTrips.onRoad(x, z, 1) ? z + (z < window.VyomaTrips.zAt(x) ? -1 : 1) * (x < -269 ? 30 : 6) : z;
     for (let i = 0; i < 400; i++) {
-      const ang = Math.random() * 6.28, rad = 32 + Math.random() * 260;
+      const ang = Math.random() * 6.28, rad = 87 + Math.random() * 285;
       const gx = Math.cos(ang) * rad, gz = offRoad(gx, -6 + Math.sin(ang) * rad), gy = groundY(gx, gz);
       _herdDummy.position.set(gx, gy >= 0.1 ? gy + 0.18 : -50, gz);
       _herdDummy.rotation.set(0, Math.random() * 6.28, 0);
@@ -4047,7 +4077,7 @@
       _herdDummy.updateMatrix();
       gTuftInst.setMatrixAt(i, _herdDummy.matrix);
       if (i < 120) {
-        const rx = Math.cos(ang + 1.2) * (35 + Math.random() * 200), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (35 + Math.random() * 200)), ry = groundY(rx, rz);
+        const rx = Math.cos(ang + 1.2) * (87 + Math.random() * 230), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (87 + Math.random() * 230)), ry = groundY(rx, rz);
         _herdDummy.position.set(rx, ry >= 0.05 ? ry + 0.12 : -50, rz);
         _herdDummy.scale.set(0.8 + Math.random(), 0.5 + Math.random() * 0.8, 0.8 + Math.random());
         _herdDummy.updateMatrix();
@@ -4109,6 +4139,7 @@
 
       window.VyomaWall.update();
       window.VyomaTemple.update();
+      window.VyomaGrowth.update();
       window.VyomaRooms.update();
       const rt = getRealTimeSky();
       planetTemp = Math.round(23 + Math.max(0, Math.sin(((new Date().getHours() + new Date().getMinutes() / 60) - 6) / 24 * Math.PI * 2)) * 7);

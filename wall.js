@@ -5,7 +5,7 @@
 window.VyomaWall = (() => {
   'use strict';
   const PHONE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent), CZ = -6;
-  const R = 55.6, RI = 57.6, RO = 65, IN = 54.2, OUT = 65.8, WILD = 67.6; // wall line, river banks, the strip people cross only at gates, where wildlife stops
+  const OUTER = 17.4, R = 73, RI = 75, RO = 82.4, IN = 71.6, OUT = 83.2, WILD = 85; // wall line, river banks, the strip people cross only at gates, where wildlife stops
   const HALF = 3.3, TOP = 3.7, BED = -1.35, LANE = 2.45;                  // half a bridge, top of the wall, river bed, how far from the middle one may walk on a bridge
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rad = (x, z) => Math.hypot(x, z - CZ);
   const beach = (x) => window.VyomaTrips ? window.VyomaTrips.zAt(x) : CZ;
@@ -18,7 +18,7 @@ window.VyomaWall = (() => {
       local: (x, z) => { const d = dx * x + dz * (z - CZ); return [d, -dz * x + dx * (z - CZ) - mid(d)]; } };
   });
   let open = false; try { open = localStorage.getItem('vyomaGates') === 'open'; } catch (e) { /* private window */ }
-  const across = (x, z, half = HALF) => GATES.find((g) => { const [d, s] = g.local(x, z); return d > 45 && Math.abs(s) < half; });
+  const across = (x, z, half = HALF) => GATES.find((g) => { const [d, s] = g.local(x, z); return d > 62 && Math.abs(s) < half; });
   const nearest = (x, z) => GATES.map((g) => { const [gx, gz] = g.at(R); return [Math.hypot(gx - x, gz - z), g]; }).sort((a, b) => a[0] - b[0])[0][1];
 
   // ground height with the river cut into it
@@ -27,15 +27,15 @@ window.VyomaWall = (() => {
   // the road over each bridge; the beach road brings its own
   function level(g) {
     if (g.road) return;
-    const a = []; for (let d = 48; d <= 73; d++) a.push(Math.max(d < 52.5 ? .088 : 0, Math.max(...[-2.2, -1.1, 0, 1.1, 2.2].map((s) => groundDry(...g.at(d, s)))) + (d < 51 ? .02 : .06)));
+    const a = []; for (let d = 48; d <= 73; d++) a.push(Math.max(d < 52.5 ? .088 : 0, Math.max(...[-2.2, -1.1, 0, 1.1, 2.2].map((s) => groundDry(...g.at(d + OUTER, s)))) + (d < 51 ? .02 : .06)));
     g.road = a.map((y, i) => i < 4 || i > 22 ? y : Math.max(...a.slice(i - 1, i + 2)));
   }
   function deck(g, d, s = 0) {
     if (g.q === 2 && window.VyomaTrips) { const y = window.VyomaTrips.road(...g.at(d, clamp(s, -2, 2))); return y === null ? groundDry(...g.at(d, s)) + .05 : y; }
-    level(g); const f = clamp(d - 48, 0, 24.999), i = Math.floor(f); return g.road[i] + (g.road[i + 1] - g.road[i]) * (f - i);
+    level(g); const f = clamp(d - 48 - OUTER, 0, 24.999), i = Math.floor(f); return g.road[i] + (g.road[i + 1] - g.road[i]) * (f - i);
   }
   function surface(x, z) { // height of my roads under a point, or null
-    const r = rad(x, z); if (r < 48 || r > 73) return null;
+    const r = rad(x, z); if (r < 48 + OUTER || r > 73 + OUTER) return null;
     const g = across(x, z, 2.9); if (!g || (g.q === 2 && window.VyomaTrips)) return null;
     return deck(g, g.local(x, z)[0]);
   }
@@ -49,7 +49,7 @@ window.VyomaWall = (() => {
 
   function masonry(put, K, quarter) { // wall, banks and gate of one quarter of the ring
     const g = GATES[quarter], next = GATES[(quarter + 1) % 4], off = (h) => Math.atan2(h.mid(R), R), side = Math.asin(4.5 / R);
-    const a0 = g.q * Math.PI / 2 + off(g) + side, a1 = (g.q + 1) * Math.PI / 2 + off(next) - side, n = 16, st = (a1 - a0) / n, len = 2 * R * Math.sin(st / 2);
+    const a0 = g.q * Math.PI / 2 + off(g) + side, a1 = (g.q + 1) * Math.PI / 2 + off(next) - side, n = 20, st = (a1 - a0) / n, len = 2 * R * Math.sin(st / 2);
     const ring = (a, r, y, along, tall, deep, kind, color, rough) => place(put, unit, Math.cos(a) * r, y, CZ + Math.sin(a) * r, deep, tall, along, -a, kind, color, rough);
     for (let i = 0; i < n; i++) {
       const a = a0 + (i + .5) * st;
@@ -62,7 +62,7 @@ window.VyomaWall = (() => {
       ring(a, R, TOP / 2 - .3, .92, TOP + 1, 1.16, K.STONE, STONE); ring(a, R, .2, 1.1, 1.8, 1.4, K.STONE, DARK); ring(a, R, TOP + .28, 1.12, .18, 1.36, K.PLAIN, CAP);
       if (i % 2 === 0) for (const r of [R - .78, R + .78]) lantern(put, K, Math.cos(a) * r, 2.75, CZ + Math.sin(a) * r, r < R);
     }
-    const banks = 40, b0 = g.q * Math.PI / 2, bs = Math.PI / 2 / banks; // stone banks
+    const banks = 50, b0 = g.q * Math.PI / 2, bs = Math.PI / 2 / banks; // stone banks
     for (let i = 0; i < banks; i++) for (const [r, s] of [[RI, 1], [RO, -1]]) {
       const a = b0 + (i + .5) * bs, x = Math.cos(a) * r, z = CZ + Math.sin(a) * r, bridge = across(x, z, HALF + 1.2), under = across(x, z, HALF + .9), y = under ? Math.min(...[-2.3, 0, 2.3].map((v) => deck(under, r, v))) - .35 : Math.max(...[-.5, 0, .5].map((u) => groundDry(Math.cos(a + u * bs) * r, CZ + Math.sin(a + u * bs) * r)));
       ring(a, r + s * .16, (y - 1.5) / 2, r * bs + .05, y + 1.5, .5, K.STONE, DARK);
@@ -85,18 +85,18 @@ window.VyomaWall = (() => {
     box(R, 0, 4.5, 1.2, 1.0, 5.95, K.STONE, STONE); box(R, 0, 4.03, 1.36, .14, 5.95, K.PLAIN, CAP); box(R, 0, 5.06, 1.4, .16, 5.95, K.PLAIN, CAP);
     for (let i = -2; i <= 2; i++) box(R, i * 1.12, 5.4, .56, .5, .62, K.STONE, STONE);
     // the bridge: deck, parapets, piers
-    const from = 56.7, to = 66, n = 8, w = (to - from) / n;
+    const from = 56.7 + OUTER, to = 66 + OUTER, n = 8, w = (to - from) / n;
     for (let i = 0; i < n; i++) {
       const d = from + (i + .5) * w, ys = [d - w / 2, d, d + w / 2].flatMap((v) => [-2.3, 0, 2.3].map((c) => deck(g, v, c))), y = Math.min(...ys), top = Math.max(...ys);
       box(d, 0, y - .34, w + .03, .56, HALF * 2, K.STONE, DARK);
       for (const s of [-1, 1]) { box(d, s * 3.12, (top + y) / 2 + .055, w + .03, top - y + 1.11, .26, K.STONE, STONE); box(d, s * 3.12, top + .65, w + .05, .1, .38, K.PLAIN, CAP); }
     }
-    for (const d of [59.4, 63.2]) {
+    for (const d of [59.4 + OUTER, 63.2 + OUTER]) {
       const y = deck(g, d); box(d, 0, (y - 1.9) / 2, .8, y + .9, HALF * 2 + .3, K.STONE, DARK);
       for (const s of [-1, 1]) { box(d, s * 3.12, y + .4, .5, 1.1, .46, K.STONE, STONE); box(d, s * 3.12, y + .98, .6, .1, .56, K.PLAIN, CAP); }
     }
     if (g.q === 2 && window.VyomaTrips) return;
-    for (let d = 48.5; d < 72.5; d += .5) { // road from the boulevard over the bridge, easing back into the ground
+    for (let d = 48.5 + OUTER; d < 72.5 + OUTER; d += .5) { // road from the boulevard over the bridge, easing back into the ground
       const y0 = deck(g, d), y1 = deck(g, d + .5), y = (y0 + y1) / 2, sl = Math.atan2(y1 - y0, .5), len = .5 / Math.cos(sl) + .02;
       const tilt = new THREE.Quaternion().setFromAxisAngle(UP, -a).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), sl));
       const strip = (s, lift, wide, kind, color) => { const [px, pz] = g.at(d + .25, s); put(unit, new THREE.Matrix4().compose(new THREE.Vector3(px, y + lift, pz), tilt, new THREE.Vector3(len, .12, wide)), { kind, color, rough: .9, metal: 0, emi: 0, seed: .37 }); };
@@ -150,7 +150,7 @@ window.VyomaWall = (() => {
   }
 
   function install() { // once, when the world is ready
-    const clear = (x, z) => { const r = rad(x, z); return r > 53 && r < WILD - .6 ? (WILD + (r - 53) * .35) / r : 0; }; // stones and trees on the new river bank move just outside it
+    const clear = (x, z) => { const r = rad(x, z); return r > R - 2.6 && r < WILD - .6 ? (WILD + (r - R + 2.6) * .35) / r : 0; }; // stones and trees on the new river bank move just outside it
     const m = new THREE.Matrix4();
     localWorldGroup.children.forEach((o) => {
       if (o === surfTerrain || o === surfWater || o === localLifeGroup || o === window._gCloudInst) return;
@@ -178,7 +178,7 @@ window.VyomaWall = (() => {
     const add = (kind, n, y, speed) => {
       const kinds = defs.filter((d) => d.kind === kind);
       for (let i = 0; i < n; i++) {
-        const a = (i + (kind === 'Hippopotamus' ? .5 : .1)) / n * 6.283 + (i % 3) * .06, r = 59.3 + (i * 2.3 + (kind === 'Fish' ? 1 : 0)) % 4.4;
+        const a = (i + (kind === 'Hippopotamus' ? .5 : .1)) / n * 6.283 + (i % 3) * .06, r = RI + 1.7 + (i * 2.3 + (kind === 'Fish' ? 1 : 0)) % 4.4;
         spawn(kinds[i % kinds.length], Math.cos(a) * r, CZ + Math.sin(a) * r, { fountainCenter: { x: 0, z: CZ }, swimY: y, orbitAngle: a, orbitR: r, orbitSpeed: speed * (.8 + (i % 4) * .13) });
       }
     };
@@ -226,7 +226,7 @@ window.VyomaWall = (() => {
     const a = a0 + Math.sign(da) * Math.max(speed, .12) / edge; go(Math.cos(a) * edge, CZ + Math.sin(a) * edge); // follow the wall to the gate
   }
   // Driving out to the fields: on foot to the nearest road, then in the right-hand lane to a gate
-  const LINES = [-40, -26, -12.5, 0, 12.5, 26, 40], SIDE = .68;
+  const LINES = [-56, -40, -26, -12.5, 0, 12.5, 26, 40, 56], N = LINES.length, LAST = 56, SIDE = .68;
   const field = (x, z) => { const k = Math.max(1, (WILD + 2) / rad(x, z)); return [x * k, CZ + (z - CZ) * k]; }; // never in the river
   // The streets as one-way lanes between crossings. A lane that would touch a building, the temple or a fountain is closed.
   const solid = (b) => b.w ? [b.w / 2, b.d / 2] : [b.r, b.r].map((r) => r === 1.8 ? 1.2 : r === 3.5 ? 2.8 : r * .9);
@@ -234,12 +234,12 @@ window.VyomaWall = (() => {
   let lanes = null, lanesFor = -1;
   function streets() {
     const n = (window._cityBuildingFootprints || []).length; if (lanes && lanesFor === n) return lanes;
-    lanes = []; lanesFor = n; const at = LINES.map((x) => LINES.map((z) => Math.hypot(x, z) < 51));
-    const add = (i, j, p, q, x0, z0, x1, z1, gate) => { const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, a = [x0 - dz * SIDE, CZ + z0 + dx * SIDE], b = [x1 - dz * SIDE, CZ + z1 + dx * SIDE]; if (!hits(...a, ...b, .5)) lanes.push({ from: i * 7 + j, to: gate ? -1 : p * 7 + q, dx, dz, a, b, len: l, gate }); };
-    for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) {
+    lanes = []; lanesFor = n; const at = LINES.map((x) => LINES.map((z) => Math.hypot(x, z) < IN - 1.5));
+    const add = (i, j, p, q, x0, z0, x1, z1, gate) => { const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, a = [x0 - dz * SIDE, CZ + z0 + dx * SIDE], b = [x1 - dz * SIDE, CZ + z1 + dx * SIDE]; if (!hits(...a, ...b, .5)) lanes.push({ from: i * N + j, to: gate ? -1 : p * N + q, dx, dz, a, b, len: l, gate }); };
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       if (!at[i][j]) continue;
       for (const [p, q] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (at[p] && at[p][q]) add(i, j, p, q, LINES[i], LINES[j], LINES[p], LINES[q]);
-      for (const g of GATES) if (LINES[i] === g.dx * 40 && LINES[j] === g.dz * 40) add(i, j, 0, 0, LINES[i], LINES[j], g.dx * (IN + 2), g.dz * (IN + 2), g);
+      for (const g of GATES) if (LINES[i] === g.dx * LAST && LINES[j] === g.dz * LAST) add(i, j, 0, 0, LINES[i], LINES[j], g.dx * (IN + 2), g.dz * (IN + 2), g);
     }
     return lanes;
   }
@@ -252,7 +252,7 @@ window.VyomaWall = (() => {
         for (const p of todo) if (p.to === l.from && p.dx * l.dx + p.dz * l.dz > -.5) { const c = cost.get(l) + p.len + (p.dx === l.dx && p.dz === l.dz ? 0 : 3); if (c < cost.get(p)) { cost.set(p, c); next.set(p, l); } }
       }
       let start = null, least = 1e9;
-      for (const l of all) { if (cost.get(l) >= 1e9) continue; const t = clamp((o.x - l.a[0]) * l.dx + (o.z - l.a[1]) * l.dz, 0, l.gate ? 11 : l.len - 1.5), x = l.a[0] + l.dx * t, z = l.a[1] + l.dz * t, c = Math.hypot(x - o.x, z - o.z) * 4 + cost.get(l) - t; if (c < least) { least = c; start = [l, x, z]; } }
+      for (const l of all) { if (cost.get(l) >= 1e9) continue; const t = clamp((o.x - l.a[0]) * l.dx + (o.z - l.a[1]) * l.dz, 0, l.gate ? l.len - 5.2 : l.len - 1.5), x = l.a[0] + l.dx * t, z = l.a[1] + l.dz * t, c = Math.hypot(x - o.x, z - o.z) * 4 + cost.get(l) - t; if (c < least) { least = c; start = [l, x, z]; } }
       if (start) { best = { gate, start, next }; break; }
     }
     if (!best) return { g, way: [], foot: 0, i: 0, none: true };
@@ -295,16 +295,16 @@ window.VyomaWall = (() => {
   const outside = (o) => rad(o.x, o.z) > IN + .3;
   function homeward(o) { // before dark everyone outside drives back to a gate; guide() takes them over the bridge
     o.inVehicle = true; o.homeward = year; o.onPath = year; if (o._wall && o._wall.way) return;
-    const [x, z] = nearest(o.x, o.z).at(OUT - 1), d = Math.hypot(x - o.x, z - o.z) || 1, v = rad(o.x, o.z) > 90 ? .26 : .17; o.x += (x - o.x) / d * v; o.z += (z - o.z) / d * v;
+    const [x, z] = nearest(o.x, o.z).at(OUT - 1), d = Math.hypot(x - o.x, z - o.z) || 1, v = rad(o.x, o.z) > 107 ? .26 : .17; o.x += (x - o.x) / d * v; o.z += (z - o.z) / d * v;
     const a = o.worldMesh.rotation.y, t = Math.atan2(x - o.x, z - o.z) - a; o.worldMesh.rotation.y = a + clamp(Math.atan2(Math.sin(t), Math.cos(t)), -.11, .11);
   }
-  function bringIn(o) { const g = nearest(o.x, o.z), i = organisms.indexOf(o), [x, z] = g.at(49 - i % 6, (i % 2 ? 1 : -1) * 2.2); o.x = x; o.z = z; o.inVehicle = false; o._wall = null; o.walk = null; o.route = null; }
+  function bringIn(o) { const g = nearest(o.x, o.z), i = organisms.indexOf(o), [x, z] = g.at(49 + OUTER - i % 6, (i % 2 ? 1 : -1) * 2.2); o.x = x; o.z = z; o.inVehicle = false; o._wall = null; o.walk = null; o.route = null; }
   const blocked = (x, z) => { const r = rad(x, z); return r > IN && r < OUT; }; // for pets of the city
   function escort(a) { // a wild animal that turned up in the city is let out through a gate
     if (a.isBird || a.isButterfly) return false;
     const r = rad(a.x, a.z); if (r > OUT) return false;
     const g = across(a.x, a.z, 2) || (r > IN ? null : nearest(a.x, a.z)); if (!g) return false;
-    const [d, s] = g.local(a.x, a.z), [tx, tz] = Math.abs(s) < 1.2 && d > 44 ? g.at(d + 2, s * .9) : g.at(46), far = Math.hypot(tx - a.x, tz - a.z) || 1;
+    const [d, s] = g.local(a.x, a.z), [tx, tz] = Math.abs(s) < 1.2 && d > 44 + OUTER ? g.at(d + 2, s * .9) : g.at(46 + OUTER), far = Math.hypot(tx - a.x, tz - a.z) || 1;
     a.vx = (tx - a.x) / far * .05; a.vz = (tz - a.z) / far * .05;
     if (d > R - 9 && d < R + 4 && !ready(g) && d > R - 4 && d < R) return true;
     a.x += a.vx; a.z += a.vz; return true;
@@ -348,7 +348,7 @@ window.VyomaWall = (() => {
     const shut = /\b(close|shut|lock)\b/.test(t), up = /\b(open|unlock)\b/.test(t); if (shut === up) return false;
     set(up); appendChat(up ? '🔓 The city gates are open.' : '🔒 The city gates are closed. Citizens are still let through.', 'bot'); return true;
   }
-  function visit() { visitSpot(-45, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
+  function visit() { visitSpot(-45 - OUTER, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
   return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, outside, homeward, bringIn, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
