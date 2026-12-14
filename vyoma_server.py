@@ -3,6 +3,7 @@
 from datetime import datetime
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+from collections import deque
 import os
 import random
 import re
@@ -70,6 +71,21 @@ GROQ_MODELS = {
     "ambient": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
 }
 _model_rest_until: dict[str, float] = {}
+# One thought costs about 2,000 tokens and a model's free day is small. A page left open would spend all of it on
+# background life and leave nothing for the person who asks something, so background life may only use part of each model.
+AMBIENT_PER_DAY = {"qwen/qwen3.8-27b": 30, "openai/gpt-oss-20b": 60}
+_ambient_used: dict[str, deque] = {}
+
+
+def ambient_may_use(model_id: str) -> bool:
+    """Count one background thought against the model's daily share; False when the share is used up."""
+    used, now = _ambient_used.setdefault(model_id, deque()), time.time()
+    while used and used[0] < now - 86_400:
+        used.popleft()
+    if len(used) >= AMBIENT_PER_DAY.get(model_id, 0):
+        return False
+    used.append(now)
+    return True
 
 
 def ask_groq(system_prompt: str, user_prompt: str, group: str = "reply", as_json: bool = False) -> str | None:
@@ -77,9 +93,16 @@ def ask_groq(system_prompt: str, user_prompt: str, group: str = "reply", as_json
     if not key:
         return None
     deadline = time.time() + 16
-    for model_id in GROQ_MODELS[group]:
+    models = GROQ_MODELS[group]
+    if group == "reply":  # all busy for a few seconds only: wait for the first one rather than leave the question unanswered
+        soonest = min(_model_rest_until.get(m, 0) for m in models) - time.time()
+        if 0 < soonest <= 7:
+            time.sleep(soonest + 0.1)
+    for model_id in models:
         left = deadline - time.time()
         if left < 1 or _model_rest_until.get(model_id, 0) > time.time():
+            continue
+        if group != "reply" and not ambient_may_use(model_id):
             continue
         try:
             body = {

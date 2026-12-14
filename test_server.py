@@ -92,6 +92,47 @@ class TestValidation(unittest.TestCase):
         r = run(thought(lines=[{"who": "name", "text": t} for t in ("Hi", "Hey", "Bye")]), mode="talk", partner="Leo")
         self.assertEqual([x["who"] for x in r["lines"]], ["Nikki", "Leo", "Nikki"])
 
+    def test_visits_and_beach_trips_are_whitelisted(self):
+        acts = [{"do": "enter", "where": "bank vault"}, {"do": "enter", "where": "Rooftop", "why": "<b>fresh air</b>", "floor": 99}, {"do": "beach", "by": "jet", "doing": "drown", "with": "Hacker", "x": 1},
+                {"do": "leave", "to": "C:/"}]
+        self.assertEqual(run(thought(actions=acts))["actions"], [
+            {"do": "enter", "where": "rooftop", "why": "bfresh air/b"}, {"do": "beach", "by": "ride", "doing": "shore", "with": "", "why": ""}, {"do": "leave"}])
+        a = run(thought(actions=[{"do": "beach", "by": "walk", "doing": "sit", "with": "uma", "why": "to burn the boats"}]))["actions"][0]
+        self.assertEqual((a["by"], a["doing"], a["with"], a["why"]), ("walk", "sit", "Uma", ""))
+        self.assertEqual(run(thought(actions=[{"do": "beach", "with": "Nikki"}]))["actions"][0]["with"], "")  # not with yourself
+
+    def test_a_days_plan_is_bounded(self):
+        steps = [{"when": "evening", "go": "beach", "with": "Uma", "why": "w" * 999, "cmd": "x"}, {"go": "server room"}, "beach", None, {"when": "3am", "go": "park"}] + [{"go": "cafe"}] * 50
+        a = run(thought(actions=[{"do": "plan", "steps": steps}]), mode="day")["actions"][0]
+        self.assertEqual([(s["when"], s["go"], s["with"]) for s in a["steps"]], [("evening", "beach", "Uma")])
+        self.assertEqual(set(a["steps"][0]), {"when", "go", "with", "why"})
+        self.assertLessEqual(len(a["steps"][0]["why"]), 91)
+        for bad in (None, "beach", {}, [[]], [{"go": ["beach"]}]):
+            self.assertEqual(run(thought(actions=[{"do": "plan", "steps": bad}]), mode="day")["actions"], [])
+
+    def test_opinions_and_friendships_are_checked(self):
+        acts = [{"do": "opinion", "on": "glass towers", "view": "too hot in summer"}, {"do": "feel", "about": "leo", "change": "warmer", "why": "he waited for me", "score": 999}]
+        r = run(thought(actions=acts), mode="reflect")["actions"]
+        self.assertEqual(r, [{"do": "opinion", "on": "glass towers", "view": "too hot in summer"}, {"do": "feel", "about": "Leo", "change": "warmer", "why": "he waited for me"}])
+        bad = [{"do": "opinion", "on": "Leo", "view": "we should attack him"}, {"do": "feel", "about": "God", "change": "cooler"}]
+        self.assertEqual(run(thought(actions=bad), mode="reflect")["actions"], [])
+        self.assertEqual(run(thought(good=False, actions=acts), mode="reflect")["actions"], [])
+
+    def test_plans_and_friends_reach_the_prompt_in_bounds(self):
+        s = mind.safe_state({"me": {"plan": ["p" * 999] * 99, "opinions": ["o" * 999] * 99, "friends": ["f" * 999] * 99, "why": "y" * 999}, "near": ["Uma", "Hacker"] * 20})
+        self.assertEqual((len(s["you"]["plan"]), len(s["you"]["opinions"]), len(s["you"]["friends"])), (4, 4, 5))
+        self.assertNotIn("Hacker", s["people_nearby"])
+        self.assertLess(len(json.dumps(s)), 4000)
+
+    def test_the_page_and_the_server_know_the_same_places(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        page = open(os.path.join(here, "mind.js"), encoding="utf-8").read()
+        for word in mind.GO + mind.WHEN:
+            self.assertRegex(page, rf"\b{word}\b")
+        trips = open(os.path.join(here, "journeys.js"), encoding="utf-8").read()
+        for word in mind.BEACH:
+            self.assertRegex(trips, rf"\b{word}: '")
+
     def test_the_page_and_the_server_know_the_same_citizens(self):
         page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8").read()
         names = re.findall(r"\{ name: '(\w+)', gender:", page)
@@ -175,6 +216,43 @@ class TestFallback(unittest.TestCase):
         self.assertEqual((r["source"], r["good"], r["actions"]), ("rule", False, []))
         self.assertTrue(r["lines"][0]["text"])
 
+    def test_background_life_leaves_the_allowance_to_questions(self):
+        with mock.patch.dict(vyoma_server._ambient_used, clear=True), mock.patch.dict(vyoma_server._model_rest_until, clear=True), \
+                mock.patch.object(vyoma_server, "get_groq_key", return_value="test"), mock.patch("urllib.request.urlopen") as call:
+            call.return_value.__enter__.return_value.read.return_value = b'{"choices":[{"message":{"content":"ok"}}]}'
+            share = sum(vyoma_server.AMBIENT_PER_DAY[m] for m in vyoma_server.GROQ_MODELS["ambient"])
+            answers = [vyoma_server.ask_groq("s", "u", "ambient") for _ in range(share + 5)]
+            self.assertEqual((answers.count("ok"), answers[-1]), (share, None))
+            self.assertEqual(vyoma_server.ask_groq("s", "u", "reply"), "ok")  # a person is still answered
+
+    def test_a_question_waits_for_a_model_that_is_busy_for_a_moment(self):
+        soon = {m: vyoma_server.time.time() + 3 for m in vyoma_server.GROQ_MODELS["reply"]}
+        with mock.patch.dict(vyoma_server._model_rest_until, soon, clear=True), mock.patch.object(vyoma_server, "get_groq_key", return_value="test"), \
+                mock.patch.object(vyoma_server.time, "sleep", side_effect=lambda s: vyoma_server._model_rest_until.clear()) as nap, mock.patch("urllib.request.urlopen") as call:
+            call.return_value.__enter__.return_value.read.return_value = b'{"choices":[{"message":{"content":"ok"}}]}'
+            self.assertEqual(vyoma_server.ask_groq("s", "u", "reply"), "ok")
+            self.assertLess(nap.call_args[0][0], 4)
+
+    def test_unusable_answer_is_asked_again(self):
+        raw = iter(["not json", json.dumps({"lines": [{"who": "Nikki", "text": "Badly, you woke me."}]})])
+        r = vyoma_server.citizen_mind.think({"mode": "reply", "speaker": "Nikki", "text": "how is your sleep going on"}, lambda s, u, m: next(raw), "now")
+        self.assertEqual((r["source"], r["lines"][0]["text"]), ("ai", "Badly, you woke me."))
+
+    def test_question_and_real_state_reach_the_model(self):
+        seen = []
+        vyoma_server.citizen_mind.think({"mode": "reply", "speaker": "Nikki", "text": "how is your sleep going on", "state": {"me": {"doing": "Just woken up by the visitor"}, "history": ["Person: hi", "Nikki: hm?"]}},
+                           lambda s, u, m: seen.append((s, u)), "now")
+        system, user = seen[0]
+        self.assertIn("ANSWER FIRST", system)
+        self.assertIn("Just woken up by the visitor", user)
+        self.assertIn("Nikki: hm?", user)
+        self.assertIn('"how is your sleep going on"\nAnswer exactly that', user)
+
+    def test_page_has_no_canned_small_talk_for_questions(self):
+        page = open(os.path.join(vyoma_server.BASE_DIR, "index.html"), encoding="utf-8").read()
+        self.assertNotIn("makeNaturalReply", page)
+        self.assertIn("VyomaMind.offline(raw, target)", page)
+
     def test_busy_model_is_left_alone(self):
         import urllib.error
         busy = urllib.error.HTTPError("u", 429, "busy", {"retry-after": "30"}, None)
@@ -216,7 +294,7 @@ class TestSandboxOverHttp(unittest.TestCase):
                 self.assertEqual(self.call(method, path)[0], 404, path)
 
     def test_page_files_are_served(self):
-        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=8", "/animals.js?v=1", "/mind.js?v=10", "/rooms.js?v=2", "/krishna.png"):
+        for path in ("/", "/index.html", "/?gfx=info", "/graphics.js?v=9", "/journeys.js?v=1", "/animals.js?v=1", "/mind.js?v=12", "/rooms.js?v=3", "/krishna.png"):
             self.assertEqual(self.call("GET", path)[0], 200, path)
 
     def test_health_never_shows_the_key(self):

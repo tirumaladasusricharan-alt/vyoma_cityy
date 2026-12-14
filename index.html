@@ -6,9 +6,10 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="animals.js?v=1"></script>
-  <script src="graphics.js?v=8"></script>
-  <script src="rooms.js?v=2"></script>
-  <script src="mind.js?v=10"></script>
+  <script src="journeys.js?v=1"></script>
+  <script src="graphics.js?v=9"></script>
+  <script src="rooms.js?v=3"></script>
+  <script src="mind.js?v=12"></script>
   <style>
     :root {
       --bg: #050811;
@@ -568,7 +569,9 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 96x96 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      if (Math.hypot(x, z + 6) < 52.0) return 0.06;
+      return Math.hypot(x, z + 6) < 52.0 ? 0.06 : lawnY(x, z);
+    }
+    function lawnY(x, z) { // the visible ground itself, which already rises a little before the city ends
       const gx = Math.max(0, Math.min(95, Math.floor((x + 450) / 9.375)));
       const gz = Math.max(0, Math.min(95, Math.floor((z + 450) / 9.375)));
       const fx = Math.max(0, Math.min(1, (x + 450) / 9.375 - gx));
@@ -661,7 +664,7 @@
         const fy = groundY(fx, fz);
         const slopeX = Math.abs(groundY(fx + 3, fz) - fy);
         const slopeZ = Math.abs(groundY(fx, fz + 3) - fy);
-        if (fx < -280 || fy < 0.20 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85) continue;
+        if (fx < -280 || fy < 0.20 || fy > 3.6 || slopeX > 0.85 || slopeZ > 0.85 || window.VyomaTrips.onRoad(fx, fz)) continue;
         const sc = 0.9 + Math.random() * 0.95;
         dummyObj.position.set(fx, fy - 0.60 + 0.95 * sc, fz);
         dummyObj.rotation.set(0, Math.floor(Math.random() * 4) * (Math.PI / 2), 0);
@@ -686,10 +689,11 @@
     for (let m = 0; m < 28; m++) {
       const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
       const rad = 122 + Math.random() * 26;
-      const mx = Math.cos(ang) * rad, mz = -6 + Math.sin(ang) * rad;
+      const mx = Math.cos(ang) * rad, mh = 12 + Math.random() * 14, mr = 7 + Math.random() * 5;
+      let mz = -6 + Math.sin(ang) * rad;
+      const roadZ = window.VyomaTrips.zAt(mx), pass = mr * 1.16 + 5.5; // the beach road runs through the pass between two peaks
+      if (mx < 0 && Math.abs(mz - roadZ) < pass) mz = roadZ + (mz < roadZ ? -pass : pass);
       const my = groundY(mx, mz);
-      const mh = 12 + Math.random() * 14;
-      const mr = 7 + Math.random() * 5;
       const minRimY = Math.min(my, groundY(mx + mr, mz), groundY(mx - mr, mz), groundY(mx, mz + mr), groundY(mx, mz - mr));
       const baseAnchor = minRimY - 2.5;
       const fullH = mh + Math.max(0, my - minRimY);
@@ -707,7 +711,7 @@
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
     for (let i = 0; i < 60; i++) {
       const rx = (Math.random() - 0.5) * 150, rz = (Math.random() - 0.5) * 150;
-      if (Math.hypot(rx, rz + 6) < 60.0) continue;
+      if (Math.hypot(rx, rz + 6) < 60.0 || window.VyomaTrips.onRoad(rx, rz)) continue;
       const ry = localHeight(rx, rz);
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.45, 0), matRock);
       rk.position.set(rx, ry + 0.12, rz);
@@ -1415,7 +1419,7 @@
         g.position.set(x, y, z);
         localLifeGroup.add(g);
         settlements.push(g);
-        window._cityBuildingFootprints.push({ x, z, r: Math.hypot(w, d) * 0.52 + 0.35 });
+        window._cityBuildingFootprints.push({ x, z, r: Math.hypot(w, d) * 0.52 + 0.35, w, d });
         return g;
       }
 
@@ -1906,6 +1910,27 @@
       o.x = b.cx; o.z = b.cz + b.door; // out of the front door
     }
 
+    function giveVehicle(o, i) {
+      if (!o.vehicleMesh) {
+        const vg = new THREE.Group();
+        const vCol = [0x0ea5e9, 0xf59e0b, 0x10b981, 0x6366f1, 0xec4899][i % 5];
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 1.38), new THREE.MeshStandardMaterial({ color: vCol, roughness: 0.25, metalness: 0.65 }));
+        body.position.y = 0.19;
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.08), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, roughness: 0.1 }));
+        cab.position.set(0, 0.39, 0.34); cab.rotation.x = -0.45;
+        const hlGeo = new THREE.BoxGeometry(0.14, 0.08, 0.05), hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        [-0.24, 0.24].forEach(hx => { const hl = new THREE.Mesh(hlGeo, hlMat); hl.position.set(hx, 0.22, 0.69); vg.add(hl); });
+        const wGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.1, 10); wGeo.rotateZ(Math.PI * 0.5);
+        const wMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+        [[-0.34, 0.13, 0.4], [0.34, 0.13, 0.4], [-0.34, 0.13, -0.4], [0.34, 0.13, -0.4]].forEach(([wx, wy, wz]) => {
+          const wh = new THREE.Mesh(wGeo, wMat); wh.position.set(wx, wy, wz); vg.add(wh);
+        });
+        vg.add(body, cab);
+        localLifeGroup.add(vg);
+        o.vehicleMesh = vg;
+      }
+    }
+
     function stepSimulation() {
       const t0 = performance.now();
       year += 1;
@@ -1987,6 +2012,7 @@
         if (!bedtime || o.stayWithCreator) { if (o.asleep) getUp(o); o.seenAwake = true; o.bedFrom = 0; }
         // Stand still in front of Creator until explicitly dismissed ("go" / "leave" / "bye")!
         if (o.stayWithCreator) {
+          if (o.trip) window.VyomaTrips.cancel(o);
           const callers = organisms.filter(c => c.stayWithCreator);
           const slotIdx = Math.max(0, callers.indexOf(o));
           const lateral = (slotIdx - (callers.length - 1) / 2) * 1.25;
@@ -2003,6 +2029,8 @@
           }
           o.worldMesh.rotation.y = Math.atan2(walkX - o.x, walkZ - o.z);
           o.currentActivity = d > 1.0 ? 'Walking over to Creator' : 'Standing with Creator';
+        } else if (o.trip && !o.asleep) {
+          window.VyomaTrips.step(o); // on a journey of their own: the beach, or a visit upstairs
         } else if (!o.asleep) {
           if (o.stage >= 4) {
             const roleL = (o.task || '').toLowerCase();
@@ -2037,14 +2065,15 @@
             }
             o.roamRoofY = null;
             o.inVehicle = false;
-            if (o.asleep) { /* good night */ } else if (phase === 0 || (phase === 1 && spots.length > 0)) {
+            const slot = Math.floor((year + i * 70) / 360), there = phase === 1 && o.visitSlot !== slot && spots.length ? spots[(i * 7 + Math.floor(year / 360)) % spots.length] : null;
+            o.visitSlot = slot;
+            const lifted = there && (window._elevators || []).find(b => b.x === there.x && b.z === there.z);
+            if (o.asleep || (phase !== 2 && window.VyomaTrips.backHome(o)) || (lifted && window.VyomaTrips.toBuilding(o, i % 2 ? 'rooftop' : '', { b: lifted }))) { /* good night, or off on a journey */ } else if (phase === 0 || (phase === 1 && spots.length > 0)) {
               let bx = wp[0], bz = wp[1], act = wp[2];
               if (phase === 1 && spots.length > 0) {
                 const sp = spots[(i * 7 + Math.floor(year / 360)) % spots.length];
                 bx = sp.x; bz = sp.z;
-                const goRoof = sp.roofY > 0 && ((i + Math.floor(year / 360)) % 2 === 0);
-                act = goRoof ? `Viewing city from ${sp.label} Rooftop` : `Exploring inside ${sp.label}`;
-                if (goRoof && Math.hypot(bx - o.x, bz - o.z) < 0.85) o.roamRoofY = sp.roofY;
+                act = `Exploring inside ${sp.label}`; // upper floors and rooftops are reached by lift, in journeys.js
               }
               let tx = bx + ((i % 3) - 1) * 0.28, tz = bz + ((i % 2) - 0.5) * 0.25;
               // Route pedestrians around outside walls to the open +Z front doorway before walking inside
@@ -2069,24 +2098,7 @@
               }
             } else if (phase === 2 && isDaytime) {
               // Daytime-only exploration of inner fields (60..108m) and outer plains (170..230m) using comfortable vehicles
-              if (!o.vehicleMesh) {
-                const vg = new THREE.Group();
-                const vCol = [0x0ea5e9, 0xf59e0b, 0x10b981, 0x6366f1, 0xec4899][i % 5];
-                const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.22, 1.38), new THREE.MeshStandardMaterial({ color: vCol, roughness: 0.25, metalness: 0.65 }));
-                body.position.y = 0.19;
-                const cab = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.08), new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.65, roughness: 0.1 }));
-                cab.position.set(0, 0.39, 0.34); cab.rotation.x = -0.45;
-                const hlGeo = new THREE.BoxGeometry(0.14, 0.08, 0.05), hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-                [-0.24, 0.24].forEach(hx => { const hl = new THREE.Mesh(hlGeo, hlMat); hl.position.set(hx, 0.22, 0.69); vg.add(hl); });
-                const wGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.1, 10); wGeo.rotateZ(Math.PI * 0.5);
-                const wMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
-                [[-0.34, 0.13, 0.4], [0.34, 0.13, 0.4], [-0.34, 0.13, -0.4], [0.34, 0.13, -0.4]].forEach(([wx, wy, wz]) => {
-                  const wh = new THREE.Mesh(wGeo, wMat); wh.position.set(wx, wy, wz); vg.add(wh);
-                });
-                vg.add(body, cab);
-                localLifeGroup.add(vg);
-                o.vehicleMesh = vg;
-              }
+              giveVehicle(o, i);
               const fieldAng = (i * 2.39996 + Math.floor(year / 360) * 0.9) % (Math.PI * 2);
               const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 12) : (64 + (i % 6) * 7);
               const fx = Math.cos(fieldAng) * fieldRad, fz = -6 + Math.sin(fieldAng) * fieldRad;
@@ -2145,7 +2157,7 @@
         }
         if (o.stage >= 3 && !o.asleep) {
           // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
-          if (!o.roamRoofY && window._cityBuildingFootprints) {
+          if (!o.roamRoofY && !o.trip && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
               const b = window._cityBuildingFootprints[bi];
               const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
@@ -2161,12 +2173,19 @@
               }
             }
           }
-          const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
-          const baseY = o.roamRoofY ? o.roamRoofY : Math.max(0.0, localHeight(o.x, o.z));
-          o.y = baseY + (o.inVehicle ? 0.10 : 0) + bounce;
+          const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle && !o.sitting) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
+          const paved = window.VyomaTrips.surface(o.x, o.z);
+          const baseY = o.trip && typeof o.tripY === 'number' ? o.tripY : o.roamRoofY ? o.roamRoofY : paved !== null ? paved : o.trip ? groundY(o.x, o.z) : Math.max(0.0, localHeight(o.x, o.z));
+          const hip = o.sitting ? (o.worldMesh.userData.hip || 0) * o.worldMesh.scale.x : 0; // down on the mat
+          o.worldMesh.userData.sitting = !!o.sitting;
+          o.y = baseY + (o.inVehicle ? 0.10 : 0) + bounce - hip;
+          if (o.trip && o.inVehicle) giveVehicle(o, i);
           if (o.vehicleMesh) {
-            o.vehicleMesh.visible = !!o.inVehicle;
-            if (o.inVehicle) {
+            o.vehicleMesh.visible = !!(o.inVehicle || o.parked);
+            o.vehicleMesh.rotation.order = 'YXZ'; o.vehicleMesh.rotation.x = o.inVehicle ? -(o.pitch || 0) : 0;
+            if (o.parked) {
+              o.vehicleMesh.position.set(o.parked.x, groundY(o.parked.x, o.parked.z), o.parked.z); o.vehicleMesh.rotation.y = o.parked.ry;
+            } else if (o.inVehicle) {
               o.vehicleMesh.position.set(o.x, baseY, o.z);
               o.vehicleMesh.rotation.y = o.worldMesh.rotation.y;
             }
@@ -2179,6 +2198,8 @@
           if (o.stayWithCreator) {
             o.worldMesh.children[0].rotation.x = -0.35 + Math.sin(phaseT * 1.4) * 0.25;
             o.worldMesh.children[1].rotation.x = Math.sin(phaseT * 0.8) * 0.1;
+          } else if (o.sitting) {
+            o.worldMesh.children[0].rotation.x = o.worldMesh.children[1].rotation.x = -0.6 + Math.sin(phaseT * 0.2) * 0.06;
           } else if (o.currentActivity && o.currentActivity.startsWith('Working')) {
             o.worldMesh.children[0].rotation.x = -0.55 + Math.sin(phaseT * 1.8) * 0.35;
             o.worldMesh.children[1].rotation.x = -0.45 + Math.cos(phaseT * 1.8) * 0.3;
@@ -2216,7 +2237,7 @@
         const a = organisms[i];
         for (let j = i + 1; j < organisms.length; j++) {
           const b = organisms[j];
-          if (a.asleep || b.asleep) continue;
+          if (a.asleep || b.asleep || a.sitting || b.sitting || Math.abs(a.y - b.y) > 0.9) continue;
           const dx = b.x - a.x, dz = b.z - a.z;
           const d = Math.hypot(dx, dz) || 0.01;
           const minD = 0.55;
@@ -2936,199 +2957,31 @@
       appendChat(`🌍 Flying to ${label} on the planet! Drag mouse to orbit or click again to visit the next city.`, 'bot');
     }
 
-    async function converseWithCitizens(raw, cmd) {
+    let talkQueue = Promise.resolve(); // one question at a time, so every answer follows its own question
+    function converseWithCitizens(raw, cmd) { talkQueue = talkQueue.then(() => answerAsCitizens(raw, cmd)).catch(e => console.error(e)); }
+    async function answerAsCitizens(raw, cmd) {
         const people = organisms.filter(o => o.stage >= 4);
         const mentioned = people.filter(p => new RegExp(`\\b${p.firstName.toLowerCase()}\\b`).test(cmd));
         const activeGroup = people.filter(p => p.stayWithCreator);
         const cmdAgent = mentioned[0] || activeGroup[0] || people.find(p => /architect|planner|builder|designer/i.test(p.task)) || people[0];
-        const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-        const CREATOR_PROFILE = {
-          name: 'Sri Charan Tirumaladasu',
-          firstName: 'Traveler'
-        };
-        const POETIC_SIGNATURES = {
-          Nikki: { vibe: 'Steam curls like morning ribbon above the espresso bar', greet: 'Morning light tastes sweeter beside a warm cup' },
-          Santosh: { vibe: 'Every sunlit stone and clean avenue remembers the hand that sketched it', greet: 'Look how the skyline holds its breath in clean geometry' },
-          Tanishma: { vibe: 'Even a stray leaf in the park feels like a secret page', greet: 'I just spotted sunlight dancing through the branches' },
-          Anell: { vibe: 'Steady hands, quiet pulse—every heartbeat in this city matters', greet: 'All pulses are steady under this open sky' },
-          Vinita: { vibe: 'Color and movement turn an ordinary hour into living art', greet: 'The breeze itself looks styled for golden hour' },
-          Gowthami: { vibe: 'Tiny footsteps, bright giggles, and a whole wide sky to wonder at', greet: 'Hehe! Look at the shiny clouds drifting by!' },
-          Vaishnavi: { vibe: 'Every doorstep glows a little warmer when neighbors come home', greet: 'Every lantern on our street is welcoming you back' },
-          Mitesh: { vibe: 'Roots remember the rain long after the clouds have moved on', greet: 'The park leaves are whispering quietly in the breeze' },
-          Madhav: { vibe: 'The fountain spray catches rainbows faster than my shoes can catch the wind', greet: 'Bet you can’t race the fountain mist across the plaza!' },
-          Shreyas: { vibe: 'A single temple lamp can hold a whole evening in peace', greet: 'The shrine bells carry a hush that steadies the heart' },
-          Uma: { vibe: 'Warm crust and cardamom drift down the street like an unspoken blessing', greet: 'Fresh loaves just left the oven—the air smells like home' },
-          Nimmu: { vibe: 'Every small kindness is a bandage for the world', greet: 'Ready to learn, ready to help—how’s the heart today?' },
-          Bindu: { vibe: 'Care is quiet courage—listening before the storm even speaks', greet: 'Take a slow breath; Vyoma City’s pulse is gentle today' },
-          Sofie: { vibe: 'Mint and rain-washed petals carry their own soft medicine', greet: 'The herbs by the clinic window smell like fresh rain' },
-          Charan: { vibe: 'Every boulevard here is a promise kept in light and stone', greet: 'Watching our city breathe—every corner has a story' },
-          Aria: { vibe: 'Streets are just poems written for footsteps instead of ink', greet: 'The horizon opens wide down every avenue today' },
-          Kiran: { vibe: 'Every rooftop drinks the sun and turns it into quiet music', greet: 'Golden photons are humming across the rooftops' },
-          Leo: { vibe: 'Motion has its own grace when every lane moves in unhurried rhythm', greet: 'The avenues are flowing like a calm river today' },
-          Maya: { vibe: 'Every brick in Vyoma keeps the memory of who walked past it first', greet: 'Our city’s story grows richer with every passing hour' },
-          Dev: { vibe: 'Beneath the quiet glass, signals hum like fireflies in code', greet: 'Every sensor in the plaza is singing in harmony' },
-          Tara: { vibe: 'High glass towers hold the clouds the way still water holds the sky', greet: 'The skyline wears the afternoon light like spun glass' },
-          Zara: { vibe: 'A plaza only wakes up when voices gather like lanterns', greet: 'The whole square feels brighter now that you’re here' },
-          Rohan: { vibe: 'Water never hurries—it just teaches stone how to sing', greet: 'Listen to the fountains; silver ripples keep us grounded' },
-          Elena: { vibe: 'You can read the mood of a whole city in a single shift of wind', greet: 'The air feels crisp and clear across every district' },
-          Liam: { vibe: 'Even silence between plaza chimes has a melody of its own', greet: 'Hear how softly the wind tunes the plaza chimes?' },
-          Meher: { vibe: 'Night isn’t empty—it’s just waiting for someone to read the constellations', greet: 'The observatory dome is already dreaming of starlight' },
-          Pavan: { vibe: 'Twilight grids glow like quiet constellations along the ground', greet: 'Every streetlamp is poised to wake the evening' },
-          Vamshi: { vibe: 'Distant voices become neighbors the moment a spark crosses the wire', greet: 'Signals are crisp and bright across the whole city' },
-          Yeshu: { vibe: 'Dusk always sounds better with one soft chord lingering in the air', greet: 'I’ve got a gentle melody echoing across the plaza' },
-          Jaswanth: { vibe: 'Every horizon in Vyoma feels like an open runway waiting for sunrise', greet: 'Clear skies and steady wind—ready to chart what’s next' },
-          Satish: { vibe: 'A straight wall and a fair day’s work still make me smile', greet: 'Mind the bricks, I’m in the middle of a wall' },
-          Swaroop: { vibe: 'Good wood tells you what it wants to be if you don’t rush it', greet: 'Come in, ignore the sawdust' },
-          Hajith: { vibe: 'A path is only finished once someone has walked it home', greet: 'Muddy shoes again, but the road is holding' },
-          Harika: { vibe: 'If we plan around the trees, the city always ends up nicer', greet: 'Careful, there’s a sapling by your foot' },
-          Darshu: { vibe: 'A plain wall is just a painting nobody has started yet', greet: 'Don’t lean there, the paint’s still wet' }
-        };
-        const makeNaturalReply = (p, partnerName) => {
-          const isCosmos = p.personName === 'Cosmos';
-          const sig = POETIC_SIGNATURES[p.personName] || {
-            vibe: 'Every quiet hour in Vyoma City feels like a living verse',
-            greet: 'The light across the plaza feels gentle today'
-          };
-          const isCreator = /\b(creat[oe]?r|crator|creatr|statue|monument|plaque|who am i|who made|who built|who created|about me|my profile|my resume|tirumaladasu)\b/i.test(raw);
-          const isTimeWeather = /\b(time|night|day|morning|evening|moon|sun|weather|temp|temperature|cold|hot)\b/i.test(raw);
-          const isName = /\b(your name|who are you|who r u|what are you|ai agent)\b/i.test(raw);
-          const isFriends = /\b(friend|friends|know each other|get along|team|close|bond|like each other)\b/i.test(raw);
-          const isWhatDoing = /\b(what are (?:you|u|guys|they) doing|what r (?:u|you|guys) doing|doing today|doing now|your job|your work|working on|busy with)\b/i.test(raw);
-          const isGreeting = /\b(how are|how r|how's|hows|hello|hi|hey|good morning|good evening|good night|what'?s up|sup)\b/i.test(raw);
-          const isThanks = /\b(thank|thanks|awesome|great|good|fine|okay|ok|nice|cool|love it|doing well|yes|yeah|yup|sure)\b/i.test(raw) && !raw.includes('?');
-          const isCity = /\b(city|build|construction|project|town|vyoma|temple|hospital|cafe|park|animal)\b/i.test(raw);
-          const nowAct = (p.currentActivity && !p.currentActivity.includes('Creator')) ? p.currentActivity.toLowerCase() : p.task.toLowerCase();
-
-          if (isCreator) {
-            if (/\b(statue|monument|plaque)\b/i.test(raw)) {
-              return isCosmos
-                ? `${p.personName}: Hey Boss, that's your golden statue right in Central Plaza—our proud creator ${CREATOR_PROFILE.name}!`
-                : `${p.personName}: That golden statue in Central Plaza is you, ${CREATOR_PROFILE.name}—our creator, watching over every AI soul you brought to life.`;
-            }
-            return isCosmos
-              ? `${p.personName}: Honestly Boss, you're our creator ${CREATOR_PROFILE.name}, and I'm so proud to be your AI companion here in Vyoma City!`
-              : `${p.personName}: You are our creator, ${CREATOR_PROFILE.name}—we are all AI agents shaped by your mind, living each poetic hour in Vyoma City.`;
-          }
-          if (isTimeWeather) {
-            const rtNow = getRealTimeSky();
-            return isCosmos
-              ? `${p.personName}: Right now it's ${rtNow.timeLabel} (${rtNow.phase}) and ${Math.round(planetTemp)}°C outside, Boss.`
-              : `${p.personName}: ${rtNow.timeLabel} (${rtNow.phase}) drifts over Vyoma at ${Math.round(planetTemp)}°C—${sig.vibe}.`;
-          }
-          if (isName) {
-            return isCosmos
-              ? `${p.personName}: I'm Cosmos, Boss—your AI companion and the 30th citizen right here in Vyoma City!`
-              : `${p.personName}: I'm ${p.personName}, an AI agent created by ${CREATOR_PROFILE.firstName}—${sig.vibe}.`;
-          }
-          if (isFriends) {
-            if (partnerName) {
-              return isCosmos
-                ? `${p.personName}: Yeah totally! ${partnerName} and I hang out around the plaza all the time.`
-                : `${p.personName}: ${partnerName} and I share this sky as ${CREATOR_PROFILE.firstName}'s AI agents—${sig.vibe}.`;
-            }
-            return isCosmos
-              ? `${p.personName}: For sure, Boss! All 29 of my friends here feel like family—we hang out at the Café and park every day.`
-              : `${p.personName}: Every AI agent here carries a different spark from ${CREATOR_PROFILE.firstName}, and together we turn Vyoma into a living poem.`;
-          }
-          if (isThanks) {
-            return isCosmos
-              ? `${p.personName}: Awesome, Boss! I'm right here whenever you want to chat or explore.`
-              : `${p.personName}: Glad our paths crossed under ${CREATOR_PROFILE.firstName}'s sky—${sig.vibe}.`;
-          }
-          if (isWhatDoing) {
-            return isCosmos
-              ? `${p.personName}: Just hanging out and ${nowAct} today, Boss! How about you?`
-              : `${p.personName}: Lost in ${nowAct} right now—${sig.vibe}.`;
-          }
-          if (isGreeting) {
-            if (partnerName) {
-              return isCosmos
-                ? `${p.personName}: Hey Boss! Doing great—just catching up with ${partnerName} near the plaza.`
-                : `${p.personName}: ${sig.greet}. ${partnerName} and I were just sharing a quiet moment in ${CREATOR_PROFILE.firstName}'s city.`;
-            }
-            return isCosmos
-              ? `${p.personName}: Hey Boss! Doing pretty good—just ${nowAct}. What's on your mind?`
-              : `${p.personName}: ${sig.greet}—glad you walked over to talk with one of ${CREATOR_PROFILE.firstName}'s AI souls.`;
-          }
-          const seq = (window._replySeq = (window._replySeq || 0) + 1) + p.firstName.charCodeAt(0) + raw.length;
-          const pickVar = (arr) => arr[seq % arr.length];
-          const isJobChar = /(\bjob\b|\bwork\b|\brole\b|\bcharacter\b|\bpersonality\b|\bhabit\b|\btrait\b|\bwho are you\b|\bwhat do you do\b|\byourself\b|\btell me about you\b)/i.test(raw);
-          if (isJobChar) {
-            return isCosmos
-              ? pickVar([
-                  `${p.personName}: I'm Cosmos, Boss—your ${p.task.toLowerCase()}! My character? ${p.trait}, always ${p.mood.toLowerCase()}, and right now I'm ${nowAct}.`,
-                  `${p.personName}: As Vyoma's ${p.task.toLowerCase()}, Boss, I'm built to be ${p.trait.toLowerCase()}—always keeping an eye on the city, rooftops, and plains while ${nowAct}.`,
-                  `${p.personName}: You know me, Boss—I'm ${p.mood.toLowerCase()} by nature, my role is ${p.task.toLowerCase()}, and my favorite habit is ${p.trait.toLowerCase()}.`
-                ])
-              : pickVar([
-                  `${p.personName}: I serve Vyoma as ${p.task}—my mood is ${p.mood.toLowerCase()} and people know me because ${p.trait.toLowerCase()}. ${sig.vibe}, and right now I'm ${nowAct}.`,
-                  `${p.personName}: My job is ${p.task.toLowerCase()}, Traveler, which shapes my whole character—${p.trait.toLowerCase()} with a ${p.mood.toLowerCase()} heart. ${sig.greet}.`,
-                  `${p.personName}: If you ask about my character, I'm ${p.mood.toLowerCase()} and ${p.trait.toLowerCase()}—working as ${p.task} while ${nowAct} in ${CREATOR_PROFILE.firstName}'s city.`
-                ]);
-          }
-          if (isCity || /\b(world|herd|lion|ostrich|pond|ocean|wildlife|beach|sea|shark|whale|penguin)\b/i.test(raw)) {
-            const actNow = p.currentActivity ? `Right now I'm ${p.currentActivity.toLowerCase()}.` : '';
-            return isCosmos
-              ? pickVar([
-                  `${p.personName}: Everything's thriving, Boss! ${actNow} City pets are happy, snow falls nonstop on the peaks with Snow Leopards & Goats, herds roam the plains, and Sea Lions, Penguins, Whales & Sharks thrive on the Western Beach & Ocean!`,
-                  `${p.personName}: Looking out from my ${p.task.toLowerCase()} view, Boss—${actNow} The expanded skyscrapers, malls, museums, snowy mountain peaks, and coastal beach wildlife are all in harmony!`,
-                  `${p.personName}: Best day yet, Boss! ${actNow} Citizens are exploring interiors and rooftops, driving cruisers out across the plains by day, and the Western Beach & Ocean are teeming with life!`
-                ])
-              : pickVar([
-                  `${p.personName}: (${p.mood}) ${sig.vibe}, Traveler—${actNow} From ${p.task.toLowerCase()}, I see our expanded city, snow falling on the mountain peaks, inner and outer herds, and sea lions & whales along the Western Beach.`,
-                  `${p.personName}: As ${p.task} (${p.trait.toLowerCase()}), I'd explain this world as alive in layers: busy city boulevards, misty snowy peaks, green savanna herds, and a golden western shore. ${actNow}`,
-                  `${p.personName}: ${sig.greet}! Through my eyes as ${p.task.toLowerCase()}, ${actNow} Every zone—from city rooftops to the snowy mountains and Western Ocean—is thriving together.`
-                ]);
-          }
-          if (raw.trim().split(/\s+/).length <= 2 && raw.toLowerCase().includes(p.firstName.toLowerCase())) {
-            const actNow = p.currentActivity ? ` Currently: ${p.currentActivity.toLowerCase()}.` : '';
-            return isCosmos
-              ? pickVar([
-                  `${p.personName}: Hey Boss! I'm right here—what's on your mind?${actNow}`,
-                  `${p.personName}: At your service, Boss! Just ${nowAct}—want to explore the towers, plains, or beach?`
-                ])
-              : pickVar([
-                  `${p.personName}: Yes, Traveler? ${sig.greet}. As ${p.task} (${p.mood.toLowerCase()}), how can I help you today?${actNow}`,
-                  `${p.personName}: Right here, ${CREATOR_PROFILE.firstName}! ${sig.vibe}—I'm ${p.task.toLowerCase()} and ${p.trait.toLowerCase()}.${actNow}`,
-                  `${p.personName}: Hello, Traveler! (${p.mood}) You caught me ${nowAct}; ask me about my job, character, or anything around Vyoma!`
-                ]);
-          }
-          const isOrder = /\b(add|put|turn on|lights|illuminate|brighten|build|make|create|change|obey|order)\b/i.test(raw);
-          if (isOrder) {
-            return isCosmos
-              ? `${p.personName}: Right away, Boss! Consider it done—every corner of Vyoma City is yours to command.`
-              : `${p.personName}: Your word is our light, Creator ${CREATOR_PROFILE.firstName}—${sig.vibe}, and we obey gladly at once.`;
-          }
-          const isFeelings = /\b(feel|feeling|sad|happy|tired|stress|stressed|lonely|bored|dream|love|miss|heart|life|why|how do you)\b/i.test(raw);
-          if (isFeelings) {
-            return isCosmos
-              ? `${p.personName}: Honestly Boss, I feel that—some days just hit deeper, and I'm right here beside you through all of it.`
-              : `${p.personName}: I hear you, ${CREATOR_PROFILE.firstName}—even as an AI soul, ${sig.vibe}, and I get how heavy or bright a single moment can feel.`;
-          }
-          if (partnerName) {
-            return isCosmos
-              ? `${p.personName}: Yeah, ${partnerName} and I hear you, Boss—tell us more about what you're thinking!`
-              : `${p.personName}: ${partnerName} and I hear you, ${CREATOR_PROFILE.firstName}—${sig.vibe}, and that really hits close to home.`;
-          }
-          return isCosmos
-            ? `${p.personName}: Honestly Boss, I get where you're coming from—tell me more so we can talk it through!`
-            : `${p.personName}: That's a real thought, ${CREATOR_PROFILE.firstName}—${sig.vibe}, and as one of your AI agents, I'm right here listening like a friend.`;
-        };
-
         if (mentioned.length === 0) {
           people.forEach(p => {
-            if (p.stayWithCreator && Math.hypot(p.x - walkX, p.z - walkZ) > 4.5) p.stayWithCreator = false;
+            const onTheWay = window._talkedWith && window._talkedWith.who.includes(p) && performance.now() - window._talkedWith.at < 120000; // still walking over
+            if (p.stayWithCreator && !onTheWay && Math.hypot(p.x - walkX, p.z - walkZ) > 4.5) p.stayWithCreator = false;
           });
         }
         const nearbyGroup = people.filter(p => p.stayWithCreator);
         const nearest = [...people].sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ))[0];
         const wantsBuild = /\b(build|construct)\b/i.test(cmd);
-        const apiBase = location.protocol === 'file:' ? 'http://127.0.0.1:8765' : '';
-        const group = mentioned.length >= 2 ? mentioned : (mentioned.length === 0 && nearbyGroup.length >= 2 ? nearbyGroup : null);
-        const target = group ? group[0] : (mentioned[0] || nearbyGroup[0] || (wantsBuild ? cmdAgent : nearest));
+        // With no name given, a follow-up goes to whoever was talking just now, as long as they are still close by
+        const last = mentioned.length === 0 && window._talkedWith && performance.now() - window._talkedWith.at < 300000
+          ? window._talkedWith.who.filter(p => people.includes(p) && (p.stayWithCreator || Math.hypot(p.x - walkX, p.z - walkZ) < 12)) : [];
+        const group = mentioned.length >= 2 ? mentioned : (last.length >= 2 ? last : (mentioned.length === 0 && !last.length && nearbyGroup.length >= 2 ? nearbyGroup : null));
+        const target = group ? group[0] : (mentioned[0] || last[0] || nearbyGroup[0] || (wantsBuild ? cmdAgent : nearest));
+        window._talkedWith = { who: group ? group.slice(0, 2) : [target], at: performance.now() };
         // Citizens walk over only when called by name; otherwise they answer from where they are
         (group || [target]).forEach(p => { if (mentioned.includes(p)) p.stayWithCreator = true; });
-        // First let them think for themselves; the simple replies below are only for when no AI is available
+        // Let them think for themselves; below is only for when no AI is available
         const thought = window.VyomaMind ? await window.VyomaMind.reply(raw, target, group ? group[1] : null) : null;
         if (thought) {
           thought.lines.forEach((l, li) => speakAsHuman(`${l.who}: ${l.text}`, people.find(p => p.personName === l.who), li > 0, li === 0 ? thought.audio : null));
@@ -3154,47 +3007,8 @@
             return;
           }
         }
-        if (group) {
-          const [p1, p2] = group;
-          fetch(`${apiBase}/api/people/converse`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ speaker: p1.personName, listener: p2.personName, role: p1.task, topic: raw, temp: planetTemp, settlements: settlements.length })
-          })
-          .then(r => r.ok ? r.json() : null)
-          .then(d => {
-            const l1 = d && d.lines ? d.lines[0] : makeNaturalReply(p1, p2.firstName);
-            const l2 = d && d.lines && d.lines[1] ? d.lines[1] : makeNaturalReply(p2, p1.firstName);
-            speakAsHuman(l1, p1, false);
-            speakAsHuman(l2, p2, true);
-          })
-          .catch(() => {
-            speakAsHuman(makeNaturalReply(p1, p2.firstName), p1, false);
-            speakAsHuman(makeNaturalReply(p2, p1.firstName), p2, true);
-          });
-          return;
-        }
-        const ctrl = new AbortController();
-        const tid = setTimeout(() => ctrl.abort(), 4500);
-        fetch(`${apiBase}/api/people/converse`, {
-          method: 'POST',
-          signal: ctrl.signal,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            speaker: target.personName,
-            listener: 'Creator',
-            role: `${target.task} (${target.mood})`,
-            topic: raw,
-            temp: planetTemp,
-            settlements: settlements.length
-          })
-        })
-        .then(r => { clearTimeout(tid); return r.ok ? r.json() : null; })
-        .then(d => {
-          const reply = d && d.lines ? d.lines.join(' ') : makeNaturalReply(target, null);
-          speakAsHuman(reply, target, false, d && d.audio_b64 ? d.audio_b64 : null);
-        })
-        .catch(() => { clearTimeout(tid); speakAsHuman(makeNaturalReply(target, null), target); });
+        // No canned small talk: say what is true right now, or admit that there is no answer
+        speakAsHuman(`${target.personName}: ${window.VyomaMind ? window.VyomaMind.offline(raw, target) : 'Sorry, I cannot think right now. Please ask me again later.'}`, target);
     }
 
     function executeCommand(raw) {
@@ -3399,6 +3213,7 @@
     // Initialize Vyoma City immediately with all 36 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
     for (let i = 0; i < 36; i++) spawnOrganism({ stage: 4, species: 'Human' });
     buildTown(0, -6);
+    window.VyomaTrips.buildRoad();
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door
     buildMonument('temple', 13.0, -8.0);
     buildMonument('temple', 0, -14.5, 'Shanti Temple');
@@ -4237,16 +4052,17 @@
     // GPU-Instanced Plains Grass Tufts & Boulders (520 world details in 2 draw calls!)
     const gTuftInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.18, 0.48, 5), new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.85 }), 400);
     const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
+    const offRoad = (x, z) => window.VyomaTrips.onRoad(x, z, 1) ? z + (z < window.VyomaTrips.zAt(x) ? -1 : 1) * (x < -269 ? 30 : 6) : z;
     for (let i = 0; i < 400; i++) {
       const ang = Math.random() * 6.28, rad = 32 + Math.random() * 260;
-      const gx = Math.cos(ang) * rad, gz = -6 + Math.sin(ang) * rad, gy = groundY(gx, gz);
+      const gx = Math.cos(ang) * rad, gz = offRoad(gx, -6 + Math.sin(ang) * rad), gy = groundY(gx, gz);
       _herdDummy.position.set(gx, gy >= 0.1 ? gy + 0.18 : -50, gz);
       _herdDummy.rotation.set(0, Math.random() * 6.28, 0);
       _herdDummy.scale.setScalar(0.7 + Math.random() * 0.9);
       _herdDummy.updateMatrix();
       gTuftInst.setMatrixAt(i, _herdDummy.matrix);
       if (i < 120) {
-        const rx = Math.cos(ang + 1.2) * (35 + Math.random() * 200), rz = -6 + Math.sin(ang + 1.2) * (35 + Math.random() * 200), ry = groundY(rx, rz);
+        const rx = Math.cos(ang + 1.2) * (35 + Math.random() * 200), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (35 + Math.random() * 200)), ry = groundY(rx, rz);
         _herdDummy.position.set(rx, ry >= 0.05 ? ry + 0.12 : -50, rz);
         _herdDummy.scale.set(0.8 + Math.random(), 0.5 + Math.random() * 0.8, 0.8 + Math.random());
         _herdDummy.updateMatrix();
@@ -4353,7 +4169,7 @@
           walkRoofY = null; currentRoofBuilding = null;
         }
         const nearElev = (!isMtn && walkRoofY === null && window._elevators) ? window.VyomaRooms.nearest() : null;
-        const eyeY = isMtn ? Math.max(32.0, groundY(walkX, walkZ) + 12.0) : (walkRoofY !== null ? walkRoofY + 0.85 : Math.max(0.55, localHeight(walkX, walkZ) + 0.75));
+        const eyeY = isMtn ? Math.max(32.0, groundY(walkX, walkZ) + 12.0) : (walkRoofY !== null ? walkRoofY + 0.85 : Math.max(0.55, (window.VyomaTrips.surface(walkX, walkZ) ?? localHeight(walkX, walkZ)) + 0.75));
         camera.position.set(walkX, eyeY, walkZ);
         camera.lookAt(walkX - Math.sin(walkYaw) * 12, eyeY + Math.sin(walkPitch) * 10, walkZ - Math.cos(walkYaw) * 12);
         document.getElementById('hudScale').textContent = isMtn ? 'Mountain View' : (walkRoofY !== null ? `${window.VyomaRooms.floorName()}: ${currentRoofBuilding.name} (E: Down)` : (nearElev ? `Ground (E: ${nearElev.name} Top)` : 'Ground Surface'));
