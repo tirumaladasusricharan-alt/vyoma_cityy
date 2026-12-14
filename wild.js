@@ -1,0 +1,148 @@
+// How animals move: smooth turning, walking and galloping legs, grazing herds, and hunts that look like hunts:
+// the hunter creeps up low, sprints, and either brings its prey down and eats, or runs out of breath and gives up.
+(() => {
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rad = (x, z) => Math.hypot(x, z + 6), any = (a, b) => a + Math.random() * (b - a);
+  const INNER = 168, TURN = Math.PI * 2;
+  const HUNTERS = { // top speed, how long the breath lasts, how close it creeps before running, and prey of its own size (herds: 0 wildebeest, 1 deer, 2 gazelles)
+    Cheetah: { run: .200, breath: 260, near: 13, herds: [2] }, Lion: { run: .150, breath: 230, near: 9, herds: [0, 1] }, Tiger: { run: .150, breath: 210, near: 8, herds: [1] }, Wolf: { run: .135, breath: 420, near: 12, herds: [2], prey: /^(Sheep|Rabbit)$/ }, Fox: { run: .105, breath: 200, near: 6, herds: [], prey: /^Rabbit$/ }
+  };
+  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 338 && x > -272 && y >= .12 && y < 2.2; };
+  const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
+
+  // ---------------------------------------------------------------- legs and body
+  // The distance run and the pace travel to the shader hidden in a sideways scale of at most 4 %.
+  function pace(o, moved, h) {
+    const want = /Ostrich|Peacock|Duck/.test(o.kind) ? 0 : clamp((moved - .045) / .06, 0, 1); // only four legs gallop
+    o.run = (o.run || 0) + (want - (o.run || 0)) * .08;
+    o.step = ((o.step ?? Math.random()) + moved * (2.6 - 1.5 * o.run) / (h * .62) / TURN) % 1;
+    return 1 + .01 * (Math.round(o.run * 3) + clamp(o.step, .004, .996));
+  }
+  function steer(o, want, rate) { if (o.yaw === undefined) o.yaw = want; const d = wrap(want - o.yaw); o.yaw = wrap(o.yaw + clamp(d * .14, -rate, rate)); return d; }
+
+  function pose(a, ox, oz, hop) { // places one land animal after its step from (ox, oz)
+    let d = Math.hypot(a.x - ox, a.z - oz); const D = size(a), still = a.down || a.still;
+    if (!still && (Math.abs(a.vx) + Math.abs(a.vz) > 1e-5)) {
+      const off = steer(a, Math.atan2(a.vx, a.vz), .035 + d * .5);
+      if (d > 0 && d < .4) { d *= Math.max(0, Math.cos(off)); const x = ox + Math.sin(a.yaw) * d, z = oz + Math.cos(a.yaw) * d; a.x = x; a.z = z; } // goes where it looks
+    } else if (a.look !== undefined) steer(a, a.look, .05);
+    const k = pace(a, d > .4 ? 0 : d, D.h), s = Math.max(a.halfLen || .45, .2), yaw = a.yaw || 0, hF = groundY(a.x + Math.sin(yaw) * s, a.z + Math.cos(yaw) * s), hB = groundY(a.x - Math.sin(yaw) * s, a.z - Math.cos(yaw) * s);
+    const ease = (key, to, r = .08) => (a[key] = (a[key] || 0) + (to - (a[key] || 0)) * r), low = ease('low', a.crouch || 0), roll = ease('roll', a.down ? 1 : 0, .12), bend = ease('bend', a.bend || 0), rock = Math.sin(a.step * TURN) * a.run;
+    const m = a.mesh; m.rotation.order = 'YXZ'; if (a.dressed) m.scale.x = k; m.scale.y = 1 - .20 * Math.min(low, 1);
+    m.position.set(a.x, Math.max(.04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .09 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
+    m.rotation.set(clamp(-Math.atan2(hF - hB, s * 2), -.28, .28) * (1 - roll) + rock * .09 + bend * .20, yaw, roll * 1.45);
+    if (a.tail) a.tail.rotation.y = a.down ? 0 : Math.sin(year * .07 + a.phase) * .28;
+  }
+
+  // ---------------------------------------------------------------- the herds on the outer plains
+  let groups = null;
+  function gather() {
+    groups = []; _outerHerds.forEach((h, hi) => { const n = Math.floor(h.members.length / h.sp.herds); for (let g = 0; g < h.sp.herds; g++) { const list = h.members.slice(g * n, (g + 1) * n); let x = 0, z = 0; list.forEach((m) => { x += m.x / n; z += m.z / n; }); const q = { list, x, z, a: Math.random() * TURN, rest: 0, hi }; list.forEach((m, i) => { const t = i * 2.4, r = 1.6 + Math.sqrt(i) * 1.7; m.g = q; m.sx = Math.cos(t) * r; m.sz = Math.sin(t) * r; m.h = h.sp.h; m.herd = true; }); groups.push(q); } });
+  }
+  function bolt(m, p) { // a fright: run from p, away from it and with the others
+    m.flee = { p, until: year + any(260, 380), side: Math.random() < .5 ? -1 : 1, seed: Math.random() * 6 };
+  }
+  function runAway(m, top) { // one step of flight
+    const f = m.flee, p = f.p, d = Math.hypot(m.x - p.x, m.z - p.z) || 1; if (year > f.until || d > 46 || d > 24 && !p.target) { m.flee = null; return false; }
+    let a = Math.atan2(m.x - p.x, m.z - p.z) + Math.sin(year * .045 + f.seed) * .35; if (p.target === m && d < 4) a += f.side * .8 * Math.max(0, Math.sin(year * .06)); // swerves when the hunter is close
+    const c = m.g; if (c && p.target !== m) a += clamp(wrap(Math.atan2(c.x - m.x, c.z - m.z) - a), -.5, .5) * .5;
+    for (const t of [0, .7, -.7, 1.4, -1.4, 2.2, -2.2]) if (good(m.x + Math.sin(a + t) * 3, m.z + Math.cos(a + t) * 3)) { a += t; break; }
+    m.speed = (m.speed || 0) + (top * (p.target === m && p.sure ? clamp(1.04 - p.ran / 900, .7, 1.04) : 1.1) - (m.speed || 0)) * .06;
+    m.vx = Math.sin(a) * m.speed; m.vz = Math.cos(a) * m.speed; return true;
+  }
+  const MAT = () => ({ q: new THREE.Quaternion(), r: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), m: new THREE.Matrix4() }); let T = null;
+  const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), AHEAD = new THREE.Vector3(0, 0, 1);
+  function herds() { // every step; far herds move less often
+    if (!groups) gather(); T = T || MAT();
+    const step = (g) => {
+      const away = Math.hypot(g.x - walkX, g.z - walkZ), scared = g.list.some((m) => m.flee || m.down), n = away < 120 || scared ? 1 : 4; if ((year + g.hi) % n) return false;
+      if (scared) { let x = 0, z = 0, c = 0; for (const m of g.list) if (!m.down) { x += m.x; z += m.z; c++; } if (c) { g.x += (x / c - g.x) * .05; g.z += (z / c - g.z) * .05; } } else if (year > g.rest) { // the whole herd strolls on, then grazes a while
+        const nx = g.x + Math.sin(g.a) * .022 * n, nz = g.z + Math.cos(g.a) * .022 * n; if (good(g.x + Math.sin(g.a) * 9, g.z + Math.cos(g.a) * 9) || !good(g.x, g.z)) { g.x = nx; g.z = nz; } else g.a += .9 + Math.random();
+        if (Math.random() < .0012 * n) { g.rest = year + any(500, 1300); g.a += any(-.9, .9); }
+        if (!good(g.x, g.z)) g.a = Math.atan2(g.x, g.z + 6) + (rad(g.x, g.z) > 250 ? Math.PI : 0);
+      }
+      for (const m of g.list) {
+        const ox = m.x, oz = m.z;
+        if (m.down) { if (year > m.down) { m.down = 0; m.x = g.x + m.sx; m.z = g.z + m.sz; m.vx = m.vz = 0; } continue; } // another animal joins the herd later
+        if (!(m.flee && runAway(m, .140))) {
+          const dx = g.x + m.sx - m.x, dz = g.z + m.sz - m.z, d = Math.hypot(dx, dz) || 1, go = d > (m.go ? .5 : 1.6 + (m.phase % 1) * 1.6); m.go = go; // stand and graze until the herd has moved on a little
+          const v = go ? Math.min(.034 + Math.max(0, d - 8) * .003, .08) : 0; m.speed = (m.speed || 0) + (v - (m.speed || 0)) * .08; m.vx = dx / d * m.speed; m.vz = dz / d * m.speed;
+        }
+        for (const o of g.list) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 1.7 && d2 > 1e-4) { const k = (1.3 - Math.sqrt(d2)) * .02 * n; m.x += dx * k; m.z += dz * k; } }
+        if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 164) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
+        m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
+      }
+      return true;
+    };
+    const dirty = new Set(); for (const g of groups) if (step(g)) dirty.add(g.hi);
+    dirty.forEach((hi) => {
+      const h = _outerHerds[hi]; if (!h.vy) return; const { sp, bInst, members } = h, legH = sp.h * .52;
+      members.forEach((m, i) => {
+        const k = pace(m, m.down ? 0 : m.moved || 0, sp.h), yaw = m.yaw ?? (m.yaw = Math.atan2(m.vx, m.vz)), roll = m.roll = (m.roll || 0) + ((m.down ? 1.45 : 0) - (m.roll || 0)) * .12, rock = Math.sin(m.step * TURN) * m.run, y = Math.max(.14, groundY(m.x, m.z));
+        T.q.setFromAxisAngle(UP, yaw).multiply(T.r.setFromAxisAngle(AHEAD, roll)).multiply(T.r.setFromAxisAngle(SIDE, Math.PI / 2 + rock * .09));
+        const side = -Math.sin(roll) * legH; T.p.set(m.x + Math.cos(yaw) * side, y + Math.cos(roll) * legH + Math.max(0, rock) * sp.h * .09 + roll / 1.45 * sp.d * .42, m.z - Math.sin(yaw) * side);
+        bInst.setMatrixAt(i, T.m.compose(T.p, T.q, T.s.set(sp.d * .92 * k, sp.w * .95, sp.h * .48 * 1.15)));
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+    });
+  }
+
+  // ---------------------------------------------------------------- the hunters
+  const mates = (a) => a.pack || (a.pack = cityAnimals.filter((b) => b === a || a.kind === 'Lion' && b.kind === 'Lion' && Math.hypot(a.x - b.x, a.z - b.z) < 30));
+  function begin(a, state, ticks) { a.state = state; a.until = year + ticks; a.still = state === 'rest' || state === 'eat'; a.crouch = state === 'stalk' ? 1 : state === 'rest' ? 2 : 0; a.bend = state === 'eat' ? 1 : 0; a.air = 0; if (!/stalk|chase/.test(state)) { a.target = null; a.sure = false; } }
+  let hunters = null; // different kinds never hunt or eat together, and keep well apart
+  const rival = (a, x, z, r) => { if (!hunters || year % 600 === 0) hunters = cityAnimals.filter((b) => HUNTERS[b.kind]); for (const b of hunters) if (b.kind !== a.kind && Math.hypot(b.x - x, b.z - z) < r) return b; return null; };
+  function find(a, H) { // the nearest animal worth hunting, preferably at the edge of its herd
+    let best = null, least = 75; const others = cityAnimals.filter((b) => HUNTERS[b.kind] && b.kind !== a.kind && b.target), taken = (m) => others.some((b) => b.target === m || m.g && b.target.g === m.g); const look = (m, extra) => { if (m.down || m.flee || taken(m) || rival(a, m.x, m.z, 32)) return; const d = Math.hypot(m.x - a.x, m.z - a.z) - extra; if (d < least && Math.hypot(m.x - a.x, m.z - a.z) > 15 && good(m.x, m.z)) { least = d; best = m; } };
+    for (const i of H.herds) if (_outerHerds[i] && (i || mates(a).length > 2)) // only a pride dares to take a wildebeest
+      for (const m of _outerHerds[i].members) look(m, m.g ? Math.hypot(m.sx, m.sz) : 0);
+    if (H.prey) for (const b of cityAnimals) if (H.prey.test(b.kind) && b.zone === 'wild') look(b, 0);
+    return best;
+  }
+  const go = (a, tx, tz, v) => { const d = Math.hypot(tx - a.x, tz - a.z) || 1; a.speed = (a.speed || 0) + (v - (a.speed || 0)) * .07; a.vx = (tx - a.x) / d * a.speed; a.vz = (tz - a.z) / d * a.speed; const x = a.x + a.vx, z = a.z + a.vz; if (!good(x, z)) return false; a.x = x; a.z = z; return true; };
+  function hunt(a) {
+    const H = HUNTERS[a.kind]; if (!a.state) begin(a, 'roam', any(60, 700));
+    const pack = mates(a), lead = pack[0], t = a.target, place = pack.indexOf(a), d = t ? Math.hypot(t.x - a.x, t.z - a.z) : 0;
+    if (a.state === 'rest' || a.state === 'eat') {
+      if (a.state === 'eat' && a.meal) a.look = Math.atan2(a.meal.x - a.x, a.meal.z - a.z);
+      if (year > a.until) begin(a, a.state === 'eat' ? 'rest' : 'roam', a.state === 'eat' ? any(700, 1500) : any(400, 1000)); return true;
+    }
+    if (!/eat|chase/.test(a.state) && (a.shy || (year + (a.phase * 9 | 0)) % 20 === 0)) { // a stranger is near: the hunt is off, walk away from it
+      const r = rival(a, a.x, a.z, a.shy ? 48 : 34); if (r) { if (!a.shy || a.state !== 'roam') begin(a, 'roam', any(300, 800)); a.shy = r; const w = Math.atan2(a.x - r.x, a.z - r.z); for (const k of [0, .8, -.8, 1.6, -1.6]) if (good(a.x + Math.sin(w + k) * 3, a.z + Math.cos(w + k) * 3) && go(a, a.x + Math.sin(w + k) * 9, a.z + Math.cos(w + k) * 9, .045)) return true; return false; }
+      a.shy = null;
+    }
+    if (a.state === 'roam') {
+      if (a !== lead) { // the pride walks together
+        if (lead.target && lead.state !== 'eat') { a.target = lead.target; a.state = 'stalk'; a.still = false; a.crouch = 1; a.until = year + 2400; return true; }
+        const s = place * 2.1, tx = lead.x + Math.cos(s) * 3.2, tz = lead.z + Math.sin(s) * 3.2, far = Math.hypot(tx - a.x, tz - a.z); a.still = far < .7; if (!a.still) go(a, tx, tz, far > 8 ? .05 : .026); else a.speed = 0; return true;
+      }
+      if (year > a.until) { const p = find(a, H); if (p) { begin(a, 'stalk', 3600); a.target = p; a.sure = Math.random() < .55; a.ran = 0; } else begin(a, Math.random() < .3 ? 'rest' : 'roam', any(400, 1100)); return true; }
+      return false; // strolls like any other animal
+    }
+    if (!t || t.down || year > a.until || d > 95) { // too late, lost, or another one has it
+      const m = t && t.down && d < 30 && t.by === a.kind ? t : null; if (m) { const s = place * 1.26 + 1, tx = m.x + Math.cos(s) * 1.15, tz = m.z + Math.sin(s) * 1.15; a.crouch = 0; a.still = false; if (Math.hypot(tx - a.x, tz - a.z) > .35 && go(a, tx, tz, .05)) return true; a.speed = 0; begin(a, 'eat', any(900, 1300)); a.meal = m; return true; }
+      begin(a, 'roam', any(500, 1200)); return true;
+    }
+    if (a.state === 'stalk') { // low and slow, freezing now and then; the pride spreads out
+      const freeze = d < 26 && (year + place * 90) % 260 < 80; a.still = freeze; a.crouch = d < 34 ? 1 : 0; a.look = Math.atan2(t.x - a.x, t.z - a.z);
+      if (freeze) a.speed = 0; else { const s = a === lead ? 0 : (place % 2 ? 1 : -1) * Math.min(d * .5, 5 + place), n = a.look + Math.PI / 2; if (!go(a, t.x + Math.sin(n) * s, t.z + Math.cos(n) * s, d > 34 ? .045 : .02)) { begin(a, 'roam', any(400, 900)); return true; } }
+      if (d < H.near || t.flee) { a.state = 'chase'; a.still = false; a.crouch = 0; a.until = year + H.breath * (t.flee || a === lead ? 1 : .8); a.ran = 0; bolt(t, a); for (const m of t.g ? t.g.list : []) if (m !== t && !m.down && Math.hypot(m.x - a.x, m.z - a.z) < 24) bolt(m, a); }
+      return true;
+    }
+    a.ran = (a.ran || 0) + 1; if (!t.flee) bolt(t, a); // the sprint
+    const tired = clamp((a.until - year) / 70, .45, 1), reach = .9 + size(a).w * .35, aim = Math.min(d * 4, 14);
+    if (!go(a, t.x + (t.vx || 0) * aim, t.z + (t.vz || 0) * aim, H.run * tired)) { begin(a, 'roam', any(500, 1000)); return true; }
+    a.air = d < 2.4 && lead.sure ? Math.sin(clamp((2.4 - d) / (2.4 - reach + .01), 0, 1) * Math.PI) * .28 : 0; // the last leap
+    if (d < reach && (lead.sure || a.ran > H.breath * .8)) { t.down = year + 2600; t.by = a.kind; t.flee = null; t.speed = 0; t.vx *= .01; t.vz *= .01; begin(a, 'eat', any(1000, 1500)); a.meal = t; a.speed = 0; } else if (year >= a.until - 1) begin(a, Math.random() < .6 ? 'rest' : 'roam', any(500, 1000)); // out of breath
+    return true;
+  }
+
+  // One land animal. True when it has been moved here, false when it strolls by the old rules.
+  function step(a, i) {
+    if (a.zone !== 'wild') return false;
+    if (a.down) { if (year > a.down) { a.down = 0; const s = i * 2.4; for (let k = 0; k < 30; k++) { const x = a.x + Math.cos(s + k) * (30 + k * 2), z = a.z + Math.sin(s + k) * (30 + k * 2); if (good(x, z)) { a.x = x; a.z = z; break; } } a.vx = .012; a.vz = .012; } return true; }
+    if (HUNTERS[a.kind] && rad(a.x, a.z) > INNER) return hunt(a);
+    if (a.flee) { if (runAway(a, .095)) { const x = a.x + a.vx, z = a.z + a.vz; if (good(x, z)) { a.x = x; a.z = z; } return true; } const v = Math.hypot(a.vx, a.vz) || 1; a.vx *= .018 / v; a.vz *= .018 / v; }
+    a.still = rad(a.x, a.z) > 72 && (year + i * 137) % 1500 < 620; if (a.still) a.look = a.yaw; return a.still; // stands and grazes
+  }
+  window.VyomaWild = { step, pose, herds, busy: (a) => !!a.target || a.state === 'eat' || !!a.down || !!a.flee, HUNTERS, begin };
+})();

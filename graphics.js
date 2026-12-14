@@ -182,13 +182,13 @@
     if (aSurf.w > 17.5 && aSurf.w < 25.5) {
       vec3 q = aMisc.xyz;
       #ifdef USE_INSTANCING
-        vec3 here = instanceMatrix[3].xyz, ahead = normalize(instanceMatrix[1].xyz); // herd bodies lie along local y
+        vec3 here = instanceMatrix[3].xyz; float gk = (length(instanceMatrix[0].xyz) / aFuv.y - 1.0) / 0.01; // see wild.js: pace and leg phase
       #else
-        vec3 here = modelMatrix[3].xyz, ahead = normalize(modelMatrix[2].xyz);
+        vec3 here = modelMatrix[3].xyz; float gk = (length(modelMatrix[0].xyz) - 1.0) / 0.01;
       #endif
       if (aMisc.w > 0.001) {
-        float ph = dot(here, ahead) * 2.6 / aMisc.w + aFuv.x, t = clamp(1.0 - q.y / aMisc.w, 0.0, 1.0);
-        vec2 stride = vec2(sin(ph) * 0.30, max(0.0, cos(ph)) * 0.10) * aMisc.w * t * t;
+        float run = clamp(floor(gk) / 3.0, 0.0, 1.0), ph = fract(gk) * 6.28318 + (run > 0.5 ? (q.z > 0.0 ? 0.0 : 2.7) + (q.x > 0.0 ? 0.45 : 0.0) : aFuv.x), t = clamp(1.0 - q.y / aMisc.w, 0.0, 1.0);
+        vec2 stride = vec2(sin(ph) * mix(0.30, 0.66, run), max(0.0, cos(ph)) * mix(0.10, 0.26, run)) * aMisc.w * t * t;
         #ifdef USE_INSTANCING
           transformed.y += stride.x / length(instanceMatrix[1].xyz); transformed.z -= stride.y / length(instanceMatrix[2].xyz);
         #else
@@ -1329,13 +1329,13 @@
     if (window.VyomaAnimals) _outerHerds.forEach((h) => {
       const O = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4();
       h.bInst.getMatrixAt(0, O); O.decompose(P, Q, S); if (!(S.x > 0)) return;
-      const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), plan = window.VyomaAnimals({ kind: h.sp.name, col: h.sp.col, w: h.sp.w, h: h.sp.h, d: h.sp.d }, MAKERS);
+      const m0 = h.members[0], legH = h.sp.h * .52, F = new THREE.Matrix4().makeRotationY(m0.yaw ?? Math.atan2(m0.vx, m0.vz)).setPosition(P.x, P.y - legH, P.z), Fi = F.clone().invert(), plan = window.VyomaAnimals({ kind: h.sp.name, col: h.sp.col, w: h.sp.w, h: h.sp.h, d: h.sp.d }, MAKERS);
       const into = O.clone().invert().multiply(F), qn = Q.clone().invert().multiply(new THREE.Quaternion().setFromRotationMatrix(F));
       h.vy = (PHONE ? [14, 8] : [22, 9]).map((div) => {
         const geo = beastGeometry(plan, div, div < 20, true), P0 = geo.attributes.position, N0 = geo.attributes.normal;
         for (let i = 0; i < P0.count; i++) { // animal frame -> torso instance frame
           _v.fromBufferAttribute(P0, i).applyMatrix4(into); P0.setXYZ(i, _v.x, _v.y, _v.z);
-          _n.fromBufferAttribute(N0, i).applyQuaternion(qn).multiply(S).normalize(); N0.setXYZ(i, _n.x, _n.y, _n.z);
+          _n.fromBufferAttribute(N0, i).applyQuaternion(qn).multiply(S).normalize(); N0.setXYZ(i, _n.x, _n.y, _n.z); geo.attributes.aFuv.setY(i, h.sp.d * .92);
         }
         return geo;
       });

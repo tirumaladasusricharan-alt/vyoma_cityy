@@ -273,7 +273,8 @@ window.VyomaTrips = (() => {
   const alive = () => organisms.filter(o => o.stage >= 4);
   const count = (kind) => alive().filter(o => o.trip && o.trip.kind === kind).length;
   const free = (o) => o && o.stage >= 4 && !o.asleep && !o.stayWithCreator && !o.trip && o.ageGroup !== 'baby';
-  const dark = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 23 || h < 6; };
+  const dark = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 22.5 || h < 6; };
+  const evening = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h >= 16.5 || h < 6; }; // time to leave the beach, to be home by sunset
   function begin(o, t, make) { o.mindTrip = null; o.roamRoofY = null; o.inVehicle = false; o.tripY = null; o.trip = t; t.leave = false; t.until = Infinity; t.run = make(o, t); return true; }
   function end(o, done) {
     const t = o.trip; if (!t) return;
@@ -282,14 +283,14 @@ window.VyomaTrips = (() => {
     if (t.over) t.over(!!(done && t.been));
   }
   function step(o) { // one simulation step; the caller places the mesh
-    const t = o.trip; if (!t.leave && dark()) t.leave = true;
+    const t = o.trip; if (!t.leave && (dark() || t.kind === 'beach' && evening())) t.leave = true;
     let r; try { r = t.run.next(); } catch (e) { console.warn('journey stopped', e); r = { done: true }; }
     if (r.done) end(o, true);
   }
   // who: one to three citizens. Returns false when it cannot happen now.
   function toBeach(who, { by, doing, stay, why, over } = {}) {
     who = who.filter((o, i) => free(o) && who.indexOf(o) === i).slice(0, 3);
-    const h = new Date().getHours(); if (!who.length || h >= 22 || h < 6) return false;
+    const h = new Date().getHours(); if (!who.length || h >= 15 || h < 6) return false; // there and back before sunset
     if (who.every(o => o.ageGroup === 'child')) { // children go with a grown-up
       const adult = alive().filter(o => free(o) && o.ageGroup !== 'child').sort((a, b) => Math.hypot(a.x - who[0].x, a.z - who[0].z) - Math.hypot(b.x - who[0].x, b.z - who[0].z))[0];
       if (!adult) return false; who = [...who.slice(0, 2), adult];

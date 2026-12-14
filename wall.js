@@ -202,7 +202,7 @@ window.VyomaWall = (() => {
     const keep = () => { w.x = o.x; w.z = o.z; };
     if (o.asleep || o.stage < 3) { w.way = 0; return keep(); }
     const r0 = rad(w.x, w.z), r1 = rad(o.x, o.z), step = Math.hypot(o.x - w.x, o.z - w.z), inside = r0 < (IN + OUT) / 2;
-    const bound = o.stayWithCreator ? (rad(walkX, walkZ) < R) !== inside : inside ? !!(o.inVehicle || (o.trip && o.trip.kind === 'beach')) : !o.inVehicle || !!o.trip; // has to get to the other side
+    const bound = o.stayWithCreator ? (rad(walkX, walkZ) < R) !== inside : inside ? !!(o.inVehicle || (o.trip && o.trip.kind === 'beach')) : !o.inVehicle || !!o.trip || o.homeward === year; // has to get to the other side
     if (bound && !w.way && r0 > R - 13 && r0 < OUT + 4) { const g = across(o.x, o.z, 2.9); if (g && held(g, g.local(w.x, w.z)[0], g.local(o.x, o.z)[0])) { o.x = w.x; o.z = w.z; return; } }
     if (!w.way && (inside ? r1 < IN : r1 > OUT)) return keep();
     if (!w.way && step > 3 && (r1 < IN || r1 > OUT) && !o.inVehicle) return keep(); // put somewhere else
@@ -292,6 +292,13 @@ window.VyomaWall = (() => {
     if (hx || hz) { const a = o.worldMesh.rotation.y, t = Math.atan2(hx, hz) - a, turn = Math.atan2(Math.sin(t), Math.cos(t)); o.worldMesh.rotation.y = a + clamp(turn, -.11, .11); } // steer round corners
     return true;
   }
+  const outside = (o) => rad(o.x, o.z) > IN + .3;
+  function homeward(o) { // before dark everyone outside drives back to a gate; guide() takes them over the bridge
+    o.inVehicle = true; o.homeward = year; o.onPath = year; if (o._wall && o._wall.way) return;
+    const [x, z] = nearest(o.x, o.z).at(OUT - 1), d = Math.hypot(x - o.x, z - o.z) || 1, v = rad(o.x, o.z) > 90 ? .26 : .17; o.x += (x - o.x) / d * v; o.z += (z - o.z) / d * v;
+    const a = o.worldMesh.rotation.y, t = Math.atan2(x - o.x, z - o.z) - a; o.worldMesh.rotation.y = a + clamp(Math.atan2(Math.sin(t), Math.cos(t)), -.11, .11);
+  }
+  function bringIn(o) { const g = nearest(o.x, o.z), i = organisms.indexOf(o), [x, z] = g.at(49 - i % 6, (i % 2 ? 1 : -1) * 2.2); o.x = x; o.z = z; o.inVehicle = false; o._wall = null; o.walk = null; o.route = null; }
   const blocked = (x, z) => { const r = rad(x, z); return r > IN && r < OUT; }; // for pets of the city
   function escort(a) { // a wild animal that turned up in the city is let out through a gate
     if (a.isBird || a.isButterfly) return false;
@@ -344,5 +351,5 @@ window.VyomaWall = (() => {
   function visit() { visitSpot(-45, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
-  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
+  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, outside, homeward, bringIn, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
 })();

@@ -251,7 +251,7 @@
   function groundBird(def, K, o) {
     const duck = def.kind === 'Duck', pea = def.kind === 'Peacock', ost = def.kind === 'Ostrich', u = duck ? def.h * 1.25 : pea ? def.h * 1.05 : def.h;
     const [bc, hc, wc, lc] = (duck ? [0x8d8678, 0x1d5138, 0x6a6052, 0xb8702c] : pea ? [0x1d4f7c, 0x1b4a86, 0x6b6250, 0x5f564a] : [0x1a1816, 0x9a7a6c, 0x141211, 0xa07c6c]).map(C), M = bc;
-    const ball = (to, x, y, z, a, b, c, color = M) => to.push({ ...K.ball(0, x * u, y * u, z * u, a * u, b * u, c * u), color, amt: 1 }), limb = (to, A, B, r0, r1, color = M, p = {}) => to.push({ ...K.limb(0, A.map(v => v * u), B.map(v => v * u), r0 * u, r1 * u), color, amt: 1, ...p });
+    const ball = (to, x, y, z, a, b, c, color = M, p = {}) => to.push({ ...K.ball(0, x * u, y * u, z * u, a * u, b * u, c * u), color, amt: 1, ...p }), limb = (to, A, B, r0, r1, color = M, p = {}) => to.push({ ...K.limb(0, A.map(v => v * u), B.map(v => v * u), r0 * u, r1 * u), color, amt: 1, ...p });
     const crisp = (geo, pos, scale, color, kind, p = {}) => o.crisp.push({ geo, pos: pos.map(v => v * u), scale: scale.map(v => v * u), color: o.color(color), kind, ...p }), B = o.body, leg = { leg: 1 };
     o.coat = 'FEATHER'; o.k = u * .012; o.biped = true; let X, s;
     if (duck) {

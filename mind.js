@@ -310,6 +310,7 @@
   function setOff(who, go, { by, doing, pal, why, over } = {}) {
     const T = window.VyomaTrips, name = who.personName; why = plain(why, 90);
     if (go === 'beach') {
+      if (hour() >= 15 || hour() < 6) { appendAgentChat(`🌇 ${name}: it is too late for the beach today, we are all back in town by sunset`); return false; }
       const friend = byName(pal), along = friend && idle(friend) && liking(friend.personName, name) > -2 ? friend : null; // a friend may come along, or may not want to
       if (!T.toBeach(along ? [who, along] : [who], { by, doing, why, over: (done) => {
         for (const p of along ? [who, along] : [who]) if (done) { const mate = along && (p === who ? along : who).personName; note(p.personName, `came back from the beach${mate ? ' with ' + mate : ''}`); remember(p.personName, `I had a day at the beach${mate ? ' with ' + mate : ' on my own'}`); if (mate) feel(p.personName, mate, 1, 'a good day at the beach together'); }
@@ -337,7 +338,7 @@
       const m = dayOf(p.personName);
       for (const s of m.plan) if (!s.state && s.when !== 'now' && h >= HOURS[s.when][1]) s.state = 'missed';
       if (started > 1 || !idle(p)) continue;
-      const s = m.plan.find(q => !q.state && (q.when === 'now' || h >= HOURS[q.when][0]) && !(h < 12 && (q.go === 'beach' || q.go === 'rooftop'))); // mornings are for work
+      const s = m.plan.find(q => !q.state && (q.when === 'now' || h >= HOURS[q.when][0]) && !(h < 12 && (q.go === 'beach' || q.go === 'rooftop')) && !(h >= 15 && q.go === 'beach')); // mornings are for work
       if (!s || !setOff(p, s.go, { pal: s.with, why: s.why, over: (done) => { s.state = done ? 'done' : ''; save(); } })) continue;
       if (!s.state) s.state = 'doing'; started++;
     }
@@ -346,7 +347,7 @@
   // Small habits fill the quiet hours: not AI, just someone who has not been out today and fancies it, with the friend they like best
   let nextWander = performance.now() + 50000;
   function wander(h) {
-    if (performance.now() < nextWander || h < 12 || h >= 21 || window._isGlobalRaining || window.VyomaTrips.count('beach') > 2) return;
+    if (performance.now() < nextWander || h < 12 || h >= 15 || window._isGlobalRaining || window.VyomaTrips.count('beach') > 2) return;
     nextWander = performance.now() + 100000 + Math.random() * 80000;
     const out = people().filter(p => idle(p) && !dayOf(p.personName).today.some(t => t.includes('beach'))); if (!out.length) return;
     const p = out[Math.floor(Math.random() * out.length)], pals = out.filter(q => q !== p).sort((a, b) => liking(p.personName, b.personName) - liking(p.personName, a.personName) || Math.random() - 0.5);
