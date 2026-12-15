@@ -94,11 +94,11 @@
     });
   }
   function isFree(x, z, h) {
-    if (Math.hypot(x, z + 6) + h * 1.5 > 68 || localHeight(x, z) < 0.05) return false;
+    if (Math.hypot(x, z + 6) + h * 1.5 > 84 || localHeight(x, z) < 0.05) return false;
     if (window.VyomaGrowth.covers(x, z, h)) return false; // farmland and the new quarter
     const gap = 0.35;
     if (Math.abs(x) < 2.4 + h + gap || Math.abs(z + 6) < 2.4 + h + gap) return false;                        // boulevards and sidewalks
-    for (const r of [12.5, 26, 40, 56]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
+    for (const r of [12.5, 26, 40, 56, 72]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
     if (Math.hypot(x - walkX, z - walkZ) < h + 2) return false;                                              // never on top of the visitor
     if (taken.some(b => x + h + gap > b[0] && x - h - gap < b[1] && z + h + gap > b[2] && z - h - gap < b[3])) return false;
     return (window._cityBuildingFootprints || []).every(b => Math.hypot(x - b.x, z - b.z) >= b.r + h + 0.5);
@@ -106,7 +106,7 @@
   function findPlot(district, h) {
     survey(false);
     const turn = DISTRICTS[district], free = []; // every free plot, best match for the wished district first
-    for (let gx = -66; gx <= 66; gx += 1.5) for (let gz = -72; gz <= 60; gz += 1.5) {
+    for (let gx = -82; gx <= 82; gx += 1.5) for (let gz = -88; gz <= 76; gz += 1.5) {
       const x = gx + Math.random() * .7, z = gz + Math.random() * .7;
       if (!isFree(x, z, h)) continue;
       const r = Math.hypot(x, z + 6), off = typeof turn === 'number' ? Math.abs(Math.atan2(Math.sin(Math.atan2(z + 6, x) - turn), Math.cos(Math.atan2(z + 6, x) - turn))) * 40 : 0;

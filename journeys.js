@@ -11,8 +11,8 @@ window.VyomaTrips = (() => {
 
   // ---------------------------------------------------------------- the road
   // The gentlest line over the western mountains (a real pass between two peaks), as points from east to west
-  const WEST = -63, END = -268, HALF = 1.8, EDGE = 2.4, SIDE = 3.1;
-  const BENDS = [[-55, -6], [-66, -6], [-78, -7], [-87, -8.7], [-99, -9.8], [-113, -9.4], [-122, -8.3], [-131, -8], [-140, -8.2], [-149, -9.2], [-158, -10], [-167, -11.9], [-176, -13.4], [-185, -13], [-203, -11], [-221, -11], [-239, -9.7], [-257, -7.4], [-268, -6], [-280, -5]];
+  const WEST = -79, END = -268, HALF = 1.8, EDGE = 2.4, SIDE = 3.1;
+  const BENDS = [[-55, -6], [-72, -6], [-84, -6], [-95, -7], [-104, -8.8], [-113, -9.4], [-122, -8.3], [-131, -8], [-140, -8.2], [-149, -9.2], [-158, -10], [-167, -11.9], [-176, -13.4], [-185, -13], [-203, -11], [-221, -11], [-239, -9.7], [-257, -7.4], [-268, -6], [-280, -5]];
   const zTable = Array.from({ length: WEST - END + 3 }, (_, i) => {
     const x = WEST + 1 - i; let k = 1; while (k < BENDS.length - 3 && x < BENDS[k + 1][0]) k++;
     const [a, b, c, d] = [BENDS[k - 1], BENDS[k], BENDS[k + 1], BENDS[k + 2]], w = c[0] - b[0], t = clamp((x - b[0]) / w, 0, 1);
@@ -84,12 +84,12 @@ window.VyomaTrips = (() => {
 
   // ---------------------------------------------------------------- finding the way on foot
   // A* on half-metre squares round every building; a doorway is open only from the front
-  const S = 0.5, W = 284, OX = -71, OZ = -77; let grid = null, gridFor = -1;
+  const S = 0.5, W = 348, OX = -87, OZ = -93; let grid = null, gridFor = -1;
   function walls() {
     const list = window._cityBuildingFootprints || [];
     if (grid && gridFor === list.length) return grid;
     grid = new Uint8Array(W * W); gridFor = list.length;
-    const near = [0, 12.5, 26, 40, 56], road = (d) => near.some((r, i) => Math.abs(Math.abs(d) - r) < (i ? 1.3 : 2.5));
+    const near = [0, 12.5, 26, 40, 56, 72], road = (d) => near.some((r, i) => Math.abs(Math.abs(d) - r) < (i ? 1.3 : 2.5));
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) grid[j * W + i] = road(OX + i * S) || road(OZ + j * S + 6) ? 10 : window.VyomaGrowth.slow(OX + i * S, OZ + j * S) ? 34 : 17; // round the crops, not over them
     for (const b of list) for (let j = Math.max(0, Math.floor((b.z - b.r - 1 - OZ) / S)); j <= Math.min(W - 1, (b.z + b.r + 1 - OZ) / S); j++) for (let i = Math.max(0, Math.floor((b.x - b.r - 1 - OX) / S)); i <= Math.min(W - 1, (b.x + b.r + 1 - OX) / S); i++) {
       const dx = OX + i * S - b.x, dz = OZ + j * S - b.z;
@@ -129,7 +129,7 @@ window.VyomaTrips = (() => {
 
   // everyday walks: the next point on a path round the buildings and in by the front door, or null
   function walkTo(o, x, z) {
-    if (Math.hypot(o.x, o.z + 6) > 70 || Math.hypot(x, z + 6) > 70) { o.walk = null; return null; }
+    if (Math.hypot(o.x, o.z + 6) > 86 || Math.hypot(x, z + 6) > 86) { o.walk = null; return null; }
     let w = o.walk;
     if (!w || Math.abs(w.x - x) + Math.abs(w.z - z) > 0.6 || year - w.at > 2 || Math.hypot(o.x - w.ox, o.z - w.oz) > 0.5) { // a new place to go, or moved by something else
       const way = Math.hypot(x - o.x, z - o.z) < 1.2 ? [] : route(o.x, o.z, x, z); if (!way) { o.walk = null; return null; }
@@ -155,7 +155,7 @@ window.VyomaTrips = (() => {
       if (d < speed) break;
       if (o.inVehicle && window.VyomaWall.queue(o)) { yield; continue; }
       o.x += dx / d * speed; o.z += dz / d * speed; o.worldMesh.rotation.y = Math.atan2(dx, dz);
-      o.carTilt = o.inVehicle && Math.hypot(o.x, o.z + 6) > 69.4 ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
+      o.carTilt = o.inVehicle && Math.hypot(o.x, o.z + 6) > 85.4 ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
       yield;
     }
     o.carTilt = 0;
@@ -170,7 +170,7 @@ window.VyomaTrips = (() => {
     const { ride, party } = t, i = party.who.indexOf(o), side = i % 2 ? 1 : -1;
     if (o.x > WEST) {
       say(o, 'Setting out for the beach');
-      const gx = ride ? clamp(o.x, -62, 62) : WEST + 1, way = route(o.x, o.z, gx, -6 + (ride ? -LANE : -PATH));
+      const gx = ride ? clamp(o.x, -78, 78) : WEST + 1, way = route(o.x, o.z, gx, -6 + (ride ? -LANE : -PATH));
       yield* follow(o, way || [[gx, -6 - PATH]]);
     }
     if (t.leave) return;

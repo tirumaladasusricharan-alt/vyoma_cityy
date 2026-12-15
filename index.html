@@ -6,18 +6,18 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="animals.js?v=3"></script>
-  <script src="facades.js?v=2"></script>
+  <script src="facades.js?v=3"></script>
   <script src="statue.js?v=2"></script>
-  <script src="wild.js?v=2"></script>
-  <script src="journeys.js?v=6"></script>
-  <script src="wall.js?v=6"></script>
+  <script src="wild.js?v=3"></script>
+  <script src="journeys.js?v=7"></script>
+  <script src="wall.js?v=7"></script>
   <script src="temple.js?v=1"></script>
-  <script src="homes.js?v=2"></script>
+  <script src="homes.js?v=3"></script>
   <script src="farm.js?v=1"></script>
   <script src="growth.js?v=1"></script>
-  <script src="graphics.js?v=16"></script>
+  <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=15"></script>
+  <script src="mind.js?v=16"></script>
   <style>
     :root {
       --bg: #050811;
@@ -529,8 +529,8 @@
     function localHeight(x, z) {
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
-      if (distCity < 82.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 76) / 6.0));
-      // Himalayan-style icy mountain belt (124..162), then Forest & Plains (-166..-285), then Deep Western Ocean (x < -285)!
+      if (distCity < 98.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 92) / 6.0));
+      // Himalayan-style icy mountain belt (140..166), then Forest & Plains (-166..-285), then Deep Western Ocean (x < -285)!
       if (distCity > 162.0) {
         const plainBlend = Math.max(0, 1.0 - (distCity - 162.0) / 14.0);
         let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
@@ -551,7 +551,7 @@
         }
         return hPlain;
       }
-      const mtnEnvelope = distCity > 124.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 124.0) / 38.0)) * Math.PI) : 0;
+      const mtnEnvelope = distCity > 140.0 ? Math.sin(Math.min(1, Math.max(0, (distCity - 140.0) / 26.0)) * Math.PI) : 0;
       const ridge = mtnEnvelope * (9.5 + Math.sin(x * 0.065) * Math.cos(z * 0.065) * 8.5 + Math.sin(x * 0.15 - z * 0.11) * 3.8);
       return Math.max(0.28, 0.95 + base * 0.42) + ridge;
     }
@@ -593,7 +593,7 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 120x120 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      return Math.hypot(x, z + 6) < 70.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
+      return Math.hypot(x, z + 6) < 86.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
     }
     function lawnY(x, z) { // the visible ground itself, which already rises a little before the city ends
       const gx = Math.max(0, Math.min(119, Math.floor((x + 562.5) / 9.375)));
@@ -673,7 +673,7 @@
         tries++;
         let fx, fz;
         if (placed % 4 === 0) {
-          const ang = Math.random() * 6.28, rad = 87 + Math.random() * 35;
+          const ang = Math.random() * 6.28, rad = 103 + Math.random() * 33;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         } else if (placed % 3 !== 0) {
           // Dense 100km Western Forest belt (-166..-280) leading right up to the Western Ocean!
@@ -712,7 +712,7 @@
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
     for (let m = 0; m < 28; m++) {
       const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const rad = 133 + Math.random() * 18;
+      const rad = 141 + Math.random() * 14;
       const mx = Math.cos(ang) * rad, mh = 12 + Math.random() * 14, mr = 7 + Math.random() * 5;
       let mz = -6 + Math.sin(ang) * rad;
       const roadZ = window.VyomaTrips.zAt(mx), pass = mr * 1.16 + 5.5; // the beach road runs through the pass between two peaks
@@ -734,8 +734,8 @@
     // Surface & seafloor rocks (strictly outside Vyoma City roads & buildings)
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
     for (let i = 0; i < 60; i++) {
-      const rx = (Math.random() - 0.5) * 210, rz = (Math.random() - 0.5) * 210;
-      if (Math.hypot(rx, rz + 6) < 87.0 || window.VyomaTrips.onRoad(rx, rz)) continue;
+      const rx = (Math.random() - 0.5) * 250, rz = (Math.random() - 0.5) * 250;
+      if (Math.hypot(rx, rz + 6) < 103.0 || window.VyomaTrips.onRoad(rx, rz)) continue;
       const ry = localHeight(rx, rz);
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.45, 0), matRock);
       rk.position.set(rx, ry + 0.12, rz);
@@ -1235,19 +1235,19 @@
       };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-      const w1 = new THREE.Mesh(new THREE.BoxGeometry(140.8, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 140.8), walkMat); w2.position.set(cx, 0.03, cz);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(172.8, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 172.8), walkMat); w2.position.set(cx, 0.03, cz);
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const laneWhite = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(138.8, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 138.8), roadMat); r2.position.set(cx, 0.05, cz);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(170.8, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 170.8), roadMat); r2.position.set(cx, 0.05, cz);
       for (const off of [-0.09, 0.09]) {
-        const s1 = new THREE.Mesh(new THREE.BoxGeometry(138.8, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
-        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 138.8), stripeMat); s2.position.set(cx + off, 0.055, cz);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(170.8, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 170.8), stripeMat); s2.position.set(cx + off, 0.055, cz);
         localLifeGroup.add(s1, s2);
       }
-      for (let d = -67.6; d <= 67.6; d += 2.2) {
+      for (let d = -83.6; d <= 83.6; d += 2.2) {
         if (Math.abs(d) < 2.2) continue;
         for (const lOff of [-0.9, 0.9]) {
           const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.08), laneWhite); d1.position.set(cx + d, 0.056, cz + lOff);
@@ -1256,8 +1256,8 @@
         }
       }
       // Outer Ring Avenues (inner, mid & outer expanded grid)
-      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0, -56.0, 56.0]) {
-        const long = Math.abs(rOff) > 50 ? 81.8 : 113.8; // the newest streets close the grid just inside the wall
+      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0, -56.0, 56.0, -72.0, 72.0]) {
+        const long = Math.abs(rOff) > 70 ? 81.8 : Math.abs(rOff) > 50 ? 113.8 : 145.8; // the outer streets close the grid just inside the wall
         const rx = new THREE.Mesh(new THREE.BoxGeometry(long, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
         const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, long), roadMat); rz.position.set(cx + rOff, 0.048, cz);
         localLifeGroup.add(rx, rz);
@@ -2138,20 +2138,20 @@
                 o.currentActivity = act;
               }
             } else if (phase === 2 && isDaytime) {
-              // Daytime-only exploration of inner fields (85..124m) and outer plains (170..263m) using comfortable vehicles
+              // Daytime-only exploration of inner fields (101..136m) and outer plains (170..263m) using comfortable vehicles
               giveVehicle(o, i);
               const fieldAng = (i * 2.39996 + Math.floor(year / 360) * 0.9) % (Math.PI * 2);
-              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 22) : (89 + (i % 6) * 6);
+              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 22) : (105 + (i % 6) * 5);
               const [fx, fz] = window.VyomaWall.field(Math.cos(fieldAng) * fieldRad, -6 + Math.sin(fieldAng) * fieldRad);
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
               if (window.VyomaWall.drive(o, fx, fz)) { // along the roads and out through a city gate
                 o.currentActivity = !o.inVehicle ? 'Walking to the car' : fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
               } else if (fd > 1.2) {
-                const inCity = Math.hypot(o.x, o.z + 6) < 74.4;
+                const inCity = Math.hypot(o.x, o.z + 6) < 90.4;
                 if (inCity) {
                   // Inside Vyoma City: stay strictly on paved boulevard & ring road grid (right-hand lane)
-                  const roadLines = [-56, -40, -26, -12.5, 0, 12.5, 26, 40, 56];
+                  const roadLines = [-72, -56, -40, -26, -12.5, 0, 12.5, 26, 40, 56, 72];
                   const nearX = roadLines.reduce((a, b) => Math.abs(b - o.x) < Math.abs(a - o.x) ? b : a, 0);
                   const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
                   const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
@@ -3723,7 +3723,7 @@
           tries++;
           const inDeepOcean = (def.kind === 'Whale' || def.kind === 'Shark' || def.kind === 'Dolphin' || spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
-          const rad = 87.0 + Math.random() * 35.0;
+          const rad = 103.0 + Math.random() * 33.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
@@ -3738,7 +3738,7 @@
         while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 126.0 + Math.random() * 34.0;
+          const rad = 142.0 + Math.random() * 22.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
@@ -3765,7 +3765,7 @@
             }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 87.0 + Math.random() * 35.0;
+            const rad = 103.0 + Math.random() * 33.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
           const gy = groundY(wx, wz);
@@ -3796,7 +3796,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 87.0 + Math.random() * 35.0;
+          const rad = 103.0 + Math.random() * 33.0;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (ty >= 0.12 && ty <= 2.15 && Math.abs(groundY(tx + 3, tz) - ty) < 0.65 && Math.abs(groundY(tx, tz + 3) - ty) < 0.65) {
@@ -4069,7 +4069,7 @@
     const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
     const offRoad = (x, z) => window.VyomaTrips.onRoad(x, z, 1) ? z + (z < window.VyomaTrips.zAt(x) ? -1 : 1) * (x < -269 ? 30 : 6) : z;
     for (let i = 0; i < 400; i++) {
-      const ang = Math.random() * 6.28, rad = 87 + Math.random() * 285;
+      const ang = Math.random() * 6.28, rad = 103 + Math.random() * 270;
       const gx = Math.cos(ang) * rad, gz = offRoad(gx, -6 + Math.sin(ang) * rad), gy = groundY(gx, gz);
       _herdDummy.position.set(gx, gy >= 0.1 ? gy + 0.18 : -50, gz);
       _herdDummy.rotation.set(0, Math.random() * 6.28, 0);
@@ -4077,7 +4077,7 @@
       _herdDummy.updateMatrix();
       gTuftInst.setMatrixAt(i, _herdDummy.matrix);
       if (i < 120) {
-        const rx = Math.cos(ang + 1.2) * (87 + Math.random() * 230), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (87 + Math.random() * 230)), ry = groundY(rx, rz);
+        const rx = Math.cos(ang + 1.2) * (103 + Math.random() * 215), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (103 + Math.random() * 215)), ry = groundY(rx, rz);
         _herdDummy.position.set(rx, ry >= 0.05 ? ry + 0.12 : -50, rz);
         _herdDummy.scale.set(0.8 + Math.random(), 0.5 + Math.random() * 0.8, 0.8 + Math.random());
         _herdDummy.updateMatrix();

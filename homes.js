@@ -13,7 +13,7 @@
 
   // Houses keep their distance from roads, from each other and from everything else, and every front door opens
   // onto its own clear yard, so nobody ever looks out at a neighbour's wall.
-  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2]], SIDE = 1, YARD = 4.6, START = [1.7, 1.6];
+  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2], [72, 1.2]], SIDE = 1, YARD = 4.6, START = [1.7, 1.6];
   const hit = (a, b) => a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2];
   function build(room) {
     const F = window._cityBuildingFootprints, list = seeds; seeds = [];
@@ -23,12 +23,16 @@
     for (const [x, z] of window._cityTrees || []) solid.push([x - 0.1, x + 0.1, z - 0.1, z + 0.1]);
     const road = (a, b) => ROADS.some(([r, m]) => [r, -r].some(q => a < q + m && b > q - m)), placed = [];
     const body = (q) => [q[0] - SIDE, q[1] + SIDE, q[2] - SIDE, q[3] + SIDE], yard = (q) => [q[0] + 0.3, q[1] - 0.3, q[3], q[3] + YARD];
-    const fits = (q, me) => !road(q[0], q[1]) && !road(q[2] + 6, q[3] + 6) && !solid.some(o => hit([q[0] - 0.55, q[1] + 0.55, q[2] - 0.55, q[3] + 0.55], o) || hit(yard(q), o) || hit(q, yard(o)))
-      && !placed.some(o => o !== me && (hit(body(q), o.q) || hit(yard(q), o.q) || hit(q, yard(o.q))));
+    const still = (q) => !road(q[0], q[1]) && !road(q[2] + 6, q[3] + 6) && !solid.some(o => hit([q[0] - 0.55, q[1] + 0.55, q[2] - 0.55, q[3] + 0.55], o) || hit(yard(q), o) || hit(q, yard(o)));
+    const fits = (q, me) => still(q) && free(q, me), free = (q, me) => !placed.some(o => o !== me && (hit(body(q), o.q) || hit(yard(q), o.q) || hit(q, yard(o.q))));
     const start = (x, z) => [x - START[0], x + START[0], z - START[1], z + START[1]];
-    const near = (ax, az, hw, hd) => { // the nearest plot with room for a whole house
-      let best = null, far = 1e9;
-      for (let x = -54; x <= 54; x += 0.5) for (let z = -60; z <= 48; z += 0.5) { const d = Math.hypot(x - ax, z - az); if (d < far && !(window.VyomaGrowth && window.VyomaGrowth.covers(x, z, 1.8)) && localHeight(x, z) >= 0 && fits([x - hw, x + hw, z - hd, z + hd], null)) { far = d; best = [x, z]; } }
+    const known = new Map(); // what fixed buildings, roads and fields leave free never changes, so each plot is judged once
+    const ok = (x, z, hw, hd) => { if (Math.abs(x) > 70 || z < -76 || z > 64 || Math.hypot(x, z + 6) >= 76) return false; const q = [x - hw, x + hw, z - hd, z + hd], key = x * 1000 + z + hw * 1e7; let s = known.get(key); if (s === undefined) known.set(key, s = still(q) && !(window.VyomaGrowth && window.VyomaGrowth.covers(x, z, 1.8)) && localHeight(x, z) >= 0); return s && free(q, null); };
+    const near = (ax, az, hw, hd) => { // the nearest plot with room for a whole house: rings outwards from where it was meant to be
+      ax = Math.round(ax * 2) / 2; az = Math.round(az * 2) / 2; let best = null, far = 1e9;
+      for (let k = 0; k <= 300 && k * 0.5 < far; k++) for (let i = -k; i <= k; i++) for (const j of Math.abs(i) === k ? Array.from({ length: 2 * k + 1 }, (_, n) => n - k) : [-k, k]) {
+        const x = ax + i * 0.5, z = az + j * 0.5, d = Math.hypot(i, j) * 0.5; if (d < far && ok(x, z, hw, hd)) { far = d; best = [x, z]; }
+      }
       return best;
     };
     for (const [owner, x, z, wall, roof, love] of BUILDERS) list.push({ owner, x, z, wall, roof, love, sign: window.claimName(`${owner} Home`) }); // the five builders live where they always did, as near as there is room

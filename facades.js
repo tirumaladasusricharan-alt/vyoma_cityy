@@ -164,10 +164,10 @@
   // Extra street lamps in the style of the existing ones: [x, z, arm direction x, z]
   function lampSpots() {
     const o = [], X = 0, Z = -6;
-    for (const d of [-65, -60, -51, -47, -38, -31, -21, 21, 31, 38, 47, 51, 60, 65]) for (const e of [-1, 1]) { o.push([X + e * 2.15, Z + d + e * 2, -e, 0]); o.push([X + d + e * 2, Z + e * 2.15, 0, -e]); }
-    for (const r of [-56, -40, -26, 26, 40, 56]) for (let d = Math.abs(r) > 50 ? -35 : -55; d <= (Math.abs(r) > 50 ? 35 : 55); d += 10) { const e = (d + 45) / 10 % 2 ? 1 : -1; o.push([X + r + e * 1.15, Z + d, -e, 0]); o.push([X + d, Z + r + e * 1.15, 0, -e]); }
-    for (const r of [-12.5, 12.5]) for (const d of [-50, -35, -20, 20, 35, 50]) { o.push([X + r + 1.15, Z + d, -1, 0]); o.push([X + d, Z + r + 1.15, 0, -1]); }
-    const road = (v) => [0, 12.5, 26, 40, 56].some((c) => Math.abs(Math.abs(v) - c) < (c ? 1 : 1.9));
+    for (const d of [-81, -76, -65, -60, -51, -47, -38, -31, -21, 21, 31, 38, 47, 51, 60, 65, 76, 81]) for (const e of [-1, 1]) { o.push([X + e * 2.15, Z + d + e * 2, -e, 0]); o.push([X + d + e * 2, Z + e * 2.15, 0, -e]); }
+    for (const r of [-72, -56, -40, -26, 26, 40, 56, 72]) for (let d = Math.abs(r) > 70 ? -35 : Math.abs(r) > 50 ? -55 : -65; d <= (Math.abs(r) > 70 ? 35 : Math.abs(r) > 50 ? 55 : 65); d += 10) { const e = (d + 45) / 10 % 2 ? 1 : -1; o.push([X + r + e * 1.15, Z + d, -e, 0]); o.push([X + d, Z + r + e * 1.15, 0, -e]); }
+    for (const r of [-12.5, 12.5]) for (const d of [-65, -50, -35, -20, 20, 35, 50, 65]) { o.push([X + r + 1.15, Z + d, -1, 0]); o.push([X + d, Z + r + 1.15, 0, -1]); }
+    const road = (v) => [0, 12.5, 26, 40, 56, 72].some((c) => Math.abs(Math.abs(v) - c) < (c ? 1 : 1.9));
     return o.filter(([x, z]) => !road(x - X) && !road(z - Z));
   }
   function lamp(x, z, dx, dz, K, put) {
