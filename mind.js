@@ -506,11 +506,23 @@
     } catch (_) { setStatus('off'); return null; } finally { clearTimeout(t); }
   }
 
+  // The free server falls asleep when nobody has used it for a while: wake it as soon as someone is back, before they ask anything
+  let lastWake = performance.now();
+  function wake() {
+    if (document.hidden || location.protocol === 'file:' || performance.now() - lastWake < 240000) return;
+    lastWake = performance.now(); fetch('/api/dialogue').catch(() => {});
+  }
+
   // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
   async function reply(raw, who, partner) {
     lastTouch = performance.now(); hearCreator(raw);
     showSpeechBubble(who, '💭 thinking…');
-    const d = await ask({ mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) }, 22000);
+    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) };
+    let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
+    for (const [rest, wait] of [[0, 60000], [5000, 30000], [12000, 25000]]) {
+      if (rest) { showSpeechBubble(who, '💭 one moment, still thinking…'); await new Promise(r => setTimeout(r, rest)); }
+      d = await ask(body, wait); if (d && d.lines.length) break;
+    }
     if (!d || !d.lines.length) return null;
     const lines = [];
     for (const l of d.lines) { const last = lines[lines.length - 1], text = plain(l.text, 1400); if (last && last.who === l.who) last.text += ' ' + text; else if (text) lines.push({ who: l.who, text }); }
@@ -595,6 +607,7 @@
     start() {
       survey(true); restore(); raiseHomes();
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));
+      ['visibilitychange', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, wake, { passive: true }));
       setTimeout(restoreTowns, 3000);
       setInterval(followPlans, 12000);
       schedule(9000);
