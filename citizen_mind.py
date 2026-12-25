@@ -8,6 +8,7 @@ no citizen can reach files, the network, the server or its settings.
 This is AI-generated reasoning in character, not consciousness.
 """
 
+import difflib
 import json
 import random
 import re
@@ -492,6 +493,7 @@ def safe_state(raw) -> dict:
         "you": person(raw.get("me")),
         "friend": person(raw.get("partner")),
         "conversation": strings(raw.get("history"), 6, 220),
+        "build_today": raw.get("buildToday") is True,
         "can_build": raw.get("canBuild") is True,
         "can_found": raw.get("canFound") is True,
     }
@@ -505,7 +507,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     if partner:
         who += "\n" + describe(partner)
     can_build = state["can_build"] and speaker != "Gowthami"
-    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here") and (partner or k != "friend")}
+    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here", "build_today") and (partner or k != "friend")}
     parts = [
         f"You are the mind of {speaker}{' and of ' + partner if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
         "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
@@ -517,7 +519,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         call = "Creator" if state["creator_here"] else "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
-            "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Never dodge, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
+            "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Get facts, sums, dates and general knowledge right, step by step in your head before you speak; the answer must be correct first and in your own voice second. If two things are asked, answer both. Never dodge, never give a stock answer that would fit any question, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
@@ -562,7 +564,8 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         ask = "What do you make of it?"
     elif mode == "plan":
         parts.append(
-            f"{speaker} is alone and thinking about what the city needs or what they would love to exist. Decide freely whether to build it now. "
+            f"{speaker} is alone and thinking about what the city needs or what they would love to exist. "
+            + ("The people of Vyoma build their own city, one building every day, and today's is yours: decide what it is and include the build action. " if state["build_today"] and can_build else "Decide freely whether to build it now. ") +
             "Choose something that fits their own job, memories and dreams, different in kind, shape and colour from the citizen_buildings already there. "
             f"Give one line {speaker} says out loud about the decision.")
         ask = "What do you decide?"
@@ -575,6 +578,11 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         topic = f"the new building {built[-1]}: what it was like to build, what they really think of it" if built and random.random() < 0.4 else random.choice(SPARKS)
         ask = f"Today they end up talking about {topic}."
     return "\n\n".join(parts), f"DATA (true facts about now, {now}): {json.dumps(data, ensure_ascii=False)}\n{ask}"
+
+
+def same_answer(new: str, old: str) -> bool:
+    """Word for word the same, or a long answer with only a few words swapped."""
+    return new == old or (min(len(new), len(old)) > 40 and difflib.SequenceMatcher(None, new, old).ratio() > 0.8)
 
 
 def think(payload: dict, ask_model, now: str) -> dict:
@@ -608,7 +616,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
         result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
                                6 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
         said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}
-        again = mode == "reply" and result and any(line["text"][:210].strip().lower() in said for line in result["lines"])
+        again = mode == "reply" and result and any(same_answer(line["text"][:210].strip().lower(), old) for line in result["lines"] for old in said)
         if not raw or (result and result["lines"] and not again):
             break
         if again:

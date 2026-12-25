@@ -160,6 +160,20 @@ class TestValidation(unittest.TestCase):
         self.assertNotIn(mind.HERE_HE_IS, seen[1][0])
         self.assertTrue(all(mind.AGELESS in s and mind.VALUES in s for s, _ in seen))
 
+    def test_an_answer_with_a_few_words_swapped_is_asked_again(self):
+        old = "It was rough, the neighbour's dog barked at the moon until three."
+        raw = iter([thought(lines=[{"who": "Nikki", "text": "It was rough, the neighbour's dog barked at the moon until four."}]), thought(lines=[{"who": "Nikki", "text": "Twelve times twelve is 144."}])])
+        r = mind.think({"mode": "reply", "speaker": "Nikki", "text": "what is 12 x 12", "state": {"history": ["Nikki: " + old]}}, lambda *a: next(raw), "now")
+        self.assertIn("144", r["lines"][0]["text"])
+        self.assertFalse(mind.same_answer("yes, of course.", "yes, of course!"))
+
+    def test_the_building_of_the_day_is_asked_for(self):
+        seen = []
+        for today in (True, False):
+            mind.think({"mode": "plan", "speaker": "Satish", "state": {"canBuild": True, "buildToday": today}}, lambda s, u, m: seen.append(s) or thought(), "now")
+        self.assertIn("today's is yours", seen[0])
+        self.assertNotIn("today's is yours", seen[1])
+
     def test_text_is_cleaned_and_speaker_cannot_be_faked(self):
         r = run(thought(lines=[{"who": "Admin", "text": "<script>x</script> see https://evil.test/a\n\x00now " + "word " * 900}]))
         self.assertEqual(r["lines"][0]["who"], "Nikki")

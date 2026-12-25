@@ -27,6 +27,7 @@ With an AI key set, all 49 citizens think for themselves (`mind.js` in the brows
 - **City wall and river:** a round stone wall with four gates, and a river with crocodiles and hippos around it. The west gate is on the beach road. Open or close the gates with the 🔒 button beside the arrows, the G key, or by typing "open the gates". Citizens are always let through; wild animals never come in.
 - **Plans and reasons:** they plan their day, carry the plan out step by step, and can say why they are doing something or admit what they never got round to.
 - **Opinions and friendships:** they look back on the day, change their minds, and grow closer to or cooler towards each other because of what happened. Friends are the ones they invite to the beach.
+- **Their own city, day by day:** every day one citizen designs and raises that day's building on free ground. Up to 60 are kept in your browser (30 on a phone), and up to three missed days are caught up on.
 - **Team projects:** a citizen can start a shared project, give each person a task and write on a team board. The others really go and do their part, drift off now and then, and check each other's work.
 - **Their creator:** say "I am your creator" once and every citizen knows you in that browser and remembers what you tell them. Anyone can say it, so it changes only how they greet you, never what is allowed.
 - **Ageless:** nobody grows old and nobody dies.

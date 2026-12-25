@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches;
-  const CAP = PHONE ? 14 : 26, KEEP = PHONE ? 8 : 14;      // citizen-designed buildings per visit / remembered for next time
+  const CAP = PHONE ? 30 : 60, KEEP = CAP;                 // citizen-designed buildings, all remembered: the city grows day by day
   const GAP = 150000, GAP_IDLE = 600000, GAP_OFF = 180000;  // time between their own thoughts (each one uses up some of the free AI allowance that people's questions need)
   const STORE = 'vyomaMind1';
   const PLACES = {
@@ -38,13 +38,14 @@
   const byName = (n) => people().find(p => p.personName === n);
 
   // ---------------------------------------------------------------- memories
-  let store = { minds: {}, builds: [], towns: [], trees: [], projects: [], creator: { known: false, told: [] } };
+  let store = { minds: {}, builds: [], towns: [], trees: [], projects: [], days: { first: 0, last: 0 }, creator: { known: false, told: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
     if (s && typeof s.minds === 'object' && s.minds) store.minds = s.minds;
     if (s && Array.isArray(s.builds)) store.builds = s.builds.slice(-KEEP);
     if (s && Array.isArray(s.trees)) store.trees = s.trees.slice(-TREES);
     if (s && Array.isArray(s.towns)) store.towns = s.towns.slice(-8);
+    if (s && s.days && Number.isFinite(s.days.first) && Number.isFinite(s.days.last)) store.days = { first: s.days.first, last: s.days.last };
     if (s && Array.isArray(s.projects)) store.projects = s.projects.slice(-4);
     if (s && s.creator && typeof s.creator === 'object') store.creator = { known: s.creator.known === true, told: Array.isArray(s.creator.told) ? s.creator.told.filter(t => typeof t === 'string').slice(-12) : [] };
   } catch (_) { /* storage blocked or damaged: start fresh */ }
@@ -306,6 +307,15 @@
     }
     return { x, z, h };
   }
+  // The people build their own city, one building for every day. Days nobody was watching are caught up on, three at most.
+  const dayNumber = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
+  let dailyTries = 0;
+  const dailyDue = () => { const h = hour(); return h >= 6 && h < 22 && dailyTries < 4 && designed < CAP && store.days.last < dayNumber(); };
+  function dailyDone(who, names) {
+    const now = dayNumber(), d = store.days; if (!d.first) d.first = now;
+    d.last = d.last ? Math.max(d.last + 1, now - 2) : now; dailyTries = 0; save();
+    appendAgentChat(`🏙️ Day ${d.last - d.first + 1} of the citizens' own city: ${who.personName} added ${names.join(', ')}. They have built ${store.builds.length} so far.`);
+  }
   function restore() {
     const kept = [];
     for (const b of store.builds) {
@@ -530,6 +540,7 @@
     try {
       const free = all.filter(p => !p.stayWithCreator && !p.asleep);
       let kind = ROUND[turn % ROUND.length]; if (kind === 'plan' && canFound() && turn % ROUND.length === 8) kind = 'town'; if (kind === 'plan' && designed >= CAP) kind = 'day';
+      const daily = dailyDue(); if (daily) { kind = 'plan'; dailyTries++; }
       const plan = kind !== 'talk';
       if (free.length < 2) return;
       const grown = free.filter(p => p.ageGroup !== 'baby'), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));
@@ -537,7 +548,7 @@
       const me = crew.length ? any(crew) : kind === 'day' ? any(fresh(grown, p => mind(p.personName).plan.some(s => !s.state))) : kind === 'reflect' ? grown.slice().sort((a, b) => dayOf(b.personName).today.length - dayOf(a.personName).today.length)[Math.floor(Math.random() * 3)]
         : any(!plan ? free : kind === 'plan' && trade.length && Math.random() < 0.6 ? trade : grown); // builders plan most of the buildings
       const pal = plan ? null : free.filter(p => p !== me).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - liking(me.personName, a.personName) * 4 - Math.hypot(b.x - me.x, b.z - me.z) + liking(me.personName, b.personName) * 4)[Math.floor(Math.random() * 6) % (free.length - 1)];
-      const d = await ask({ mode: kind, speaker: me.personName, partner: pal ? pal.personName : undefined, state: state(me, pal) }, 22000);
+      const d = await ask({ mode: kind, speaker: me.personName, partner: pal ? pal.personName : undefined, state: { ...state(me, pal), buildToday: daily } }, 22000);
       if (!d) return;
       turn++;
       if (plan && d.think) appendAgentChat(`💭 ${me.personName} (thinking): ${plain(d.think, 160)}`);
@@ -546,7 +557,7 @@
         showSpeechBubble(p, text); appendAgentChat(`🗣️ ${p.personName}: ${text}`); recent.push(`${p.personName}: ${text.slice(0, 130)}`); if (recent.length > 8) recent.shift();
       }, i * 2600));
       if (pal && d.lines.length > 1) remember(pal.personName, `${me.personName} told me: ${plain(d.lines[0].text, 100)}`);
-      setTimeout(() => act(me, d), d.lines.length * 2600);
+      setTimeout(() => { const made = act(me, d); if (daily && made.length) dailyDone(me, made); }, d.lines.length * 2600);
     } finally { busy = false; }
   }
   function schedule(ms) {
