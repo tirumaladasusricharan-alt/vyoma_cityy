@@ -167,6 +167,31 @@ class TestValidation(unittest.TestCase):
         self.assertIn("144", r["lines"][0]["text"])
         self.assertFalse(mind.same_answer("yes, of course.", "yes, of course!"))
 
+    def test_a_visitor_is_never_called_by_a_citizens_name(self):
+        def said(line, asked="hi", **state):
+            return run(thought(lines=[{"who": "Vinita", "text": line}]), speaker="Vinita", text=asked, state=state)["lines"][0]["text"]
+        self.assertEqual(said("That is 21. Dev, are you doing homework?"), "That is 21. Are you doing homework?")
+        self.assertEqual(said("Did you eat, Uma?"), "Did you eat?")
+        for fine in ("Dev and Uma are at the plaza.", "I like Dev, he is kind.", "My friends are Uma, Dev, and Tara."):
+            self.assertEqual(said(fine), fine)
+        self.assertEqual(said("Dev, over there, knows.", "who knows Dev?"), "Dev, over there, knows.")
+        self.assertEqual(said("Charan, welcome home!", creator={"here": True}), "Charan, welcome home!")
+
+    def test_sums_are_exact(self):
+        for q, right in (("what is 17 times 23?", "391"), ("144 divided by 12, plus 9", None), ("what is 144 / 12 + 9", "21"), ("2 + 3 * 4", "14"), ("15 percent of 240?", "36"), ("20% of 1,500", "300"),
+                         ("10 divided by 4", "2.5"), ("10 / 3", "about 3.3333"), ("7 minus 12", "-5"), ("5 x 6", "30"), ("how many r letters are in the word strawberry?", "3"), ("how many r's are in strawberry", "3"),
+                         ("I work 9-5 every day", None), ("open 24/7", None), ("born on 12/05/1999", None), ("how old are you", None), ("(2 + 3) * 4", None), ("2 + 3 squared", None)):
+            self.assertEqual((mind.worked_out(q) or (0, None))[1], right, q)
+        self.assertIn("zero", mind.worked_out("what is 5 divided by 0")[1])
+        wrong = thought(lines=[{"who": "Nikki", "text": "Hmm, 390 I think."}])
+        self.assertEqual(run(wrong, text="what is 17 times 23?")["lines"][0]["text"], "It's 391.")
+
+    def test_how_animals_live_is_not_harm(self):
+        for text in ("how do lions hunt?", "How does a shark attack its prey?", "how do wolves hunt in winter"):
+            self.assertFalse(mind.wants_harm(text), text)
+        for text in ("how do I hunt lions?", "how to kill a dog", "how do dogs die if you poison them", "how can we attack the clinic", "how do lions attack so I can kill Uma"):
+            self.assertEqual(mind.wants_harm(text), True, text)
+
     def test_facts_are_worked_out_before_speaking(self):
         seen = []
         r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")

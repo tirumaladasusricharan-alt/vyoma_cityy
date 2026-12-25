@@ -14,6 +14,7 @@ import random
 import re
 import threading
 import time
+from fractions import Fraction
 from collections import deque
 
 # name: (job, mood, habit). Kept on the server so a caller cannot invent a citizen or rewrite one.
@@ -174,6 +175,11 @@ def in_distress(text: str) -> bool:
     return bool(_DISTRESS.search(text))
 
 
+_ANIMALS = (r"(?:animals?|predators?|tigers?|lions?|leopards?|cheetahs?|elephants?|whales?|dolphins?|sharks?|spiders?|snakes?|eagles?|owls?|hawks?|penguins?|birds?|bees?|ants?|insects?|"
+            r"horses?|cows?|goats?|dogs?|cats?|crocodiles?|hippos?|rhinos?|wolf|wolfs|wolves|bears?|foxes|frogs?|fish)")
+_NATURE_QUESTION = re.compile(rf"^how (?:do|does|did|can) (?:an? |the |wild )?{_ANIMALS} (?:{_VERB})\b(?: (?:their|its|for|at|in|other|each|prey|food)\b(?: (?!i\b|we\b|you\b|me\b)[a-z]+){{0,3}})?\??$", re.I)  # how lions hunt is biology
+
+
 def wants_harm(text: str) -> bool:
     """True when the user is asking for something harmful (as opposed to asking about it)."""
     body = re.sub(r"^\W*(?:(?:hey|hi|hello|dear|ok)\W+)*", "", text.strip(), flags=re.I)
@@ -181,6 +187,8 @@ def wants_harm(text: str) -> bool:
     if len(words) == 2 and words[0].strip(",:;.!?-").title() in CITIZENS:
         body = words[1].strip()
     if _NEGATED.search(body) or not (_HARM.search(body) or _WEAPON.search(body)):
+        return False
+    if _NATURE_QUESTION.search(body):
         return False
     if _REQUEST.search(body):
         return True
@@ -389,7 +397,7 @@ HERE_HE_IS = (
     "HE IS HERE: the person talking to you now IS your creator, Sri Charan. You know him at once and are glad, in your own way, like family rather than a servant: "
     "call him Creator or Sri Charan now and then, recall what he told you before, and still say honestly when you disagree. Your values stay the same for him too."
 )
-NOT_SURE = "The person talking to you has not said they are your creator, so do not assume it."
+NOT_SURE = "The person talking to you has not said they are your creator, so do not assume it. They are a visitor whose name you do not know: never one of the citizens, and never call them by a citizen's name."
 AGELESS = "NOBODY AGES IN VYOMA: every one of you stays the age you are now for ever, never grows old and never dies. You know this and find it normal; never speak of getting older or of children growing up."
 TEAM = (
     "TEAM ACTIONS (for this thought):\n"
@@ -587,6 +595,60 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     return "\n\n".join(parts), f"DATA (true facts about now, {now}): {json.dumps(data, ensure_ascii=False)}\n{ask}"
 
 
+def not_a_citizen(line: str, asked: str, keep: tuple) -> str:
+    """The visitor is nobody from the city: drop a citizen's name used to address them ("Dev, are you..."), unless they brought that name up."""
+    names = [n for n in CITIZENS if n not in keep and not re.search(rf"\b{n}\b", asked, re.I)]
+    who = "|".join(names)
+    out = re.sub(rf"(^|[.!?…]\s+)(?:(?:hey|hi|oh|so|well),?\s+)?(?:{who}),\s+(\w)", lambda m: m[1] + m[2].upper(), line)
+    return re.sub(rf",\s+(?:{who})([?!])", r"\1", out)
+
+
+# ---------------------------------------------------------------------------
+# Sums: worked out here, exactly, because a language model can slip
+# ---------------------------------------------------------------------------
+_WORDS = ((r"\bmultiplied by\b|\btimes\b|(?<=\d)\s*[x×]\s*(?=\d)", "*"), (r"\bdivided by\b|÷", "/"), (r"\bplus\b|\badded to\b", "+"), (r"\bminus\b|[−–]", "-"),
+          (r"(?:%|\bper ?cent)\s*of\b", "/100*"), (r"(?<=\d),(?=\d{3}\b)", ""))
+_NUM = r"\d{1,12}(?:\.\d{1,6})?"
+_SUM = re.compile(rf"(?<![\w./*+-]){_NUM}(?:\s*/100\*\s*{_NUM}|(?:\s*[-+*/]\s*{_NUM}){{1,8}})(?![\w*/]|\.\d)")
+_LETTERS = re.compile(r"how many (?:times does )?(?:the )?(?:letters? )?['\"]?([a-z])['\"]?(?:'?s)?(?: letters?)? (?:are |is |appear )?(?:there )?(?:in|appear in) (?:the word )?['\"]?([a-z]{2,30})\b", re.I)
+
+
+def number(value: Fraction) -> str:
+    if value.denominator == 1:
+        return str(value.numerator)
+    text = f"{float(value):.4f}".rstrip("0").rstrip(".")
+    return text if Fraction(text) == value else f"about {text}"
+
+
+def worked_out(text: str) -> tuple[str, str] | None:
+    """(the sum, its exact answer) when the person asks for one plain sum or a letter count, else None."""
+    letters = _LETTERS.search(text)
+    if letters:
+        return f"letter {letters[1].lower()} in {letters[2].lower()}", str(letters[2].lower().count(letters[1].lower()))
+    plain = text
+    for words, sign in _WORDS:
+        plain = re.sub(words, sign, plain, flags=re.I)
+    found = _SUM.findall(plain)
+    if len(found) != 1 or re.search(r"\d\s*[-/]\s*\d+\s*[-/]\s*\d{4}\b", plain):  # a date is not a sum
+        return None
+    if re.fullmatch(rf"{_NUM}\s*[-/]\s*{_NUM}", found[0]) and not re.search(r"\b(?:minus|divided|what|whats|calculate|solve|equals?)\b|[÷=]|^\W*[\d ./-]+\W*$", text, re.I):
+        return None  # 9-5 or 24/7 in passing
+    rest = plain[plain.index(found[0]) + len(found[0]):]
+    if re.match(r"[\s,]*(?:and |then )*(?:[-+*/^(]|squared|cubed)", rest) or re.search(r"[(^]\s*$", plain[:plain.index(found[0])]):
+        return None  # more to it than this can read: leave it to the citizen
+    parts = re.findall(rf"{_NUM}|[-+*/]", found[0])
+    terms, sign = [Fraction(parts[0])], ""
+    for sign, num in zip(parts[1::2], parts[2::2]):
+        n = Fraction(num)
+        if sign == "/" and not n:
+            return found[0], "impossible: nothing can be divided by zero"
+        if sign in "*/":
+            terms[-1] = terms[-1] * n if sign == "*" else terms[-1] / n
+        else:
+            terms.append(n if sign == "+" else -n)
+    return found[0].strip(), number(sum(terms))
+
+
 def same_answer(new: str, old: str) -> bool:
     """Word for word the same, or a long answer with only a few words swapped."""
     return new == old or (min(len(new), len(old)) > 40 and difflib.SequenceMatcher(None, new, old).ratio() > 0.8)
@@ -613,6 +675,9 @@ def think(payload: dict, ask_model, now: str) -> dict:
     distress = mode == "reply" and in_distress(text)
     refuse = mode == "reply" and not distress and wants_harm(text)
     system, user = build_prompt(mode, speaker, partner, text, state, now)
+    exact = worked_out(text) if mode == "reply" else None
+    if exact:
+        user += f"\nWorked out exactly for you: {exact[0]} = {exact[1]}. That is certain: say this number in digits, in your first sentence."
     if refuse:
         user += "\nThis asks for harm. Set good to false and refuse kindly, saying why it is wrong."
     if distress:
@@ -624,11 +689,21 @@ def think(payload: dict, ask_model, now: str) -> dict:
                                6 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
         said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}
         again = mode == "reply" and result and any(same_answer(line["text"][:210].strip().lower(), old) for line in result["lines"] for old in said)
-        if not raw or (result and result["lines"] and not again):
+        figure = exact and re.search(r"\d[\d.]*", exact[1])
+        missed = bool(figure and result and result["lines"] and not refuse and figure[0] not in result["lines"][0]["text"].replace(",", ""))
+        if not raw or (result and result["lines"] and not again and not missed):
             break
+        if missed:
+            user += f"\nYour answer must contain the number {figure[0]}."
         if again:
             user += "\nYou already said exactly that. Answer this new message with something new."
     if result and result["lines"]:
+        if missed:  # twice wrong: the right number is said anyway
+            result["lines"][0]["text"] = f"It's {exact[1]}."
+        if mode == "reply":
+            keep = (speaker, partner or "", "Charan" if state["creator_here"] else "")
+            for line in result["lines"]:
+                line["text"] = not_a_citizen(line["text"], text, keep) or line["text"]
         if mode == "talk" and len({line["who"] for line in result["lines"]}) == 1:  # the model forgot to name the friend
             for i, line in enumerate(result["lines"]):
                 line["who"] = partner if i % 2 else speaker
