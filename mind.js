@@ -506,6 +506,19 @@
     } catch (_) { setStatus('off'); return null; } finally { clearTimeout(t); }
   }
 
+  // Opened as a file from a folder, the page needs the city's own server on this computer. Without it nobody can think: say so and show the way
+  const LIVE = 'https://vyoma-cityy.onrender.com';
+  let noServer = false;
+  async function findServer() {
+    if (location.protocol !== 'file:') return;
+    try { const h = await (await fetch('http://127.0.0.1:8765/api/health', { signal: AbortSignal.timeout(4000) })).json(); noServer = !('ai_key_set' in h); } catch (_) { noServer = true; }
+    if (!noServer || document.getElementById('liveLink')) return;
+    const a = document.createElement('a');
+    a.id = 'liveLink'; a.href = LIVE; a.textContent = '💬 This copy has no AI. Tap here to open the live city, where everyone can answer';
+    a.style.cssText = 'position:absolute;left:50%;bottom:84px;transform:translateX(-50%);z-index:60;width:max-content;max-width:70%;padding:12px 18px;border-radius:12px;background:#0ea5e9;color:#04121f;font:600 15px system-ui,sans-serif;text-align:center;text-decoration:none;box-shadow:0 6px 24px rgba(0,0,0,.45)';
+    document.getElementById('viewport').appendChild(a);
+  }
+
   // The free server falls asleep when nobody has used it for a while: wake it as soon as someone is back, before they ask anything
   let lastWake = performance.now();
   function wake() {
@@ -516,6 +529,8 @@
   // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
   async function reply(raw, who, partner) {
     lastTouch = performance.now(); hearCreator(raw);
+    if (noServer) await findServer(); // it may have been started since
+    if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
     const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) };
     let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
@@ -534,7 +549,8 @@
 
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.
   function offline(raw, p) {
-    const q = raw.toLowerCase(), sorry = "my thinking (the AI) isn't available right now, so I can't give you a proper answer. Please ask me again in a little while.";
+    const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
+      : "my thinking (the AI) isn't available right now, so I can't give you a proper answer. Please ask me again in a little while.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
     return `Sorry, I heard you, but ${sorry}`;
@@ -608,6 +624,7 @@
       survey(true); restore(); raiseHomes();
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));
       ['visibilitychange', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, wake, { passive: true }));
+      findServer();
       setTimeout(restoreTowns, 3000);
       setInterval(followPlans, 12000);
       schedule(9000);
