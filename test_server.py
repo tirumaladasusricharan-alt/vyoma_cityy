@@ -167,6 +167,13 @@ class TestValidation(unittest.TestCase):
         self.assertIn("144", r["lines"][0]["text"])
         self.assertFalse(mind.same_answer("yes, of course.", "yes, of course!"))
 
+    def test_facts_are_worked_out_before_speaking(self):
+        seen = []
+        r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")
+        self.assertIn(mind.FACT_FIRST, seen[0])
+        self.assertNotIn("fact", r)
+        self.assertEqual(r["lines"][0]["text"], "366 days.")
+
     def test_the_building_of_the_day_is_asked_for(self):
         seen = []
         for today in (True, False):

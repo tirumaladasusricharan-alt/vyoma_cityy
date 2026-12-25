@@ -437,6 +437,12 @@ FORMAT = (
     '"good" is your own judgement of what is being asked or planned: false if it would harm anyone or go against your values. '
     "When false, refuse in one or two warm sentences as yourself, name who or what it would hurt, never use stock phrases like 'I can't comply', and use no actions."
 )
+FACT_FIRST = (
+    'In this reply the JSON starts with one more field, before "think": "fact":"when the question has a right answer (a sum, date, number, name, science, history, how something works): '
+    'work it out here step by step in plain words and end with the correct answer, max 60 words; otherwise empty". '
+    "Then say exactly that answer in the first sentence of your line, sure and clear, with numbers in digits. Being human never means getting a fact wrong: do not miscount, "
+    "stumble over a number or correct yourself for fun. If you are truly not sure of a fact, say that you are not sure instead of guessing."
+)
 THINK = (
     "THINK FOR YOURSELF: weigh what you need (rest, company, quiet, being useful), what you planned, who you like and what happened before; then choose, and know your reason. "
     "Keep your promises and finish your plan, or say honestly why you changed your mind. Opinions and friendships change only because something happened. "
@@ -516,6 +522,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         ACTIONS + ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
     ]
     if mode == "reply":
+        parts.append(FACT_FIRST)
         call = "Creator" if state["creator_here"] else "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
