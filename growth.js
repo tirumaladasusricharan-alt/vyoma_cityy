@@ -182,7 +182,8 @@
   ].map(s => ({ ...s, stop: [], signs: [], wheels: [], ...s.make(s) }));
   const HOMES = [ // [who, x, z, walls, roof, the second room]
     ['Ravi', -9.4, 37.3, 0xfde68a, 0x9a3412, 'kitchen'], ['Mahesh', -5, 37.3, 0xdcfce7, 0x166534, 'work'], ['Chinni', -9.4, 42.7, 0xfed7aa, 0x7c2d12, 'play'], ['Bhavani', -5, 46.2, 0xfce7f3, 0x9d174d, 'garden'],
-    ['Sooraj', -5, -49.7, 0xdbeafe, 0x1e3a8a, 'stars'], ['Varshini', -9.45, -49.7, 0xfae8ff, 0x86198f, 'art'], ['Satya', -5, -57.2, 0xfecdd3, 0x9f1239, 'music'], ['Navadheer', 9.45, -49.7, 0xe0e7ff, 0x312e81, 'office'], ['Surya', 9.45, -57.2, 0xffedd5, 0xc2410c, 'calm'], ['Mohit', 5, -57.2, 0xe2e8f0, 0x334155, 'books']];
+    ['Sooraj', -5, -49.7, 0xdbeafe, 0x1e3a8a, 'stars'], ['Varshini', -9.45, -49.7, 0xfae8ff, 0x86198f, 'art'], ['Satya', -5, -57.2, 0xfecdd3, 0x9f1239, 'music'], ['Navadheer', 9.45, -49.7, 0xe0e7ff, 0x312e81, 'office'], ['Surya', 9.45, -57.2, 0xffedd5, 0xc2410c, 'calm'], ['Mohit', 5, -57.2, 0xe2e8f0, 0x334155, 'books'],
+    ['Keerthi', -7, -70, 0xccfbf1, 0x115e59, 'books'], ['Manasa', 7, -70, 0xffe4e6, 0x9f1239, 'music'], ['Punith', 19.2, -70, 0xdbeafe, 0x1e40af, 'play']];
   const within = (s, x, z, m = 0) => Math.abs(x - s.x) < s.w / 2 + m && Math.abs(z - s.z) < s.d / 2 + m;
   const siteAt = (x, z, m) => SITES.find(s => within(s, x, z, m));
   function free(s, dx, dz) { // where one can stand, measured from the middle of the building
@@ -262,7 +263,8 @@
   }
   const at = (id, dx, dz) => { const s = SITES.find(q => q.id === id); return [s.x + dx, s.z + dz]; };
   // everyone's place of work in the new quarter; farmers move from field to field
-  const WORK = { Varshini: () => [...at('grandmall', -2.4, 1.2), 'Working inside Vyoma Grand Mall'], Surya: () => [...at('galleria', 2.4, 1.2), 'Working inside Sunrise Galleria'], Navadheer: () => [...at('casino', 0, 1.4), 'Working inside Golden Lotus Casino'], Mohit: () => [...at('starcasino', 0, -.6), 'Working inside Royal Star Casino'], Satya: () => [...at('theatre', 0, -3), 'Rehearsing on stage at Vyoma Grand Theatre'], Sooraj: () => [...at('cinema', 0, 2.2), 'Working inside Starlight Cinema'] };
+  const WORK = { Varshini: () => [...at('grandmall', -2.4, 1.2), 'Working inside Vyoma Grand Mall'], Surya: () => [...at('galleria', 2.4, 1.2), 'Working inside Sunrise Galleria'], Navadheer: () => [...at('casino', 0, 1.4), 'Working inside Golden Lotus Casino'], Mohit: () => [...at('starcasino', 0, -.6), 'Working inside Royal Star Casino'], Satya: () => [...at('theatre', 0, -3), 'Rehearsing on stage at Vyoma Grand Theatre'], Sooraj: () => [...at('cinema', 0, 2.2), 'Working inside Starlight Cinema'],
+    Keerthi: () => [...at('grandmall', 2.4, 1.2), 'Working inside Vyoma Grand Mall'], Manasa: () => [...at('theatre', 1.3, -3), 'Rehearsing on stage at Vyoma Grand Theatre'], Punith: () => [...at('galleria', -2.4, 1.2), 'Working inside Sunrise Galleria'] };
   const FARMERS = { Ravi: 0, Mahesh: 1, Chinni: 2, Bhavani: 3 };
   const work = (name, h = 12) => name in FARMERS ? h >= 18.5 || h < 6 ? [-7.2 + FARMERS[name] * 1.2, 40.2, 'Resting in the farmyard'] : window.VyomaFarm.job(FARMERS[name]) : WORK[name] ? WORK[name]() : null;
   function visit(id) { const s = SITES.find(q => q.id === id); if (s) visitSpot(s.x, s.z + s.d / 2 + (s.id === 'grandmall' || s.id === 'galleria' ? 2.4 : 2.2), s.label); else if (id === 'orchard') visitSpot(-48, 20, 'the fruit orchard'); else visitSpot(19.2, 50.2, 'Vyoma Farms'); }

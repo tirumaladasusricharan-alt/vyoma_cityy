@@ -38,13 +38,15 @@
   const byName = (n) => people().find(p => p.personName === n);
 
   // ---------------------------------------------------------------- memories
-  let store = { minds: {}, builds: [], towns: [], trees: [] };
+  let store = { minds: {}, builds: [], towns: [], trees: [], projects: [], creator: { known: false, told: [] } };
   try {
     const s = JSON.parse(localStorage.getItem(STORE) || '{}');
     if (s && typeof s.minds === 'object' && s.minds) store.minds = s.minds;
     if (s && Array.isArray(s.builds)) store.builds = s.builds.slice(-KEEP);
     if (s && Array.isArray(s.trees)) store.trees = s.trees.slice(-TREES);
     if (s && Array.isArray(s.towns)) store.towns = s.towns.slice(-8);
+    if (s && Array.isArray(s.projects)) store.projects = s.projects.slice(-4);
+    if (s && s.creator && typeof s.creator === 'object') store.creator = { known: s.creator.known === true, told: Array.isArray(s.creator.told) ? s.creator.told.filter(t => typeof t === 'string').slice(-12) : [] };
   } catch (_) { /* storage blocked or damaged: start fresh */ }
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (_) { /* full or blocked */ } };
   const list = (v) => Array.isArray(v) ? v.filter(x => typeof x === 'string') : [];
@@ -76,6 +78,50 @@
     const t = plain(text, 140), m = mind(name);
     if (t && !m.mem.includes(t)) { m.mem.push(t); m.mem = m.mem.slice(-8); }
   }
+
+  // ---------------------------------------------------------------- the creator
+  // Whoever says they are the creator is remembered in this browser, with what they told anyone, and every citizen knows it.
+  // It changes only how citizens greet them: it opens nothing, and nobody's values bend for it.
+  function hearCreator(raw) {
+    const c = store.creator, s = raw.replace(/[’`]/g, "'");
+    if (/\b(?:not|isn't|ain't)\s+(?:really\s+)?(?:your|the|ur)\s+(?:creator|maker)\b/i.test(s)) { c.known = false; return; }
+    if (/\b(?:i am|i'm|im|it's|its|this is)\s+(?:me,?\s+)?(?:(?:your|the|ur)\s+)?(?:only\s+|own\s+|real\s+)?(?:creator|maker|sri ?charan|tirumaladasu)\b|\bi (?:have )?(?:created|made) (?:you|vyoma|this (?:city|world))\b/i.test(s)) c.known = true;
+    const t = plain(raw, 140); // questions, orders to harm and things said in distress are not passed around
+    if (c.known && t.split(' ').length > 3 && !t.includes('?') && !HARM.test(t) && !/\b(?:die|dying|suicid\w*|myself|password|key)\b/i.test(t) && !c.told.includes(t)) c.told = [...c.told, t].slice(-12);
+  }
+
+  // ---------------------------------------------------------------- team projects: shared out, really done, and checked by each other
+  const canDo = (g) => own(PLACES, g) || own(CARE, g);
+  store.projects = store.projects.filter(j => j && plain(j.name, 30) && Array.isArray(j.tasks) && Date.now() - Number(j.at) < 172800000).map(j => ({ name: plain(j.name, 30), goal: plain(j.goal, 110), by: plain(j.by, 12), at: Number(j.at), over: j.over === true, board: list(j.board).slice(-8).map(t => plain(t, 160)),
+    tasks: j.tasks.slice(0, 4).filter(t => t && canDo(t.go)).map(t => ({ who: plain(t.who, 12), what: plain(t.what, 70), go: t.go, state: oneOf(t.state, ['', 'done', 'checked'], ''), again: t.again === true })) })).filter(j => j.tasks.length > 1);
+  const active = () => store.projects.find(j => !j.over);
+  const post = (j, name, text) => { j.board = [...j.board, `${name}: ${plain(text, 130)}`].slice(-8); };
+  function startProject(who, a) {
+    if (active()) return;
+    const tasks = (Array.isArray(a.tasks) ? a.tasks : []).slice(0, 4).filter(t => t && canDo(t.go) && byName(t.who) && !(t.go === 'casino' && byName(t.who).ageGroup !== 'adult')).map(t => ({ who: t.who, what: plain(t.what, 70), go: t.go, state: '', again: false })).filter(t => t.what);
+    const j = { name: plain(a.name, 30), goal: plain(a.goal, 110), by: who.personName, at: Date.now(), over: false, board: [], tasks };
+    if (!j.name || tasks.length < 2 || HARM.test(`${j.name} ${j.goal}`)) return;
+    store.projects = [...store.projects, j].slice(-4); post(j, who.personName, j.goal);
+    appendAgentChat(`🤝 ${who.personName} started a team project: ${j.name}. ${tasks.map(t => `${t.who}: ${t.what}`).join('; ')}`);
+    tasks.forEach(t => remember(t.who, `I am on ${who.personName}'s project ${j.name}: ${t.what}`));
+  }
+  function workOn(h) { // tasks are walked to and done without asking the AI again
+    const j = active(); if (!j || h < 6 || h >= 18) return;
+    for (const t of j.tasks) {
+      const p = byName(t.who); if (!p) { t.state = 'checked'; continue; }
+      if (t.state === 'doing') { if (performance.now() > t.until) { t.state = 'done'; post(j, t.who, `done: ${t.what}`); note(t.who, `${t.what} for ${j.name}`); appendAgentChat(`✅ ${t.who} finished "${t.what}" for ${j.name}`); save(); } continue; }
+      if (t.state || !idle(p) || Math.random() < 0.6) continue; // nobody drops everything at once
+      if (setOff(p, t.go, { why: `for our project ${j.name}` })) { t.state = 'doing'; t.until = performance.now() + 65000; p.mindTask = t.what; if (p.mindTrip) p.mindTrip.act = t.what; }
+    }
+    if (j.tasks.every(t => t.state === 'checked')) finish(j);
+  }
+  function finish(j) { j.over = true; appendAgentChat(`🎉 The team finished ${j.name}: ${j.goal}`); j.tasks.forEach(t => { remember(t.who, `We finished ${j.name} together`); j.tasks.forEach(o => { if (o.who !== t.who && byName(o.who) && byName(t.who)) feel(t.who, o.who, 1, `we did ${j.name} together`); }); }); save(); }
+  function review(who, a) {
+    const j = active(), t = j && j.tasks[a.task]; if (!t || t.state !== 'done') return;
+    if (a.ok === false && !t.again) { t.state = ''; t.again = true; post(j, who.personName, `${t.who}, once more please: ${plain(a.note, 90)}`); appendAgentChat(`🔎 ${who.personName} sent "${t.what}" back to ${t.who}${a.note ? ' — ' + plain(a.note, 100) : ''}`); }
+    else { t.state = 'checked'; appendAgentChat(`🔎 ${who.personName} checked "${t.what}": good${a.note ? ' — ' + plain(a.note, 100) : ''}`); }
+  }
+  const teamState = () => { const j = active(); return j && { name: j.name, goal: j.goal, board: j.board.slice(-6), tasks: j.tasks.map((t, i) => `${i} ${t.who}: ${t.what} (${t.state === 'checked' ? 'done and checked' : t.state === 'done' ? 'done, needs a check' : t.state === 'doing' ? 'being done' : t.again ? 'to do again' : 'to do'})`) }; };
 
   // ---------------------------------------------------------------- free ground
   const taken = [], known = new WeakSet();
@@ -336,6 +382,7 @@
   function followPlans() {
     const h = hour(); let started = 0;
     if (document.hidden || timeScale === 0) return;
+    workOn(h);
     for (const p of people().sort(() => Math.random() - 0.5)) {
       const m = dayOf(p.personName);
       for (const s of m.plan) if (!s.state && s.when !== 'now' && h >= HOURS[s.when][1]) s.state = 'missed';
@@ -373,6 +420,9 @@
       else if (a.do === 'move' && own(PLACES, a.to)) setOff(who, a.to);
       else if (a.do === 'enter' && INSIDE.includes(a.where)) travels(who, a.where, { why: a.why });
       else if (a.do === 'beach') travels(who, 'beach', { by: oneOf(a.by, ['walk', 'ride'], 'ride'), doing: a.doing, pal: a.with, why: a.why });
+      else if (a.do === 'project') startProject(who, a);
+      else if (a.do === 'post' && active()) { post(active(), who.personName, a.text); appendAgentChat(`📋 ${who.personName} to the ${active().name} team: ${plain(a.text, 130)}`); }
+      else if (a.do === 'check') review(who, a);
       else if (a.do === 'leave') window.VyomaTrips.leave(who);
       else if (a.do === 'plan') { const p = steps(a.steps).map(s => ({ ...s, state: '' })), d = dayOf(who.personName); if (p.length) { d.plan = p; appendAgentChat(`🗓️ ${who.personName}'s plan: ${p.map(s => `${s.when} ${label(s.go)}${s.with ? ' with ' + s.with : ''}`).join(', ')}`); } }
       else if (a.do === 'opinion') { const [v] = views([a]); if (v) m.views = [...m.views.filter(o => o.on.toLowerCase() !== v.on.toLowerCase()), v].slice(-5); }
@@ -431,10 +481,11 @@
     return {
       world: `${rt.phase}, ${rt.timeLabel}, ${Math.round(planetTemp)}°C, ${window._isGlobalRaining ? 'raining' : 'dry'}. ${people().length} citizens, ${cityAnimals.length} animals, ${list.length} buildings and ${(window._autoPlanetCities || []).length} towns made by citizens.`,
       buildings: list.slice(-10).map(b => `${b.label} by ${b.builder}`), towns: (window._autoPlanetCities || []).map(t => t.name).slice(-10), recent: recent.slice(-5), near: people().filter(p => p !== me && !p.asleep).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).slice(0, 6).map(p => p.personName),
+      creator: { here: store.creator.known, told: store.creator.told.slice(-8) }, project: teamState(),
       me: person(me), partner: partner ? person(partner) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
     };
   }
-  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 46) / 10)); // the bigger Vyoma is enough for 46
+  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 49) / 10)); // the bigger Vyoma is enough for 49
   async function ask(body, wait) {
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), wait);
     try {
@@ -447,7 +498,7 @@
 
   // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
   async function reply(raw, who, partner) {
-    lastTouch = performance.now();
+    lastTouch = performance.now(); hearCreator(raw);
     showSpeechBubble(who, '💭 thinking…');
     const d = await ask({ mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) }, 22000);
     if (!d || !d.lines.length) return null;
@@ -469,7 +520,7 @@
 
   // ---------------------------------------------------------------- their own life
   let busy = false, turn = 0, lastTouch = performance.now();
-  const ROUND = ['talk', 'plan', 'duty', 'day', 'talk', 'reflect', 'day', 'talk', 'plan', 'duty', 'talk', 'day']; // what their own thoughts are about, in turn
+  const ROUND = ['talk', 'team', 'duty', 'day', 'talk', 'reflect', 'team', 'talk', 'plan', 'duty', 'talk', 'day']; // what their own thoughts are about, in turn
   const any = (a) => a[Math.floor(Math.random() * a.length)];
   const fresh = (all, has) => { const f = all.filter(p => !has(p)); return f.length ? f : all; }; // first those without one
   async function live() {
@@ -482,7 +533,8 @@
       const plan = kind !== 'talk';
       if (free.length < 2) return;
       const grown = free.filter(p => p.ageGroup !== 'baby'), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));
-      const me = kind === 'day' ? any(fresh(grown, p => mind(p.personName).plan.some(s => !s.state))) : kind === 'reflect' ? grown.slice().sort((a, b) => dayOf(b.personName).today.length - dayOf(a.personName).today.length)[Math.floor(Math.random() * 3)]
+      const team = kind === 'team' && active(), crew = team ? grown.filter(p => team.tasks.some(t => t.who === p.personName) || team.by === p.personName) : [];
+      const me = crew.length ? any(crew) : kind === 'day' ? any(fresh(grown, p => mind(p.personName).plan.some(s => !s.state))) : kind === 'reflect' ? grown.slice().sort((a, b) => dayOf(b.personName).today.length - dayOf(a.personName).today.length)[Math.floor(Math.random() * 3)]
         : any(!plan ? free : kind === 'plan' && trade.length && Math.random() < 0.6 ? trade : grown); // builders plan most of the buildings
       const pal = plan ? null : free.filter(p => p !== me).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - liking(me.personName, a.personName) * 4 - Math.hypot(b.x - me.x, b.z - me.z) + liking(me.personName, b.personName) * 4)[Math.floor(Math.random() * 6) % (free.length - 1)];
       const d = await ask({ mode: kind, speaker: me.personName, partner: pal ? pal.personName : undefined, state: state(me, pal) }, 22000);
@@ -523,6 +575,7 @@
   }
 
   window.VyomaMind = {
+    hearCreator, project: active,
     reply, offline, isForCitizens, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI

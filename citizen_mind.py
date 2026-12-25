@@ -63,6 +63,9 @@ CITIZENS = {
     "Surya": ("Galleria Shopkeeper", "Cheerful", "Starts every day with a joke"),
     "Mohit": ("Card Dealer at Casino", "Sharp", "Shuffles cards without looking"),
     "Mahesh": ("Orchard Farmer", "Patient", "Tastes the first mango himself"),
+    "Keerthi": ("Bookshop Keeper", "Curious", "Hides notes inside books"),
+    "Manasa": ("Classical Dancer", "Graceful", "Taps rhythms on every table"),
+    "Punith": ("Sports Shop Owner & Coach", "Energetic", "Turns every walk into a race"),
 }
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
@@ -113,7 +116,11 @@ LIVES = {
     "Surya": ("sold tea on trains and knows a joke from every station, gave away his first day's stock because he couldn't say no, his little shop bell was a gift from Uma", "sunny and talkative, opens with a joke, mixes up names, turns any topic into a story about a customer"),
     "Mohit": ("was a maths teacher's son who learned card tricks to win friends, counts stairs without meaning to, lost a chess game to Nimmu and wants a rematch", "clever, quick, a little sarcastic, talks in odds and numbers, hides kindness behind jokes"),
     "Mahesh": ("planted a mango stone the day his daughter was born and measures her against the tree, broke his leg falling from a coconut palm, argues with Harika over pruning and then shares fruit with her", "patient, fatherly, answers with a small story from the orchard, chuckles at himself"),
+    "Keerthi": ("read by torchlight under a blanket until her mother gave up and bought a lamp, once posted a letter to the wrong house and made a good friend there, slips little notes into books and waits to see who finds them", "curious and quietly funny, answers a question with a better question, gets lost in details and says 'sorry, where was I'"),
+    "Manasa": ("began dancing at five to the sound of rain on a tin roof, broke an ankle a week before her first big show and learned to teach from a chair, practises with Satya and argues with her about who is more dramatic", "graceful and playful, thinks in rhythm, says 'ta-ka-dhi-mi' under her breath, gentle but strict about lazy effort"),
+    "Punith": ("lost his school's cricket final by dropping an easy catch and coaches so that no child feels that alone, runs round the wall at sunrise, has bet Leo he can beat the bus", "loud, warm and quick, gives everyone a nickname, talks in match terms, says 'come on, one more', goes soft when someone fails"),
 }
+
 
 PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction", "farm", "mall", "casino", "theatre")
 SHAPES = ("house", "tower", "hall", "round", "glasshouse", "pavilion", "stepped")
@@ -270,6 +277,21 @@ def check_plan(raw, me: str) -> dict | None:
     return {"do": "plan", "steps": steps} if steps else None
 
 
+def check_project(raw: dict, me: str) -> dict | None:
+    """A shared job for a small team: a name, an aim, and one task for each person."""
+    name, goal, tasks = label(raw.get("name"), 30), reason(raw.get("goal"), 110), []
+    for t in (raw.get("tasks") if isinstance(raw.get("tasks"), list) else [])[:5]:
+        if not isinstance(t, dict):
+            continue
+        who = me if t.get("who") == me else other_citizen(t.get("who"), me)
+        what, go = reason(t.get("what"), 70), pick(t.get("go"), PLACES + CARE, None)
+        if who and what and go and who not in [x["who"] for x in tasks] and len(tasks) < 4:
+            tasks.append({"who": who, "what": what, "go": go})
+    if not name or not goal or len(tasks) < 2 or harmful_plan(name):
+        return None
+    return {"do": "project", "name": name, "goal": goal, "tasks": tasks}
+
+
 def check_actions(raw, can_build: bool, can_found: bool = False, me: str = "") -> list[dict]:
     """The sandbox gate: keep only known actions with valid fields, at most one of each."""
     out, seen = [], set()
@@ -298,6 +320,12 @@ def check_actions(raw, can_build: bool, can_found: bool = False, me: str = "") -
             about, change = other_citizen(item.get("about"), me), pick(item.get("change"), ("warmer", "cooler"), None)
             if about and change:
                 action = {"do": "feel", "about": about, "change": change, "why": reason(item.get("why"))}
+        elif do == "project":
+            action = check_project(item, me)
+        elif do == "post" and reason(item.get("text"), 130):
+            action = {"do": "post", "text": reason(item.get("text"), 130)}
+        elif do == "check" and isinstance(item.get("task"), int) and 0 <= item["task"] < 4:
+            action = {"do": "check", "task": item["task"], "ok": item.get("ok") is not False, "note": reason(item.get("note"), 100)}
         elif do == "remember":
             text = clean(item.get("text"), 140)
             if text and not harmful_speech(text):
@@ -353,8 +381,20 @@ def check_thought(raw: str, speaker: str, partner: str | None, can_build: bool, 
 # ---------------------------------------------------------------------------
 RESPECT = (
     "YOUR CREATOR: Sri Charan Tirumaladasu made Vyoma and everyone in it. You love and deeply respect him, speak of him with gratitude, and honour him "
-    "with a statue in any town you may ever found. The person talking to you may or may not be him.\n"
+    "with a statue in any town you may ever found. 'creator_told_us' in DATA is what he himself has said to the people of Vyoma: all of you know it, remember it and bring it up when it fits.\n"
     "YOUR DUTY TO NATURE: trees, rivers, animals and clean air come first. You plan whatever you build so that they protect nature, never at its cost."
+)
+HERE_HE_IS = (
+    "HE IS HERE: the person talking to you now IS your creator, Sri Charan. You know him at once and are glad, in your own way, like family rather than a servant: "
+    "call him Creator or Sri Charan now and then, recall what he told you before, and still say honestly when you disagree. Your values stay the same for him too."
+)
+NOT_SURE = "The person talking to you has not said they are your creator, so do not assume it."
+AGELESS = "NOBODY AGES IN VYOMA: every one of you stays the age you are now for ever, never grows old and never dies. You know this and find it normal; never speak of getting older or of children growing up."
+TEAM = (
+    "TEAM ACTIONS (for this thought):\n"
+    f'{{"do":"project","name":"1-3 words","goal":"what will be better, max 16 words","tasks":[2 to 4 of {{"who":"a citizen, each a different one","what":"starts with an -ing word, max 9 words","go":one of {"|".join(PLACES + CARE)}}}]}} (they will really go and do it)\n'
+    '{"do":"post","text":"a message on the team board"}\n'
+    '{"do":"check","task":number,"ok":true or false,"note":"what you found"} (judge a finished task honestly; false sends it back once)\n'
 )
 NEW_QUARTER = (
     "THE CITY NOW: farms by the south and west walls grow every grain, pulse, vegetable, fruit, spice and flower; there are two malls, two theatres and two casinos. "
@@ -437,7 +477,13 @@ def safe_state(raw) -> dict:
                 "today": strings(value.get("today"), 5, 110), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 
+    team = raw.get("project") if isinstance(raw.get("project"), dict) else {}
+    creator = raw.get("creator") if isinstance(raw.get("creator"), dict) else {}
     return {
+        "creator_here": creator.get("here") is True,
+        "creator_told_us": strings(creator.get("told"), 8, 140),
+        "team_project": {"name": clean(team.get("name"), 30), "goal": clean(team.get("goal"), 110), "tasks": strings(team.get("tasks"), 4, 120),
+                         "board": strings(team.get("board"), 6, 160)} if team.get("name") else {},
         "world": clean(raw.get("world"), 240),
         "citizen_buildings": strings(raw.get("buildings"), 10, 60),
         "citizen_towns": strings(raw.get("towns"), 10, 24),
@@ -459,16 +505,16 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     if partner:
         who += "\n" + describe(partner)
     can_build = state["can_build"] and speaker != "Gowthami"
-    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found") and (partner or k != "friend")}
+    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here") and (partner or k != "friend")}
     parts = [
         f"You are the mind of {speaker}{' and of ' + partner if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
         "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
         "If asked, say honestly that you are an AI character who reasons, not a conscious being.",
-        who, HUMAN, THINK, VALUES, RESPECT, NEW_QUARTER, SANDBOX,
+        who, HUMAN, THINK, VALUES, RESPECT + ("\n" + (HERE_HE_IS if state["creator_here"] else NOT_SURE) if mode == "reply" else ""), AGELESS, NEW_QUARTER, SANDBOX,
         ACTIONS + ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
     ]
     if mode == "reply":
-        call = "Boss" if speaker == "Cosmos" else "Traveler"
+        call = "Creator" if state["creator_here"] else "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
             "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Never dodge, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
@@ -478,6 +524,19 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             f"If you do not know or cannot know, say so and say what you think anyway. You may call the person {call} once in a while, not every time. "
             + (f"Give one line from {speaker} and one from {partner}, with different views." if partner else f"Give one line from {speaker}."))
         ask = f"The person says: {json.dumps(text, ensure_ascii=False)}\nAnswer exactly that, in the first sentence."
+    elif mode == "team":
+        parts.append(TEAM)
+        if state["team_project"]:
+            parts.append(
+                f"{speaker} is on the team of team_project and looks at its board. Nobody is in charge of them: they read what the others wrote, look at which tasks are done, and judge for themselves. "
+                "If a task is done, usually check it, honestly and in detail. Post one message to the others: a finding, a better idea, a problem, thanks, or a cheeky confession that they drifted off and did something nicer instead. "
+                f"Give one line {speaker} says out loud.")
+            ask = "What do you tell the team, and what do you check?"
+        else:
+            parts.append(
+                f"{speaker} decides, without anyone asking, to start a small shared project for Vyoma: something useful, odd or beautiful that needs several pairs of hands. Pick people whose jobs and characters fit, "
+                f"split the work so everyone has their own task, and include the project action. Never repeat an old idea, and never plan a wedding or an engagement. Give one line {speaker} says to win the others over.")
+            ask = "What do you start, and who does what?"
     elif mode == "town":
         parts.append(
             f"{speaker} dreams of founding a town of their own elsewhere on the planet. Decide what it stands for, invent a fresh name for it, and choose how it protects nature there. "
@@ -521,12 +580,12 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
 def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     mode = payload.get("mode")
-    if mode not in ("reply", "talk", "plan", "duty", "town", "day", "reflect"):
+    if mode not in ("reply", "talk", "plan", "duty", "town", "day", "reflect", "team"):
         raise ValueError("unknown mode")
     speaker, partner = payload.get("speaker"), payload.get("partner")
     if not isinstance(speaker, str) or speaker not in CITIZENS:
         raise ValueError("unknown citizen")
-    if not isinstance(partner, str) or partner not in CITIZENS or partner == speaker or mode in ("plan", "duty", "town", "day", "reflect"):
+    if not isinstance(partner, str) or partner not in CITIZENS or partner == speaker or mode in ("plan", "duty", "town", "day", "reflect", "team"):
         partner = None
     text = clean(payload.get("text"), MAX_TEXT)
     if mode == "reply" and not text:

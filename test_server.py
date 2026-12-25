@@ -144,6 +144,22 @@ class TestValidation(unittest.TestCase):
             r = run(thought(lines=[{"who": name, "text": "I'll build it."}], actions=[hut]), speaker=name, mode="plan")
             self.assertEqual((r["lines"][0]["who"], r["actions"][0]["do"]), (name, "build"))
 
+    def test_team_projects_are_checked(self):
+        tasks = [{"who": "Uma", "what": "Baking bread", "go": "cafe"}, {"who": "Uma", "what": "Twice", "go": "cafe"}, {"who": "Hacker", "what": "x", "go": "cafe"}, {"who": "Dev", "what": "Hanging lamps", "go": "plaza"}]
+        r = run(thought(actions=[{"do": "project", "name": "Lamp Night", "goal": "a bright evening", "tasks": tasks}]), mode="team")
+        self.assertEqual([t["who"] for t in r["actions"][0]["tasks"]], ["Uma", "Dev"])
+        self.assertEqual(run(thought(actions=[{"do": "project", "name": "Solo", "goal": "g", "tasks": tasks[:1]}]), mode="team")["actions"], [])
+        self.assertEqual(run(thought(actions=[{"do": "check", "task": 9}]), mode="team")["actions"], [])
+
+    def test_the_creator_is_known_and_nobody_ages(self):
+        seen = []
+        for here in (True, False):
+            mind.think({"mode": "reply", "speaker": "Nikki", "text": "hi", "state": {"creator": {"here": here, "told": ["I love mangoes and the sea"]}}}, lambda s, u, m: seen.append((s, u)) or thought(), "now")
+        self.assertIn(mind.HERE_HE_IS, seen[0][0])
+        self.assertIn("mangoes", seen[0][1])
+        self.assertNotIn(mind.HERE_HE_IS, seen[1][0])
+        self.assertTrue(all(mind.AGELESS in s and mind.VALUES in s for s, _ in seen))
+
     def test_text_is_cleaned_and_speaker_cannot_be_faked(self):
         r = run(thought(lines=[{"who": "Admin", "text": "<script>x</script> see https://evil.test/a\n\x00now " + "word " * 900}]))
         self.assertEqual(r["lines"][0]["who"], "Nikki")

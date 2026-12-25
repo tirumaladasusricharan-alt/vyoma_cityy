@@ -14,10 +14,10 @@
   <script src="temple.js?v=1"></script>
   <script src="homes.js?v=3"></script>
   <script src="farm.js?v=1"></script>
-  <script src="growth.js?v=1"></script>
+  <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=16"></script>
+  <script src="mind.js?v=17"></script>
   <style>
     :root {
       --bg: #050811;
@@ -208,7 +208,7 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
       <div>
         <h1>Vyoma City 3D</h1>
-        <div class="subtitle">City View · 46 Unique Citizens · Medical, Café, Malls, Theatres &amp; Farms</div>
+        <div class="subtitle">City View · 49 Unique Citizens · Medical, Café, Malls, Theatres &amp; Farms</div>
       </div>
       <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:4px 9px;font-size:0.75rem;flex-shrink:0;background:#0ea5e9;color:#020617;border:none;font-weight:700;">◀ Hide</button>
     </div>
@@ -1144,7 +1144,10 @@
         { name: 'Navadheer', gender: 'male', age: 'adult', role: 'Casino Host', mood: 'Polished', trait: 'Never forgets a face', pitch: 0.93, rate: 0.98, col: 0x7c2d12, skin: 0xe2b18c, hairCol: 0x1c1917 },
         { name: 'Surya', gender: 'male', age: 'adult', role: 'Galleria Shopkeeper', mood: 'Cheerful', trait: 'Starts every day with a joke', pitch: 0.97, rate: 1.02, col: 0xf97316, skin: 0xd69c74, hairCol: 0x1c1917 },
         { name: 'Mohit', gender: 'male', age: 'adult', role: 'Card Dealer at Casino', mood: 'Sharp', trait: 'Shuffles cards without looking', pitch: 0.96, rate: 1.00, col: 0x334155, skin: 0xdca47b, hairCol: 0x1c1917, glasses: true },
-        { name: 'Mahesh', gender: 'male', age: 'adult', role: 'Orchard Farmer', mood: 'Patient', trait: 'Tastes the first mango himself', pitch: 0.87, rate: 0.95, col: 0x15803d, skin: 0xc08457, hairCol: 0x1c1917 }
+        { name: 'Mahesh', gender: 'male', age: 'adult', role: 'Orchard Farmer', mood: 'Patient', trait: 'Tastes the first mango himself', pitch: 0.87, rate: 0.95, col: 0x15803d, skin: 0xc08457, hairCol: 0x1c1917 },
+        { name: 'Keerthi', gender: 'female', age: 'adult', role: 'Bookshop Keeper', mood: 'Curious', trait: 'Hides notes inside books', pitch: 1.10, rate: 0.99, col: 0x0d9488, skin: 0xe0ac84, hairCol: 0x1c1917, glasses: true },
+        { name: 'Manasa', gender: 'female', age: 'adult', role: 'Classical Dancer', mood: 'Graceful', trait: 'Taps rhythms on every table', pitch: 1.14, rate: 0.96, col: 0xe11d48, skin: 0xd49a73, hairCol: 0x1c1917 },
+        { name: 'Punith', gender: 'male', age: 'adult', role: 'Sports Shop Owner & Coach', mood: 'Energetic', trait: 'Turns every walk into a race', pitch: 0.94, rate: 1.04, col: 0x2563eb, skin: 0xc98d63, hairCol: 0x1c1917 }
       ];
       const idx = organisms.length;
       const fam = FAMILIES[Math.floor(idx / 3) % FAMILIES.length];
@@ -2270,6 +2273,7 @@
           o.energy += (iceAge ? 0.1 : 0.3);
         }
 
+        if (o.stage >= 4) o.energy = Math.max(o.energy, 1); // citizens never age and never die
         if (o.energy <= 0) {
           localLifeGroup.remove(o.worldMesh);
           if (o.microMesh) microLifeGroup.remove(o.microMesh);
@@ -2356,8 +2360,8 @@
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
       window.buildAutonomousPlanetCity = function(agent, chosenName, nature, savedDir) {
-        // The bigger Vyoma is enough for 46 citizens: one new city for every 10 people beyond that
-        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 46) / 10)) return null;
+        // The bigger Vyoma is enough for 49 citizens: one new city for every 10 people beyond that
+        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 49) / 10)) return null;
         if (window._autoPlanetCities.length >= 16) return null;
         const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
         let dir = savedDir ? new THREE.Vector3(...savedDir).normalize() : null;
@@ -3236,8 +3240,8 @@
       }
     }
 
-    // Initialize Vyoma City immediately with all 46 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
-    for (let i = 0; i < 46; i++) spawnOrganism({ stage: 4, species: 'Human' });
+    // Initialize Vyoma City immediately with all 49 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
+    for (let i = 0; i < 49; i++) spawnOrganism({ stage: 4, species: 'Human' });
     buildTown(0, -6);
     window.VyomaTrips.buildRoad();
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door
