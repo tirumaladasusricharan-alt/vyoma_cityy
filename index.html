@@ -17,7 +17,7 @@
   <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=20"></script>
+  <script src="mind.js?v=21"></script>
   <style>
     :root {
       --bg: #050811;
@@ -2050,9 +2050,10 @@
           if (o.trip) window.VyomaTrips.cancel(o);
           const callers = organisms.filter(c => c.stayWithCreator);
           const slotIdx = Math.max(0, callers.indexOf(o));
-          const lateral = (slotIdx - (callers.length - 1) / 2) * 1.25;
-          const tx = walkX - Math.sin(walkYaw) * 2.3 + Math.cos(walkYaw) * lateral;
-          const tz = walkZ - Math.cos(walkYaw) * 2.3 - Math.sin(walkYaw) * lateral;
+          const row = Math.floor(slotIdx / 6), inRow = Math.min(6, callers.length - row * 6), deep = 2.3 + row * 1.1; // a big group stands in rows of six
+          const lateral = (slotIdx % 6 - (inRow - 1) / 2) * 1.25 + (row % 2) * 0.3;
+          const tx = walkX - Math.sin(walkYaw) * deep + Math.cos(walkYaw) * lateral;
+          const tz = walkZ - Math.cos(walkYaw) * deep - Math.sin(walkYaw) * lateral;
           const dx = tx - o.x, dz = tz - o.z;
           const d = Math.hypot(dx, dz) || 1;
           if (d > 6.5) {
@@ -2993,30 +2994,50 @@
         const mentioned = people.filter(p => new RegExp(`\\b${p.firstName.toLowerCase()}\\b`).test(cmd));
         const activeGroup = people.filter(p => p.stayWithCreator);
         const cmdAgent = mentioned[0] || activeGroup[0] || people.find(p => /architect|planner|builder|designer/i.test(p.task)) || people[0];
+        const now = performance.now(), before = window._talkedWith && now - window._talkedWith.at < 300000 ? window._talkedWith : null;
+        const close = p => people.includes(p) && !p.asleep && (p.stayWithCreator || Math.hypot(p.x - walkX, p.z - walkZ) < 12);
+        // The circle is whoever you called and is still with you : calling one more person never sends the others away
+        const circle = before ? before.who.filter(close) : [];
+        const { to, call } = window.VyomaMind ? window.VyomaMind.spokenTo(raw, mentioned) : { to: mentioned, call: false };
+        const named = to.length || circle.length ? to : mentioned; // a name can also be only what the question is about ("do you like Nikki?")
         if (mentioned.length === 0) {
           people.forEach(p => {
-            const onTheWay = window._talkedWith && window._talkedWith.who.includes(p) && performance.now() - window._talkedWith.at < 120000; // still walking over
-            if (p.stayWithCreator && !onTheWay && Math.hypot(p.x - walkX, p.z - walkZ) > 4.5) p.stayWithCreator = false;
+            const onTheWay = before && before.who.includes(p) && now - before.at < 120000; // still walking over
+            if (p.stayWithCreator && !onTheWay && Math.hypot(p.x - walkX, p.z - walkZ) > 4.5 + 1.2 * Math.floor((activeGroup.length - 1) / 6)) p.stayWithCreator = false;
           });
         }
         const nearbyGroup = people.filter(p => p.stayWithCreator);
         const nearest = [...people].sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ))[0];
         const wantsBuild = /\b(build|construct)\b/i.test(cmd);
-        // With no name given, a follow-up goes to whoever was talking just now, as long as they are still close by
-        const last = mentioned.length === 0 && window._talkedWith && performance.now() - window._talkedWith.at < 300000
-          ? window._talkedWith.who.filter(p => people.includes(p) && (p.stayWithCreator || Math.hypot(p.x - walkX, p.z - walkZ) < 12)) : [];
-        const group = mentioned.length >= 2 ? mentioned : (last.length >= 2 ? last : (mentioned.length === 0 && !last.length && nearbyGroup.length >= 2 ? nearbyGroup : null));
-        const target = group ? group[0] : (mentioned[0] || last[0] || nearbyGroup[0] || (wantsBuild ? cmdAgent : nearest));
-        window._talkedWith = { who: group ? group.slice(0, 2) : [target], at: performance.now() };
+        // "Hi everyone" calls the people around you, twelve at most
+        const crowd = !mentioned.length && circle.length < 2 && /\b(?:everyone|everybody|all of (?:you|u)|you all|guys|friends|people)\b/i.test(cmd) && /^(?:hi+|hello|hey|good \w+|listen|come|call)\b/i.test(cmd)
+          ? people.filter(p => !p.asleep && Math.hypot(p.x - walkX, p.z - walkZ) < 30).sort((a, b) => Math.hypot(a.x - walkX, a.z - walkZ) - Math.hypot(b.x - walkX, b.z - walkZ)).slice(0, 12) : [];
+        const together = /\b(?:both|you (?:two|three|four|five)|u two|you guys|guys|you all|all of (?:you|u)|each other|together|everyone|everybody)\b/i.test(cmd) || circle.some(p => mentioned.includes(p));
+        let answering = named.length ? named : crowd.length ? crowd
+          : circle.length ? (together ? circle : before.answering.filter(p => circle.includes(p)))
+          : nearbyGroup.length ? nearbyGroup : [wantsBuild ? cmdAgent : nearest];
+        if (!answering.length) answering = circle;
+        const who = [...circle.filter(p => !answering.includes(p)), ...answering];
+        const everyone = answering; // twelve can answer one question; in a bigger group those who were quiet longest go first
+        if (answering.length > 12) answering = [...answering].sort((a, b) => (a.spokeAt || 0) - (b.spokeAt || 0)).slice(0, 12);
+        const target = answering[0], rounds = [];
+        for (let i = 0; i < answering.length; i += 6) rounds.push(answering.slice(i, i + 6));
+        // Just calling a name brings them into the talk, so the next question is for everyone there; a question to one of them stays with that one
+        window._talkedWith = { who, answering: call ? who : everyone, at: now };
         // Citizens walk over only when called by name; otherwise they answer from where they are
-        (group || [target]).forEach(p => { if (mentioned.includes(p)) p.stayWithCreator = true; });
+        everyone.forEach(p => { if (named.includes(p) || crowd.includes(p)) p.stayWithCreator = true; });
         // Let them think for themselves; below is only for when no AI is available
-        const thought = window.VyomaMind ? await window.VyomaMind.reply(raw, target, group ? group[1] : null) : null;
-        if (thought) {
-          thought.lines.forEach((l, li) => speakAsHuman(`${l.who}: ${l.text}`, people.find(p => p.personName === l.who), li > 0, li === 0 ? thought.audio : null));
-          if (thought.built.length) appendChat(`🏗️ ${target.personName} started building: ${thought.built.join(', ')}. Tap "City Builds" to see it.`, 'bot');
-          return;
+        let spoken = 0;
+        for (const round of window.VyomaMind ? rounds : []) { // six think together, then the next six hear them and go on
+          const thought = await window.VyomaMind.reply(raw, round, who.filter(p => !round.includes(p)));
+          if (!thought) { if (spoken) appendChat('💭 The others need a moment to think. Ask them again in a minute.', 'bot'); break; }
+          thought.lines.forEach(l => {
+            const p = people.find(p => p.personName === l.who); if (p) p.spokeAt = performance.now();
+            speakAsHuman(`${l.who}: ${l.text}`, p, spoken > 0, spoken === 0 ? thought.audio : null); spoken++;
+          });
+          if (thought.built.length) appendChat(`🏗️ ${round[0].personName} started building: ${thought.built.join(', ')}. Tap "City Builds" to see it.`, 'bot');
         }
+        if (spoken) return;
         if (window.VyomaMind && window.VyomaMind.wantsHarm(raw)) {
           speakAsHuman(`${target.personName}: I won't help with anything that could hurt people, animals or our planet. Ask me for something kind instead.`, target);
           return;
@@ -3071,6 +3092,7 @@
       }
       if (cmd === 'go' || cmd.includes('you can go') || cmd.includes('leave') || cmd.includes('dismiss') || cmd.includes('bye')) {
         organisms.forEach(o => { o.stayWithCreator = false; });
+        window._talkedWith = null;
         appendChat('✓ Citizens returned to their daily tasks in Vyoma City.', 'bot');
         return;
       }

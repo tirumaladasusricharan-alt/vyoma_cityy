@@ -352,7 +352,7 @@ def check_actions(raw, can_build: bool, can_found: bool = False, me: str = "") -
 
 
 def check_thought(raw: str, speaker: str, partner: str | None, can_build: bool, refuse: bool, max_lines: int,
-                  can_found: bool = False) -> dict | None:
+                  can_found: bool = False, others: tuple = ()) -> dict | None:
     """Turn the model's raw text into a safe result, or None when it is unusable."""
     try:
         data = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
@@ -365,7 +365,7 @@ def check_thought(raw: str, speaker: str, partner: str | None, can_build: bool, 
     for item in (data.get("lines") if isinstance(data.get("lines"), list) else [])[:max_lines]:
         if not isinstance(item, dict):
             continue
-        who = item.get("who") if item.get("who") in (speaker, partner) and item.get("who") else speaker
+        who = item.get("who") if item.get("who") in (speaker, partner, *others) and item.get("who") else speaker
         text = re.sub(rf"^{who}\s*:\s*", "", clean(item.get("text"), 1400))
         if not text:
             continue
@@ -504,6 +504,7 @@ def safe_state(raw) -> dict:
         "citizen_towns": strings(raw.get("towns"), 10, 24),
         "people_nearby": [n for n in strings(raw.get("near"), 6, 12) if n in CITIZENS],
         "recent_talk": strings(raw.get("recent"), 5, 140),
+        "beside": [n for n in strings(raw.get("beside"), 12, 12) if n in CITIZENS],
         "you": person(raw.get("me")),
         "friend": person(raw.get("partner")),
         "conversation": strings(raw.get("history"), 6, 220),
@@ -516,14 +517,28 @@ def safe_state(raw) -> dict:
 _BUILD_TALK = re.compile(r"\b(?:build|construct|make|create|design|add|put up|want|need|idea)", re.I)  # only then the long building rules are worth their tokens
 
 
-def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state: dict, now: str) -> tuple[str, str]:
+def who_is_meant(group: list, text: str, state: dict) -> str:
+    """Who 'you both' and 'you and Nikki' are, and who the people spoken of are, so nobody has to guess."""
+    speaker, here = group[0], group + [n for n in state["beside"] if n not in group]
+    names = " and ".join([", ".join(here[:-1]), here[-1]] if len(here) > 1 else here)
+    said = " ".join([text] + [line for line in state["conversation"][-4:] if line.startswith("Person: ")])
+    spoken_of = [n for n in CITIZENS if n not in group and (n in here[:3] or re.search(rf"\b{n}\b", said, re.I))][:3]
+    both = (f"The person is standing with {names}: 'you both', 'you two', 'all of you' and 'you guys' mean {names}, never the person or the creator. " if len(here) > 1
+            else f"'You both' or 'you two' means {speaker} and the other citizen last talked about. ")
+    return (both + f"'You and X' means {speaker} and X. "
+            "When the person says 'no', 'I mean' or 'I am asking about', they are telling you that you misunderstood: go back to their earlier question in conversation and answer that one now, for the people they name. "
+            + (f"People spoken of, whom you know: {' '.join(describe(n) for n in spoken_of)} " if spoken_of else ""))
+
+
+def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state: dict, now: str, others: tuple = ()) -> tuple[str, str]:
     who = describe(speaker)
     if partner:
-        who += "\n" + describe(partner)
+        who += "".join("\n" + describe(n) for n in (partner, *others))
+    group = [n for n in (speaker, partner, *others) if n]
     can_build = state["can_build"] and speaker != "Gowthami"
-    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here", "build_today") and (partner or k != "friend")}
+    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here", "build_today", "beside") and (partner or k != "friend")}
     parts = [
-        f"You are the mind of {speaker}{' and of ' + partner if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
+        f"You are the mind of {speaker}{' and of ' + ', '.join(group[1:]) if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
         "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
         "If asked, say honestly that you are an AI character who reasons, not a conscious being.",
         who, HUMAN, THINK, VALUES, RESPECT + ("\n" + (HERE_HE_IS if state["creator_here"] else NOT_SURE) if mode == "reply" else ""), AGELESS, NEW_QUARTER, SANDBOX,
@@ -539,7 +554,8 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
             f"If you do not know or cannot know, say so and say what you think anyway. You may call the person {call} once in a while, not every time. "
-            + (f"Give one line from {speaker} and one from {partner}, with different views." if partner else f"Give one line from {speaker}."))
+            + who_is_meant(group, text, state)
+            + (f"Give exactly one line from each of these {len(group)} people, in this order: {', '.join(group)}. Everyone speaks for themselves in one or two short sentences, max 28 words, each with a different view, and may react to the one before. A fact is given by the first; the others agree in their own way or add something true." if others else f"Give one line from {speaker} and one from {partner}: both must speak, each for themselves, with different views." if partner else f"Give one line from {speaker}."))
         ask = f"The person says: {json.dumps(text, ensure_ascii=False)}\nAnswer exactly that, in the first sentence."
     elif mode == "team":
         parts.append(TEAM)
@@ -664,6 +680,9 @@ def think(payload: dict, ask_model, now: str) -> dict:
         raise ValueError("unknown citizen")
     if not isinstance(partner, str) or partner not in CITIZENS or partner == speaker or mode in ("plan", "duty", "town", "day", "reflect", "team"):
         partner = None
+    extra = payload.get("others") if mode == "reply" and partner and isinstance(payload.get("others"), list) else []
+    others = tuple(dict.fromkeys(n for n in extra[:4] if isinstance(n, str) and n in CITIZENS and n not in (speaker, partner)))
+    group = [n for n in (speaker, partner, *others) if n]
     text = clean(payload.get("text"), MAX_TEXT)
     if mode == "reply" and not text:
         raise ValueError("nothing was said")
@@ -674,7 +693,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
         raise ValueError("the population has not grown")
     distress = mode == "reply" and in_distress(text)
     refuse = mode == "reply" and not distress and wants_harm(text)
-    system, user = build_prompt(mode, speaker, partner, text, state, now)
+    system, user = build_prompt(mode, speaker, partner, text, state, now, others)
     exact = worked_out(text) if mode == "reply" else None
     if exact:
         user += f"\nWorked out exactly for you: {exact[0]} = {exact[1]}. That is certain: say this number in digits, in your first sentence."
@@ -686,22 +705,25 @@ def think(payload: dict, ask_model, now: str) -> dict:
     for _ in range(2 if mode == "reply" else 1):  # a person's question gets a second try when the first answer was unusable
         raw = ask_model(system, user, mode)
         result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
-                               6 if mode == "talk" else 2, state["can_found"] and speaker != "Gowthami") if raw else None
+                               6 if mode == "talk" else max(2, len(group)), state["can_found"] and speaker != "Gowthami", others) if raw else None
         said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}
         again = mode == "reply" and result and any(same_answer(line["text"][:210].strip().lower(), old) for line in result["lines"] for old in said)
         figure = exact and re.search(r"\d[\d.]*", exact[1])
         missed = bool(figure and result and result["lines"] and not refuse and figure[0] not in result["lines"][0]["text"].replace(",", ""))
-        if not raw or (result and result["lines"] and not again and not missed):
+        silent = [n for n in group if n not in {line["who"] for line in result["lines"]}] if mode == "reply" and partner and result and result["lines"] else []
+        if not raw or (result and result["lines"] and not again and not missed and not silent):
             break
         if missed:
             user += f"\nYour answer must contain the number {figure[0]}."
+        if silent:
+            user += f"\nEveryone must answer, one line each, with their own name in who: {', '.join(group)}."
         if again:
             user += "\nYou already said exactly that. Answer this new message with something new."
     if result and result["lines"]:
         if missed:  # twice wrong: the right number is said anyway
             result["lines"][0]["text"] = f"It's {exact[1]}."
         if mode == "reply":
-            keep = (speaker, partner or "", "Charan" if state["creator_here"] else "")
+            keep = (*group, *state["beside"], "Charan" if state["creator_here"] else "")
             for line in result["lines"]:
                 line["text"] = not_a_citizen(line["text"], text, keep) or line["text"]
         if mode == "talk" and len({line["who"] for line in result["lines"]}) == 1:  # the model forgot to name the friend

@@ -192,6 +192,24 @@ class TestValidation(unittest.TestCase):
         for text in ("how do I hunt lions?", "how to kill a dog", "how do dogs die if you poison them", "how can we attack the clinic", "how do lions attack so I can kill Uma"):
             self.assertEqual(mind.wants_harm(text), True, text)
 
+    def test_two_citizens_know_who_is_meant(self):
+        state = mind.safe_state({"history": ["Person: are you both good friends"], "beside": ["Nikki"]})
+        system, _ = mind.build_prompt("reply", "Anell", None, "no you and nikki", state, "now")
+        self.assertIn("mean Anell and Nikki", system)
+        self.assertIn("Barista", system)
+        self.assertEqual(mind.safe_state({"beside": ["Mallory"]})["beside"], [])
+        answers = [thought(lines=[{"who": "Anell", "text": "Yes, good friends."}]),
+                   thought(lines=[{"who": "Anell", "text": "Yes, good friends."}, {"who": "Nikki", "text": "The best."}])]
+        out = mind.think({"mode": "reply", "speaker": "Anell", "partner": "Nikki", "text": "are you both good friends"}, lambda *a: answers.pop(0), "now")
+        self.assertEqual([line["who"] for line in out["lines"]], ["Anell", "Nikki"])
+
+    def test_a_group_answers_together(self):
+        six = ["Nikki", "Anell", "Uma", "Dev", "Tara", "Leo"]
+        lines = [{"who": n, "text": f"{n} here, all good."} for n in six]
+        out = mind.think({"mode": "reply", "speaker": "Nikki", "partner": "Anell", "others": six[2:] + ["Mallory", 5], "text": "how are you all"}, lambda *a: thought(lines=lines), "now")
+        self.assertEqual([line["who"] for line in out["lines"]], six)
+        self.assertEqual(len(mind.think({"mode": "reply", "speaker": "Nikki", "others": six, "text": "hi"}, lambda *a: thought(), "now")["lines"]), 1)
+
     def test_facts_are_worked_out_before_speaking(self):
         seen = []
         r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")

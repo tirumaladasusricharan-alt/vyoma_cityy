@@ -527,12 +527,16 @@
   }
 
   // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
-  async function reply(raw, who, partner) {
+  let talk = []; // what was said in front of everyone who stands with you
+  async function reply(raw, group, beside = []) {
+    const [who, partner, ...others] = group;
     lastTouch = performance.now(); hearCreator(raw);
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
-    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), state: state(who, partner) };
+    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), others: others.map(p => p.personName), state: { ...state(who, partner), beside: beside.map(p => p.personName).slice(0, 12) } };
+    talk = talk.filter(l => performance.now() - l.at < 600000).slice(-6);
+    if ((partner || beside.length) && talk.length) body.state.history = talk.map(l => l.text);
     let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
     for (const [rest, wait] of [[0, 60000], [5000, 30000], [12000, 25000]]) {
       if (rest) { showSpeechBubble(who, '💭 one moment, still thinking…'); await new Promise(r => setTimeout(r, rest)); }
@@ -541,7 +545,8 @@
     if (!d || !d.lines.length) return null;
     const lines = [];
     for (const l of d.lines) { const last = lines[lines.length - 1], text = plain(l.text, 1400); if (last && last.who === l.who) last.text += ' ' + text; else if (text) lines.push({ who: l.who, text }); }
-    for (const p of [who, partner]) if (p) { const m = mind(p.personName); m.hist.push(`Person: ${plain(raw, 200)}`); lines.filter(l => l.who === p.personName).forEach(l => m.hist.push(`${l.who}: ${l.text.slice(0, 210)}`)); m.hist = m.hist.slice(-6); }
+    for (const p of group) { const m = mind(p.personName); m.hist.push(`Person: ${plain(raw, 200)}`); lines.filter(l => l.who === p.personName).forEach(l => m.hist.push(`${l.who}: ${l.text.slice(0, 210)}`)); m.hist = m.hist.slice(-6); }
+    [`Person: ${plain(raw, 200)}`, ...lines.map(l => `${l.who}: ${l.text.slice(0, 210)}`)].forEach(text => talk.push({ at: performance.now(), text }));
     const built = act(who, d);
     save();
     return { lines, built, audio: typeof d.audio_b64 === 'string' ? d.audio_b64 : null };
@@ -597,6 +602,26 @@
   }
 
   // ---------------------------------------------------------------- is this meant for a citizen, or a city command?
+  // Which of the named people is being spoken to, and is it only a call ("Nikki", "hi Anell come here")? The others are only spoken about.
+  function spokenTo(raw, named) {
+    if (!named.length) return { to: [], call: false };
+    const N = `(?:${named.map(p => p.firstName.toLowerCase()).join('|')})\\b`, LIST = `${N}(?:(?:[\\s,&]+|\\s+and\\s+)${N})*`;
+    const s = raw.toLowerCase().replace(/[’]/g, "'").trim(), pick = (t) => named.filter(p => new RegExp(`\\b${p.firstName.toLowerCase()}\\b`).test(t));
+    const HELLO = "(?:(?:hey|hi+|hello|dear|ok|okay|so|and|no|yes|good (?:morning|afternoon|evening|night)|thanks|thank you|please|now|bro|sorry)[\\s,!.]+)*";
+    const CALL = "(?:(?:please|now|can you|could you|i want to|i wanna|let me|i)\\s+)*(?:call(?:ed|ing)?|come|bring|talk(?:ing)? (?:to|with)|speak(?:ing)? (?:to|with))\\s+";
+    let m = s.match(new RegExp(`^${HELLO}(${CALL})?(${LIST})(.*)$`));
+    if (m) {
+      const rest = m[3];
+      const about = !m[1] && (/^\s*'s\b/.test(rest) || /^\s*and\s+(?:you|u|me|i|your)\b/.test(rest) || /^\s*(?:is|was|has)\s+your\b/.test(rest)
+        || /^\s*(?:is|was|has|had|does|did|are|were|will|can|would|should|said|told|likes|loves|looks|seems)\s+(?!(?:you|u|ur|your|i|we|it|this|that|there|the|he|she|they|my|any|all|everything)\b)\w/.test(rest));
+      if (!about) return { to: pick(m[2]), call: !!m[1] || /^[\s,.!?]*(?:(?:please|come|here|over|to|me|both|of|you|now|hi|hello|hey|and)[\s,.!?]*)*$/.test(rest) };
+      return { to: [], call: false };
+    }
+    m = s.match(new RegExp(`^(.*?)([\\s,]+)(${LIST})[\\s.!?]*$`));
+    if (m && (m[2].includes(',') || /\b(?:you|u|ya|doing|today|now|please|it|this|that|here|there|feeling|going|bye|hello|hi|hey|thanks|morning|night)$/.test(m[1]))) return { to: pick(m[3]), call: false };
+    return { to: [], call: false };
+  }
+
   function isForCitizens(raw) {
     const names = people().map(p => p.firstName).join('|');
     const named = new RegExp(`\\b(?:${names})\\b`, 'i').test(raw);
@@ -615,7 +640,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, offline, isForCitizens, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, offline, isForCitizens, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
