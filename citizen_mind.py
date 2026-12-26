@@ -523,6 +523,16 @@ def safe_state(raw) -> dict:
 _BUILD_TALK = re.compile(r"\b(?:build|construct|make|create|design|add|put up|want|need|idea)", re.I)  # only then the long building rules are worth their tokens
 
 
+_CALLING = set("hey hi hello dear ok okay please come here over call bring and to me you now can could just the bro".split())
+
+
+def only_calling(text: str) -> bool:
+    """"Keerthi", "hi Nikki and Anell", "Uma come here": a call, not a question."""
+    words = re.findall(r"[a-z']+", text.lower())
+    names = {n.lower() for n in CITIZENS}
+    return any(w in names for w in words) and all(w in names or w in _CALLING for w in words)
+
+
 def who_is_meant(group: list, text: str, state: dict) -> str:
     """Who 'you both' and 'you and Nikki' are, and who the people spoken of are, so nobody has to guess."""
     speaker, here = group[0], group + [n for n in state["beside"] if n not in group]
@@ -563,6 +573,9 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             + who_is_meant(group, text, state)
             + (f"Give exactly one line from each of these {len(group)} people, in this order: {', '.join(group)}. Everyone speaks for themselves in one or two short sentences, max 28 words, each with a different view, and may react to the one before. A fact is given by the first; the others agree in their own way or add something true. Every line is about what was just asked, never about somebody's own plans or job instead." if others else f"Give one line from {speaker} and one from {partner}: both must speak, each for themselves, with different views." if partner else f"Give one line from {speaker}."))
         ask = f"The person says: {json.dumps(text, ensure_ascii=False)}\nAnswer exactly that, in the first sentence."
+        if only_calling(text):
+            ask = (f"The person says: {json.dumps(text, ensure_ascii=False)}\nThey only called you over and you have just come to stand in front of them. Greet them in one short, natural sentence. "
+                   "Nothing was asked: do not answer or mention any earlier question.")
     elif mode == "team":
         parts.append(TEAM)
         if state["team_project"]:

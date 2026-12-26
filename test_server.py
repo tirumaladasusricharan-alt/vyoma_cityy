@@ -233,6 +233,13 @@ class TestValidation(unittest.TestCase):
         finally:
             citizen_voice.make = real
 
+    def test_a_call_is_greeted_not_answered(self):
+        for text in ("Keerthi", "hi Nikki and Anell", "Uma, come here please"):
+            self.assertTrue(mind.only_calling(text), text)
+        for text in ("hello", "Uma how are you", "who is Nikki", "you and Nikki?? friends"):
+            self.assertFalse(mind.only_calling(text), text)
+        self.assertIn("Nothing was asked", mind.build_prompt("reply", "Keerthi", None, "Keerthi", mind.safe_state({}), "now")[1])
+
     def test_facts_are_worked_out_before_speaking(self):
         seen = []
         r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")
