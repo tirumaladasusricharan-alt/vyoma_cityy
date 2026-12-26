@@ -17,7 +17,7 @@
   <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=24"></script>
+  <script src="mind.js?v=25"></script>
   <style>
     :root {
       --bg: #050811;
@@ -1938,6 +1938,12 @@
       if (o.vehicleMesh) o.vehicleMesh.visible = false;
       o.currentActivity = 'Sleeping at home';
     }
+    // Would someone standing here be hidden from you by a building you are not in yourself?
+    function behindWall(x, z) {
+      const inside = (b, px, pz) => b.w ? Math.abs(px - b.x) < b.w / 2 + 0.2 && Math.abs(pz - b.z) < b.d / 2 + 0.2 : Math.hypot(px - b.x, pz - b.z) < b.r;
+      return walkRoofY === null && (window._cityBuildingFootprints || []).some(b => !b.open && inside(b, x, z) && !inside(b, walkX, walkZ));
+    }
+
     function getUp(o) {
       const b = o.asleep; o.asleep = null; o.justWoken = performance.now();
       o.worldMesh.scale.setScalar(b.scale); o.worldMesh.rotation.set(0, 0, 0);
@@ -2050,19 +2056,20 @@
           if (o.trip) window.VyomaTrips.cancel(o);
           const callers = organisms.filter(c => c.stayWithCreator);
           const slotIdx = Math.max(0, callers.indexOf(o));
-          const row = Math.floor(slotIdx / 6), inRow = Math.min(6, callers.length - row * 6), deep = 2.3 + row * 1.1; // a big group stands in rows of six
-          const lateral = (slotIdx % 6 - (inRow - 1) / 2) * 1.25 + (row % 2) * 0.3;
-          const tx = walkX - Math.sin(walkYaw) * deep + Math.cos(walkYaw) * lateral;
-          const tz = walkZ - Math.cos(walkYaw) * deep - Math.sin(walkYaw) * lateral;
-          const dx = tx - o.x, dz = tz - o.z;
-          const d = Math.hypot(dx, dz) || 1;
-          if (d > 6.5) {
-            o.x = tx + (o.x - tx) * 0.4;
-            o.z = tz + (o.z - tz) * 0.4;
-          } else if (d > 0.18) {
-            o.x += (dx / d) * 0.11;
-            o.z += (dz / d) * 0.11;
-          }
+          o.inVehicle = false; o.sitting = false; o.carTilt = 0; o.roamRoofY = null; o.worldMesh.visible = true; // out of the car, on their feet
+          const wide = innerWidth > innerHeight ? 4 : 2, gap = wide > 2 ? 0.85 : 0.75; // rows short enough to fit in your view, on a phone too
+          const row = Math.floor(slotIdx / wide), inRow = Math.min(wide, callers.length - row * wide);
+          const lateral = (slotIdx % wide - (inRow - 1) / 2) * gap + (row % 2) * gap * 0.45, fx = -Math.sin(walkYaw), fz = -Math.cos(walkYaw);
+          const spot = (deep) => [walkX + fx * deep - fz * lateral, walkZ + fz * deep + fx * lateral];
+          let deep = 2.3 + row * 0.95;
+          while (deep > 1.1 && behindWall(...spot(deep))) deep -= 0.3; // you face a wall: they stand on your side of it
+          const [tx, tz] = spot(deep), now = performance.now(), dt = Math.min(0.25, (now - (o.cameAt || 0)) / 1000);
+          o.cameAt = now;
+          const ahead = (o.x - walkX) * fx + (o.z - walkZ) * fz;
+          // Whoever is far off or behind you comes in from the front, so nobody walks through you or takes long; the pace does not depend on the computer
+          if (Math.hypot(tx - o.x, tz - o.z) > 4 || (ahead < 0.6 && Math.hypot(tx - o.x, tz - o.z) > 1)) { const far = behindWall(...spot(deep + 2)) ? deep : deep + 2; [o.x, o.z] = spot(far); }
+          const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz) || 1;
+          if (d > 0.05) { const go = Math.min(d, 2.6 * dt); o.x += (dx / d) * go; o.z += (dz / d) * go; }
           o.worldMesh.rotation.y = Math.atan2(walkX - o.x, walkZ - o.z);
           o.currentActivity = d > 1.0 ? 'Walking over to Creator' : 'Standing with Creator';
         } else if (sunset && !o.asleep && window.VyomaWall.outside(o) && Math.hypot(o.x - walkX, o.z - walkZ) > 50) { // nobody is left outside the walls after dark
@@ -2202,11 +2209,11 @@
             o.worldMesh.rotation.y = Math.atan2(o.vx, o.vz);
           }
         }
-        window.VyomaWall.guide(o);
-        if (o.inVehicle) window.VyomaWall.keepOut(o); else if (!o.roamRoofY && !o.trip && o.onPath !== year) { window.VyomaTemple.hold(o); window.VyomaGrowth.hold(o); }
+        if (!o.stayWithCreator) window.VyomaWall.guide(o);
+        if (o.stayWithCreator) { /* stands where you are, indoors too */ } else if (o.inVehicle) window.VyomaWall.keepOut(o); else if (!o.roamRoofY && !o.trip && o.onPath !== year) { window.VyomaTemple.hold(o); window.VyomaGrowth.hold(o); }
         if (o.stage >= 3 && !o.asleep) {
           // Solid building-wall collision: pedestrians enter only via +Z front doorways; vehicles are strictly blocked outside all buildings
-          if (!o.roamRoofY && !o.trip && o.onPath !== year && window._cityBuildingFootprints) {
+          if (!o.roamRoofY && !o.trip && !o.stayWithCreator && o.onPath !== year && window._cityBuildingFootprints) {
             for (let bi = 0; bi < window._cityBuildingFootprints.length; bi++) {
               const b = window._cityBuildingFootprints[bi]; if (b.open) continue; // the grand temple looks after its own doors
               const bdx = o.x - b.x, bdz = o.z - b.z, bd = Math.hypot(bdx, bdz);
@@ -2224,7 +2231,7 @@
           }
           const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle && !o.sitting) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
           const paved = window.VyomaTrips.surface(o.x, o.z);
-          const baseY = o.trip && typeof o.tripY === 'number' ? o.tripY : o.roamRoofY ? o.roamRoofY : paved !== null ? paved : o.trip ? groundY(o.x, o.z) : Math.max(0.0, localHeight(o.x, o.z));
+          const baseY = o.stayWithCreator && walkRoofY !== null ? walkRoofY : o.trip && typeof o.tripY === 'number' ? o.tripY : o.roamRoofY ? o.roamRoofY : paved !== null ? paved : o.trip ? groundY(o.x, o.z) : Math.max(0.0, localHeight(o.x, o.z));
           const hip = o.sitting ? (o.worldMesh.userData.hip || 0) * o.worldMesh.scale.x : 0; // down on the mat
           o.worldMesh.userData.sitting = !!o.sitting;
           o.y = baseY + (o.inVehicle ? 0.10 : 0) + bounce - hip;
@@ -3042,7 +3049,7 @@
         if (mentioned.length === 0) {
           people.forEach(p => {
             const onTheWay = before && before.who.includes(p) && now - before.at < 120000; // still walking over
-            if (p.stayWithCreator && !onTheWay && Math.hypot(p.x - walkX, p.z - walkZ) > 4.5 + 1.2 * Math.floor((activeGroup.length - 1) / 6)) p.stayWithCreator = false;
+            if (p.stayWithCreator && !onTheWay && Math.hypot(p.x - walkX, p.z - walkZ) > 5 + Math.ceil(activeGroup.length / 2)) p.stayWithCreator = false;
           });
         }
         const nearbyGroup = people.filter(p => p.stayWithCreator);
@@ -3103,9 +3110,10 @@
     }
 
     function executeCommand(raw) {
-      const cmd = raw.toLowerCase().trim();
-      if (!cmd) return;
+      if (!raw.trim()) return;
       appendChat(raw, 'user');
+      if (window.VyomaMind) raw = window.VyomaMind.fixNames(raw);
+      const cmd = raw.toLowerCase().trim();
       if (window.VyomaMind && window.VyomaMind.leaving(raw)) { sendAway(cmd); return; }
       if (window.VyomaWall.command(cmd)) return;
       const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());

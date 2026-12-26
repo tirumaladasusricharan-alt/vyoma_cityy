@@ -649,6 +649,30 @@
     return (away.length > 0 || go) && words.every(w => w === '?' || w === 'go' || away.includes(w) || names.has(w) || AWAY.has(w));
   }
 
+  // "Kirthi", "Nicky", "Santhosh": the same name in another spelling, or as the microphone heard it, still means that person
+  const soundOf = (w) => w.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1').replace(/au|aw|ow/g, 'u').replace(/ck|c(?!h)|q/g, 'k').replace(/([tdbkgpj])h/g, '$1').replace(/sh/g, 's').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/z/g, 's')
+    .replace(/ey$|y$|ie$/g, 'i').replace(/y/g, 'i').replace(/e(?=.)/g, 'i').replace(/ou|oo/g, 'u').replace(/h$/, '').replace(/(.)\1+/g, '$1');
+  const oneOff = (a, b) => { // one letter added, missing or different
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
+  };
+  const NOT_NAMES = new Set('leave space orbit surface storm sparks lights start stop clear rain mountain temple build plant plants trees water ocean meteor impact other there their where these those thank thanks sorry please hello today happy money party marry carry area idea are say see sun son day do does done has have had here her him his he she the then they this that than what when who why how yes yeah not and all any man men many mean name need new now one our out over own time tell talk take make made like love look let life live know kind keep just into good give get from for find did dear dance come came can call but both boy girl been back bring about'.split(' '));
+  function fixNames(raw) {
+    const names = people().map(p => p.firstName), low = names.map(n => n.toLowerCase()), words = raw.split(/(\s+|,)/);
+    const real = words.filter(w => /[a-z]/i.test(w)), clean = w => w.toLowerCase().replace(/[^a-z]/g, '');
+    const extra = new Set('hey hi hello dear ok okay please come here call bring and to me you now can could bro meet'.split(' '));
+    const justCalling = real.filter(w => !extra.has(clean(w)) && !low.includes(clean(w))).length <= 2 && real.length <= 6;
+    const start = real.findIndex(w => !extra.has(clean(w)));
+    return words.map(w => {
+      const c = clean(w);
+      if (c.length < 3 || low.includes(c) || extra.has(c) || NOT_NAMES.has(c)) return w;
+      const alike = low.filter(n => soundOf(n) === soundOf(c)), near = c.length >= 4 && justCalling && !alike.length ? low.filter(n => n.length >= 4 && n[0] === c[0] && (oneOff(n, c) || oneOff(soundOf(n), soundOf(c)))) : [];
+      const hit = alike.length === 1 && (justCalling || real.indexOf(w) === start) ? alike[0] : near.length === 1 && real.indexOf(w) >= start ? near[0] : null;
+      return hit ? w.replace(/[a-z]+/i, names[low.indexOf(hit)]) : w;
+    }).join('');
+  }
+
   function isForCitizens(raw) {
     const names = people().map(p => p.firstName).join('|');
     const named = new RegExp(`\\b(?:${names})\\b`, 'i').test(raw);
@@ -667,7 +691,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, voices, offline, isForCitizens, leaving, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
