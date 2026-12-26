@@ -472,10 +472,14 @@ SPARKS = (
 )
 
 
+SHE = {"Nikki", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
+       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa"}  # as in the CITIZENS list of index.html; everyone else is "he"
+
+
 def describe(name: str) -> str:
     job, mood, habit = CITIZENS[name]
     past, manner = LIVES[name]
-    return f"{name}: {job}; {mood.lower()}; {habit.lower()}. Past: {past}. Way of talking: {manner}."
+    return f"{name} ({'she' if name in SHE else 'he'}): {job}; {mood.lower()}; {habit.lower()}. Past: {past}. Way of talking: {manner}."
 
 
 def safe_state(raw) -> dict:
@@ -555,7 +559,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
             f"If you do not know or cannot know, say so and say what you think anyway. You may call the person {call} once in a while, not every time. "
             + who_is_meant(group, text, state)
-            + (f"Give exactly one line from each of these {len(group)} people, in this order: {', '.join(group)}. Everyone speaks for themselves in one or two short sentences, max 28 words, each with a different view, and may react to the one before. A fact is given by the first; the others agree in their own way or add something true." if others else f"Give one line from {speaker} and one from {partner}: both must speak, each for themselves, with different views." if partner else f"Give one line from {speaker}."))
+            + (f"Give exactly one line from each of these {len(group)} people, in this order: {', '.join(group)}. Everyone speaks for themselves in one or two short sentences, max 28 words, each with a different view, and may react to the one before. A fact is given by the first; the others agree in their own way or add something true. Every line is about what was just asked, never about somebody's own plans or job instead." if others else f"Give one line from {speaker} and one from {partner}: both must speak, each for themselves, with different views." if partner else f"Give one line from {speaker}."))
         ask = f"The person says: {json.dumps(text, ensure_ascii=False)}\nAnswer exactly that, in the first sentence."
     elif mode == "team":
         parts.append(TEAM)

@@ -210,6 +210,12 @@ class TestValidation(unittest.TestCase):
         self.assertEqual([line["who"] for line in out["lines"]], six)
         self.assertEqual(len(mind.think({"mode": "reply", "speaker": "Nikki", "others": six, "text": "hi"}, lambda *a: thought(), "now")["lines"]), 1)
 
+    def test_he_and_she_match_the_page(self):
+        with open("index.html", encoding="utf-8") as f:
+            page = dict(re.findall(r"name: ?'(\w+)'[^}]*?gender: ?'(\w+)'", f.read()))
+        self.assertEqual({n for n, g in page.items() if g == "female"}, mind.SHE)
+        self.assertTrue(mind.describe("Anell").startswith("Anell (he)"))
+
     def test_facts_are_worked_out_before_speaking(self):
         seen = []
         r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")
