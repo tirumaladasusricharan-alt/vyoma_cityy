@@ -21,7 +21,8 @@ VOICES = {
     "Satish": ("en-US-ChristopherNeural", 2, 6), "Swaroop": ("en-SG-WayneNeural", 0, 0), "Hajith": ("en-NZ-MitchellNeural", 0, 0), "Sooraj": ("en-US-AndrewNeural", 4, 6),
     "Chinni": ("en-US-BrianNeural", 6, 8), "Ravi": ("en-IN-PrabhatNeural", -8, -10), "Navadheer": ("en-HK-SamNeural", 0, 0), "Surya": ("en-US-GuyNeural", 7, 6),
     "Mohit": ("en-ZA-LukeNeural", 0, 0), "Mahesh": ("en-US-RogerNeural", -7, -7), "Punith": ("en-US-EricNeural", 8, 5),
-    "Madhav": ("en-US-BrianMultilingualNeural", 8, 28), "Nimmu": ("en-US-AndrewNeural", 8, 28),  # the two boys
+    "Madhav": ("en-US-BrianMultilingualNeural", 8, 28),  # the boy
+    "Nimmu": ("en-US-AnaNeural", 4, -8),
 }
 BACKUP = ("en-US-AvaNeural", "en-US-AndrewNeural")  # a woman's and a man's voice, for when somebody's own voice is out of order
 _WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana")

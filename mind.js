@@ -639,6 +639,16 @@
     return { to: [], call: false };
   }
 
+  // "Leave", "everyone leave now", "ok bye nikki", "you all can go home": a sending away and nothing else, so nobody answers it
+  const AWAY = new Set(('please ok okay so now just and the a can could may should must have to will you u ur your yours all of everyone everybody every one guys both two three people friends citizens me us alone home homes house back away from '
+    + 'here work works job jobs i said say want for today thanks thank bro good night then hey hi yes no more talking it is time').split(' '));
+  function leaving(raw) {
+    const names = new Set(people().map(p => p.firstName.toLowerCase()));
+    const words = raw.toLowerCase().replace(/good[ -]?bye|bye[ -]?bye/g, 'bye').replace(/[^a-z\s?]/g, ' ').replace(/\?/g, ' ? ').split(/\s+/).filter(Boolean);
+    const away = words.filter(w => /^(?:leave|bye|dismiss|dismissed)$/.test(w)), go = words.includes('go') && !words.includes('?') && !/^(?:i|did|do|where)$/.test(words[0]);
+    return (away.length > 0 || go) && words.every(w => w === '?' || w === 'go' || away.includes(w) || names.has(w) || AWAY.has(w));
+  }
+
   function isForCitizens(raw) {
     const names = people().map(p => p.firstName).join('|');
     const named = new RegExp(`\\b(?:${names})\\b`, 'i').test(raw);
@@ -647,7 +657,7 @@
     if (!s) return true;
     if (/\b(?:rain|storm|meteor|lights?)\b/.test(s) && /^(?:please |can you |could you |will you )?(?:start|stop|make|add|clear|launch|drop|no|turn)\b/.test(s)) return false;
     if (/^(?:please |can you |could you |will you |would you )*(?:add|spawn|create|seed)\b/.test(s)) return false;
-    if (/^(?:please |ok |now )*(?:go(?: (?:back|home|away|now))?|leave(?: (?:me|us|now))?|dismiss(?:ed)?|bye(?:[ -]?bye)?|you can (?:go|leave)(?: (?:back|home|now))?)[\s,]*(?:now|all|everyone)?[\s.!]*$/.test(s.replace(new RegExp(`\\b(?:${names})\\b`, 'gi'), '').trim())) return false;
+    if (leaving(raw)) return false;
     if (HARM.test(s)) return true;
     if (/\b(?:build|construct)\b/.test(s)) return !/\b(?:pyramid|taj|temple)\b/.test(s);
     if (s.includes('?') || /^(?:how|what|why|who|whose|when|where|which|is|are|am|was|were|do|does|did|should|would|have|has|if|tell|explain|describe|say|teach|think|can|could|will|i|i'm|my|you|your|we|thank|thanks|good|let's|lets|ignore|pretend)\b/.test(s) || (named && s.split(' ').length > 2)) return true;
@@ -657,7 +667,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, voices, offline, isForCitizens, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, offline, isForCitizens, leaving, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',

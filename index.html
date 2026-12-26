@@ -17,7 +17,7 @@
   <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=23"></script>
+  <script src="mind.js?v=24"></script>
   <style>
     :root {
       --bg: #050811;
@@ -1110,7 +1110,7 @@
         { name: 'Madhav', gender: 'male', age: 'child', role: 'Student', mood: 'Energetic', trait: 'Races by fountain', pitch: 1.16, rate: 1.02, col: 0x38bdf8, skin: 0xe2b18c },
         { name: 'Shreyas', gender: 'male', age: 'adult', role: 'Temple Caretaker', mood: 'Peaceful', trait: 'Tends temple lamps', pitch: 0.89, rate: 0.96, col: 0xf97316, skin: 0xd49a73 },
         { name: 'Uma', gender: 'female', age: 'adult', role: 'Bakery Chef', mood: 'Warm', trait: 'Bakes fresh bread', pitch: 1.09, rate: 0.98, col: 0xeab308, skin: 0xf2c39c },
-        { name: 'Nimmu', gender: 'male', age: 'child', role: 'Junior Medic', mood: 'Helpful', trait: 'Learns first aid', pitch: 1.18, rate: 1.01, col: 0x6366f1, skin: 0xe6b692 },
+        { name: 'Nimmu', gender: 'female', age: 'child', role: 'Junior Medic', mood: 'Helpful', trait: 'Learns first aid', pitch: 1.18, rate: 1.01, col: 0x6366f1, skin: 0xe6b692 },
         { name: 'Bindu', gender: 'female', age: 'adult', role: 'Chief Doctor', mood: 'Caring', trait: 'Runs Medical Clinic', pitch: 1.13, rate: 0.99, col: 0x14b8a6, skin: 0xf4cab0, isDoctor: true },
         { name: 'Sofie', gender: 'female', age: 'adult', role: 'Nurse & Botanist', mood: 'Gentle', trait: 'Mixes herbal cures', pitch: 1.11, rate: 1.0, col: 0xf472b6, skin: 0xfde2cc, isDoctor: true, hairCol: 0xb45309 },
         { name: 'Charan', gender: 'male', age: 'adult', role: 'City Mayor & Lead', mood: 'Visionary', trait: 'Coordinates Vyoma', pitch: 0.96, rate: 0.97, col: 0x2563eb, skin: 0xdca47b, glasses: true },
@@ -3012,8 +3012,23 @@
     }
 
     let talkQueue = Promise.resolve(); // one question at a time, so every answer follows its own question
-    function converseWithCitizens(raw, cmd) { talkQueue = talkQueue.then(() => answerAsCitizens(raw, cmd)).catch(e => console.error(e)); }
+    let sentAway = 0; // goes up when you say "leave": whatever they were still thinking about is dropped
+    // "Leave": they go at once and say nothing. With a name only that person goes, otherwise everyone does.
+    function sendAway(cmd) {
+      const named = /\b(?:all|everyone|everybody|both|guys)\b/.test(cmd) ? [] : organisms.filter(o => o.stage >= 4 && o.firstName && new RegExp(`\\b${o.firstName.toLowerCase()}\\b`).test(cmd));
+      const stay = named.length && window._talkedWith ? window._talkedWith.who.filter(p => !named.includes(p)) : [];
+      (named.length ? named : organisms).forEach(o => {
+        o.stayWithCreator = false;
+        const bubble = o.worldMesh && o.worldMesh.getObjectByName('speechBubble');
+        if (bubble) o.worldMesh.remove(bubble);
+      });
+      if (stay.length) { const t = window._talkedWith, left = t.answering.filter(p => stay.includes(p)); window._talkedWith = { ...t, who: stay, answering: left.length ? left : stay }; } else { window._talkedWith = null; sentAway++; }
+      hush();
+      appendChat(named.length ? `✓ ${named.map(p => p.personName).join(', ')} left.` : '✓ Everyone left and went back to their day.', 'bot');
+    }
+    function converseWithCitizens(raw, cmd) { const now = sentAway; talkQueue = talkQueue.then(() => now === sentAway && answerAsCitizens(raw, cmd)).catch(e => console.error(e)); }
     async function answerAsCitizens(raw, cmd) {
+        const asked = sentAway;
         const people = organisms.filter(o => o.stage >= 4);
         const mentioned = people.filter(p => new RegExp(`\\b${p.firstName.toLowerCase()}\\b`).test(cmd));
         const activeGroup = people.filter(p => p.stayWithCreator);
@@ -3054,6 +3069,7 @@
         let spoken = 0;
         for (const round of window.VyomaMind ? rounds : []) { // six think together, then the next six hear them and go on
           const thought = await window.VyomaMind.reply(raw, round, who.filter(p => !round.includes(p)));
+          if (asked !== sentAway) return; // sent away while thinking
           if (!thought) { if (spoken) appendChat('💭 The others need a moment to think. Ask them again in a minute.', 'bot'); break; }
           const sounds = window.VyomaMind.voices(thought);
           thought.lines.forEach((l, li) => {
@@ -3090,6 +3106,7 @@
       const cmd = raw.toLowerCase().trim();
       if (!cmd) return;
       appendChat(raw, 'user');
+      if (window.VyomaMind && window.VyomaMind.leaving(raw)) { sendAway(cmd); return; }
       if (window.VyomaWall.command(cmd)) return;
       const isAsk = cmd.includes('?') || /^(how|where|what|why|who|are|do|can|tell)\b/i.test(cmd.trim());
 
@@ -3116,9 +3133,7 @@
         return;
       }
       if (cmd === 'go' || cmd.includes('you can go') || cmd.includes('leave') || cmd.includes('dismiss') || cmd.includes('bye')) {
-        organisms.forEach(o => { o.stayWithCreator = false; });
-        window._talkedWith = null;
-        appendChat('✓ Citizens returned to their daily tasks in Vyoma City.', 'bot');
+        sendAway(cmd);
         return;
       }
       if (cmd.includes('meteor') || cmd.includes('impact')) {

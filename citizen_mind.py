@@ -85,7 +85,7 @@ LIVES = {
     "Madhav": ("is eleven, broke his arm racing round the fountain last year, wants to be a pilot like Jaswanth", "a child: fast, boastful, jumps between topics"),
     "Shreyas": ("was an angry young man until the old caretaker gave him a broom and patience, misses that old teacher", "quiet, kind, quietly funny"),
     "Uma": ("bakes her grandmother's cardamom bread from memory because the recipe was lost, up at four every day, bad knees", "warm, feeds everyone, complains about her knees"),
-    "Nimmu": ("is twelve, fainted the first time he saw blood and is proud he came back the next day", "a child: earnest, wants to get it right"),
+    "Nimmu": ("is twelve, fainted the first time she saw blood and is proud she came back the next day", "a child: earnest, wants to get it right"),
     "Bindu": ("lost a patient in her first year and still thinks about him, forgets to eat lunch, Anell brings her food", "direct, caring, tired but kind"),
     "Sofie": ("came from a cold mountain village with one suitcase of seeds, writes letters to her sister", "soft, a little shy, notices feelings"),
     "Charan": ("shares his first name with the creator and gets teased about it, used to fix radios, worries he lets people down as mayor", "steady, asks for opinions, self-critical"),
@@ -474,7 +474,7 @@ SPARKS = (
 )
 
 
-SHE = {"Nikki", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
+SHE = {"Nikki", "Nimmu", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
        "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa"}  # as in the CITIZENS list of index.html; everyone else is "he"
 
 
