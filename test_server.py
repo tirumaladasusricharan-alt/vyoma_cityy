@@ -429,8 +429,8 @@ class TestSandboxOverHttp(unittest.TestCase):
 
     def test_mind_endpoint_is_rate_limited(self):
         body = json.dumps({"mode": "reply", "speaker": "Nikki", "text": "hurt the dogs"})
-        codes = [self.call("POST", "/api/mind", body)[0] for _ in range(22)]
-        self.assertEqual(codes, [200] * 20 + [429] * 2)
+        codes = [self.call("POST", "/api/mind", body)[0] for _ in range(32)]
+        self.assertEqual(codes, [200] * 30 + [429] * 2)
 
     def test_visitor_talk_is_not_listed(self):
         DIALOGUE_LOG.clear()

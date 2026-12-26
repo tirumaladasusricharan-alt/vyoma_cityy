@@ -17,7 +17,7 @@
   <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=22"></script>
+  <script src="mind.js?v=23"></script>
   <style>
     :root {
       --bg: #050811;
@@ -3058,7 +3058,7 @@
           const sounds = window.VyomaMind.voices(thought);
           thought.lines.forEach((l, li) => {
             const p = people.find(p => p.personName === l.who); if (p) p.spokeAt = performance.now();
-            speakAsHuman(`${l.who}: ${l.text}`, p, spoken > 0, sounds.then(s => s[li])); spoken++;
+            speakAsHuman(`${l.who}: ${l.text}`, p, spoken > 0, sounds[li]); spoken++;
           });
           if (thought.built.length) appendChat(`🏗️ ${round[0].personName} started building: ${thought.built.join(', ')}. Tap "City Builds" to see it.`, 'bot');
         }

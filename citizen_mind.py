@@ -776,7 +776,7 @@ class Limits:
     """Sliding-window counters per visitor and for the whole server."""
 
     RULES = {  # group: ((window seconds, per visitor, whole server), ...)
-        "reply": ((60, 20, 48), (86_400, 500, 1600)),  # each answer is two requests, the words and then the voice; _AI_ANSWERS caps the AI itself
+        "reply": ((60, 30, 72), (86_400, 750, 2400)),  # each answer is up to three requests, the words and then the voices; _AI_ANSWERS caps the AI itself
         "ambient": ((60, 4, 10), (86_400, 200, 450)),
     }
 

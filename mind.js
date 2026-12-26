@@ -552,16 +552,21 @@
     return { lines, raw: d.lines, built, audio: typeof d.audio_b64 === 'string' ? d.audio_b64 : null };
   }
 
-  // The words are shown at once; their natural voices follow a moment later, one for each line (null where there is none)
-  async function voices(thought) {
-    if (thought.audio) return [thought.audio];
+  // The words are shown at once; their natural voices follow. One promise for each line (null where there is no voice):
+  // the first speaker's is fetched alone so the talk starts soon, the others' while that one is speaking
+  function voices(thought) {
+    if (thought.audio) return [Promise.resolve(thought.audio)];
     const said = thought.raw.map(l => ({ who: l.who, text: l.text }));
     if (said.length !== thought.lines.length) return [];
-    try {
-      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ mode: 'reply', speaker: said[0].who, voices: said }) });
-      const d = res.ok ? await res.json() : null;
-      return d && Array.isArray(d.voices) ? d.voices : [];
-    } catch (_) { return []; }
+    const get = async (part, wait) => {
+      try {
+        const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(wait), body: JSON.stringify({ mode: 'reply', speaker: part[0].who, voices: part }) });
+        const d = res.ok ? await res.json() : null;
+        return d && Array.isArray(d.voices) ? d.voices : [];
+      } catch (_) { return []; }
+    };
+    const first = get(said.slice(0, 1), 15000), rest = said.length > 1 ? get(said.slice(1), 30000) : null;
+    return said.map((_, i) => i ? rest.then(v => v[i - 1] || null) : first.then(v => v[0] || null));
   }
 
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.

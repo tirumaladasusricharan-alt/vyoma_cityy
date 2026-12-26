@@ -25,9 +25,10 @@ VOICES = {
 }
 BACKUP = ("en-US-AvaNeural", "en-US-AndrewNeural")  # a woman's and a man's voice, for when somebody's own voice is out of order
 _WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana")
-_pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="voice")
+_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="voice")
 _made: "OrderedDict[str, Future]" = OrderedDict()
 _lock = threading.Lock()
+_pool.submit(__import__, "edge_tts")  # slow to load on a small server, so not only when the first person speaks
 
 
 def spoken(text: str) -> str:
@@ -83,7 +84,7 @@ def collect(lines) -> list:
     out = []
     for job in jobs:
         try:
-            out.append(job.result(timeout=13) if job else None)
+            out.append(job.result(timeout=27) if job else None)
         except Exception:
             out.append(None)
     return out
