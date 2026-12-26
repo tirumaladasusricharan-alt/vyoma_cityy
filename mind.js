@@ -534,7 +534,7 @@
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
-    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), others: others.map(p => p.personName), state: { ...state(who, partner), beside: beside.map(p => p.personName).slice(0, 12) } };
+    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), aloud: true, others: others.map(p => p.personName), state: { ...state(who, partner), beside: beside.map(p => p.personName).slice(0, 12) } };
     talk = talk.filter(l => performance.now() - l.at < 600000).slice(-6);
     if ((partner || beside.length) && talk.length) body.state.history = talk.map(l => l.text);
     let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
@@ -549,7 +549,19 @@
     [`Person: ${plain(raw, 200)}`, ...lines.map(l => `${l.who}: ${l.text.slice(0, 210)}`)].forEach(text => talk.push({ at: performance.now(), text }));
     const built = act(who, d);
     save();
-    return { lines, built, audio: typeof d.audio_b64 === 'string' ? d.audio_b64 : null };
+    return { lines, raw: d.lines, built, audio: typeof d.audio_b64 === 'string' ? d.audio_b64 : null };
+  }
+
+  // The words are shown at once; their natural voices follow a moment later, one for each line (null where there is none)
+  async function voices(thought) {
+    if (thought.audio) return [thought.audio];
+    const said = thought.raw.map(l => ({ who: l.who, text: l.text }));
+    if (said.length !== thought.lines.length) return [];
+    try {
+      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(15000), body: JSON.stringify({ mode: 'reply', speaker: said[0].who, voices: said }) });
+      const d = res.ok ? await res.json() : null;
+      return d && Array.isArray(d.voices) ? d.voices : [];
+    } catch (_) { return []; }
   }
 
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.
@@ -640,7 +652,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, offline, isForCitizens, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, offline, isForCitizens, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',

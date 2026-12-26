@@ -15,6 +15,8 @@ import re
 import threading
 import time
 from fractions import Fraction
+
+import citizen_voice
 from collections import deque
 
 # name: (job, mood, habit). Kept on the server so a caller cannot invent a citizen or rewrite one.
@@ -674,6 +676,26 @@ def same_answer(new: str, old: str) -> bool:
     return new == old or (min(len(new), len(old)) > 40 and difflib.SequenceMatcher(None, new, old).ratio() > 0.8)
 
 
+class _Cap:
+    """The AI answers at most this many questions, whoever asks: the free quota is one for everybody."""
+
+    def __init__(self, *rules):
+        self.rules, self.used, self.lock = rules, deque(), threading.Lock()
+
+    def allow(self) -> bool:
+        now = time.time()
+        with self.lock:
+            while self.used and self.used[0] < now - 86_400:
+                self.used.popleft()
+            if any(sum(t > now - window for t in self.used) >= most for window, most in self.rules):
+                return False
+            self.used.append(now)
+            return True
+
+
+_AI_ANSWERS = _Cap((60, 24), (86_400, 800))
+
+
 def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     mode = payload.get("mode")
@@ -688,6 +710,10 @@ def think(payload: dict, ask_model, now: str) -> dict:
     others = tuple(dict.fromkeys(n for n in extra[:4] if isinstance(n, str) and n in CITIZENS and n not in (speaker, partner)))
     group = [n for n in (speaker, partner, *others) if n]
     text = clean(payload.get("text"), MAX_TEXT)
+    if mode == "reply" and "voices" in payload:  # the page fetches the sound of what was just said
+        return {"source": "none", "good": True, "lines": [], "voices": citizen_voice.collect(payload["voices"])}
+    if mode == "reply" and not _AI_ANSWERS.allow():
+        return {"source": "none", "good": True, "lines": [], "think": "", "goal": "", "task": "", "actions": []}
     if mode == "reply" and not text:
         raise ValueError("nothing was said")
     if mode == "talk" and not partner:
@@ -733,6 +759,8 @@ def think(payload: dict, ask_model, now: str) -> dict:
         if mode == "talk" and len({line["who"] for line in result["lines"]}) == 1:  # the model forgot to name the friend
             for i, line in enumerate(result["lines"]):
                 line["who"] = partner if i % 2 else speaker
+        if mode == "reply" and payload.get("aloud") is True:
+            citizen_voice.prepare(result["lines"])
         return {"source": "ai", **result}
     if distress:
         return {"source": "rule", "good": True, "lines": [{"who": speaker, "text": CARING}], "think": "", "goal": "", "task": "", "actions": []}
@@ -748,7 +776,7 @@ class Limits:
     """Sliding-window counters per visitor and for the whole server."""
 
     RULES = {  # group: ((window seconds, per visitor, whole server), ...)
-        "reply": ((60, 10, 24), (86_400, 250, 800)),
+        "reply": ((60, 20, 48), (86_400, 500, 1600)),  # each answer is two requests, the words and then the voice; _AI_ANSWERS caps the AI itself
         "ambient": ((60, 4, 10), (86_400, 200, 450)),
     }
 

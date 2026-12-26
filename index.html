@@ -17,7 +17,7 @@
   <script src="growth.js?v=2"></script>
   <script src="graphics.js?v=17"></script>
   <script src="rooms.js?v=4"></script>
-  <script src="mind.js?v=21"></script>
+  <script src="mind.js?v=22"></script>
   <style>
     :root {
       --bg: #050811;
@@ -2861,44 +2861,68 @@
     let isListening = false;
     let rec = null;
 
-    function speakAsHuman(text, speakerObj = null, queue = false, audioB64 = null) {
+    // Natural voices come from the server as sound. They are played one after another, brought to the same clear loudness.
+    let audioCtx = null, loud = null, voiceLine = Promise.resolve(), voiceTurn = 0, playing = null;
+    function voiceOut() {
+      if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); return; }
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      loud = audioCtx.createDynamicsCompressor(); // catches the peaks, so louder never crackles
+      loud.threshold.value = -9; loud.knee.value = 6; loud.ratio.value = 12; loud.attack.value = 0.002; loud.release.value = 0.15;
+      const last = audioCtx.createGain(); last.gain.value = 0.98; loud.connect(last); last.connect(audioCtx.destination);
+    }
+    function hush() {
+      voiceTurn++; voiceLine = Promise.resolve();
+      if (playing) { try { playing.stop(); } catch (_) {} playing = null; }
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+    function loudness(buf) { // how much to raise this voice: aim at a strong speaking level
+      const d = buf.getChannelData(0); let sum = 0, n = 0;
+      for (let i = 0; i < d.length; i += 4) if (Math.abs(d[i]) > 0.01) { sum += d[i] * d[i]; n++; }
+      return n ? Math.min(6, Math.max(1, 0.3 / Math.sqrt(sum / n))) : 1;
+    }
+    async function playSound(b64) {
+      voiceOut();
+      const buf = await audioCtx.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer);
+      const src = audioCtx.createBufferSource(), up = audioCtx.createGain();
+      src.buffer = buf; up.gain.value = loudness(buf); src.connect(up); up.connect(loud);
+      const d = buf.getChannelData(0); let end = d.length - 1;
+      while (end > 0 && Math.abs(d[end]) < 0.01) end--; // the silence after the last word would leave long gaps in a group
+      const secs = Math.min(buf.duration, end / buf.sampleRate + 0.2);
+      playing = src;
+      await new Promise(done => { src.onended = done; src.start(0, 0, secs); setTimeout(done, secs * 1000 + 1500); });
+      if (playing === src) playing = null;
+    }
+    const isMan = v => /\b(?:male|man|andrew|brian|guy|ryan|christopher|eric|roger|steffan|daniel|alex|george|mark|david|james|thomas|william|prabhat|ravi|rishi|fred|aaron|arthur|liam|connor)(?:multilingual)?\b/i.test(v.name);
+    const isWoman = v => /\b(?:female|woman|aria|jenny|ava|emma|sonia|libby|michelle|samantha|hazel|zira|susan|neerja|heera|natasha|karen|moira|tessa|veena|victoria|catherine|linda|clara)(?:multilingual)?\b/i.test(v.name) || v.name === 'Google US English';
+    // The browser's own voice, for when the server has none: a man's for men, a woman's for women
+    function speakPlain(text, p) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(text.replace(/^[A-Za-z]+:\s*/, ''));
+      u.volume = 1.0;
+      if (p) {
+        const right = (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices()).filter(v => /^en/i.test(v.lang) && (p.gender === 'female' ? isWoman(v) && !isMan(v) : isMan(v) && !isWoman(v)));
+        const match = right.find(v => /natural|neural/i.test(v.name)) || right.find(v => /online|google/i.test(v.name)) || right[0];
+        if (match) u.voice = match;
+        u.pitch = match ? 1.0 : (p.gender === 'female' ? 1.15 : 0.8);
+        u.rate = p.rate || 0.98;
+      }
+      window.speechSynthesis.speak(u);
+    }
+    // sound: a promise of base64 mp3, or null when this line has no natural voice
+    function speakAsHuman(text, speakerObj = null, queue = false, sound = null) {
       appendChat(`🧑 ${text}`, 'bot');
-      if (speakerObj) {
-        showSpeechBubble(speakerObj, text);
-      }
-      if (audioB64) {
-        if (isListening && rec) { try { rec.stop(); } catch (_) {} }
-        if (!queue && 'speechSynthesis' in window) window.speechSynthesis.cancel();
-        const snd = new Audio('data:audio/mp3;base64,' + audioB64);
-        snd.volume = 1.0;
-        snd.play().catch(() => {});
-        return;
-      }
-      if ('speechSynthesis' in window) {
-        if (isListening && rec) {
-          try { rec.stop(); } catch (_) {}
-        }
-        if (!queue) window.speechSynthesis.cancel();
-        window.speechSynthesis.resume();
-        const spoken = text.replace(/^[A-Za-z]+:\s*/, '');
-        const u = new SpeechSynthesisUtterance(spoken);
-        u.volume = 1.0;
-        const voices = cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices();
-        if (speakerObj) {
-          const isFem = speakerObj.gender === 'female';
-          const naturalRe = /natural|online|neural|google/i;
-          const femRe = /aria|jenny|ava|emma|sonia|libby|samantha|hazel|zira|susan|female|woman/i;
-          const maleRe = /andrew|brian|guy|ryan|christopher|eric|roger|daniel|alex|george|mark|david|male|man/i;
-          const neuralMatch = voices.find(v => naturalRe.test(v.name) && (isFem ? femRe.test(v.name) : maleRe.test(v.name)))
-            || voices.find(v => naturalRe.test(v.name) && /en/i.test(v.lang));
-          const fallbackMatch = voices.find(v => isFem ? femRe.test(v.name) : maleRe.test(v.name));
-          const match = neuralMatch || fallbackMatch;
-          if (match) u.voice = match;
-          u.pitch = neuralMatch ? 1.0 : (isFem ? 1.04 : 0.98);
-          u.rate = speakerObj.rate || 0.98;
-        }
-        window.speechSynthesis.speak(u);
-      }
+      if (speakerObj) showSpeechBubble(speakerObj, text);
+      if (isListening && rec) { try { rec.stop(); } catch (_) {} }
+      if (!queue) hush();
+      const turn = voiceTurn;
+      voiceLine = voiceLine.then(async () => {
+        const b64 = sound && await Promise.race([sound, new Promise(r => setTimeout(r, 15000, null))]);
+        if (turn !== voiceTurn) return; // a newer question was asked meanwhile
+        if (!b64) return speakPlain(text, speakerObj);
+        if (queue && speakerObj) showSpeechBubble(speakerObj, text);
+        try { await playSound(b64); } catch (_) { if (turn === voiceTurn) speakPlain(text, speakerObj); }
+      });
     }
 
     let awaitingSpeciesTraits = false;
@@ -3031,9 +3055,10 @@
         for (const round of window.VyomaMind ? rounds : []) { // six think together, then the next six hear them and go on
           const thought = await window.VyomaMind.reply(raw, round, who.filter(p => !round.includes(p)));
           if (!thought) { if (spoken) appendChat('💭 The others need a moment to think. Ask them again in a minute.', 'bot'); break; }
-          thought.lines.forEach(l => {
+          const sounds = window.VyomaMind.voices(thought);
+          thought.lines.forEach((l, li) => {
             const p = people.find(p => p.personName === l.who); if (p) p.spokeAt = performance.now();
-            speakAsHuman(`${l.who}: ${l.text}`, p, spoken > 0, spoken === 0 ? thought.audio : null); spoken++;
+            speakAsHuman(`${l.who}: ${l.text}`, p, spoken > 0, sounds.then(s => s[li])); spoken++;
           });
           if (thought.built.length) appendChat(`🏗️ ${round[0].personName} started building: ${thought.built.join(', ')}. Tap "City Builds" to see it.`, 'bot');
         }
@@ -3202,7 +3227,7 @@
           flushVoice();
           return;
         }
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        hush();
         voiceBuffer = '';
         isListening = true;
         bv.classList.add('listening');

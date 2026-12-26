@@ -8,6 +8,8 @@ from http.server import ThreadingHTTPServer
 from unittest import mock
 
 import citizen_mind as mind
+
+mind._AI_ANSWERS.rules = ()  # the tests ask far more in a minute than people do
 import vyoma_server
 from vyoma_server import DIALOGUE_LOG, VyomaHandler, generate_dialogue
 
@@ -216,6 +218,21 @@ class TestValidation(unittest.TestCase):
         self.assertEqual({n for n, g in page.items() if g == "female"}, mind.SHE)
         self.assertTrue(mind.describe("Anell").startswith("Anell (he)"))
 
+    def test_everyone_has_a_voice_of_their_own(self):
+        import citizen_voice
+        self.assertEqual(set(citizen_voice.VOICES), set(mind.CITIZENS))
+        self.assertEqual(len(set(citizen_voice.VOICES.values())), len(mind.CITIZENS))
+        self.assertEqual({n for n, v in citizen_voice.VOICES.items() if citizen_voice._WOMEN.search(v[0])}, mind.SHE)
+        self.assertEqual(citizen_voice.spoken("Hi \U0001f600 *smiles* there\u2014friend, 5% off!"), "Hi there, friend, 5% off!")
+        real, citizen_voice.make = citizen_voice.make, lambda who, text: f"{who}!"
+        try:
+            line = {"who": "Nikki", "text": "Morning."}
+            mind.think({"mode": "reply", "speaker": "Nikki", "text": "hi", "aloud": True}, lambda *a: thought(lines=[line]), "now")
+            ask = {"mode": "reply", "speaker": "Nikki", "voices": [line, {"who": "Nikki", "text": "never said"}, 7]}
+            self.assertEqual(mind.think(ask, None, "now")["voices"], ["Nikki!", None, None])
+        finally:
+            citizen_voice.make = real
+
     def test_facts_are_worked_out_before_speaking(self):
         seen = []
         r = mind.think({"mode": "reply", "speaker": "Keerthi", "text": "days in a leap year?"}, lambda s, u, m: seen.append(s) or json.dumps({"fact": "365 + 1 = 366", "good": True, "lines": [{"who": "Keerthi", "text": "366 days."}]}), "now")
@@ -412,8 +429,8 @@ class TestSandboxOverHttp(unittest.TestCase):
 
     def test_mind_endpoint_is_rate_limited(self):
         body = json.dumps({"mode": "reply", "speaker": "Nikki", "text": "hurt the dogs"})
-        codes = [self.call("POST", "/api/mind", body)[0] for _ in range(12)]
-        self.assertEqual(codes, [200] * 10 + [429] * 2)
+        codes = [self.call("POST", "/api/mind", body)[0] for _ in range(22)]
+        self.assertEqual(codes, [200] * 20 + [429] * 2)
 
     def test_visitor_talk_is_not_listed(self):
         DIALOGUE_LOG.clear()
