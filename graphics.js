@@ -961,7 +961,7 @@
     chunks.forEach((b, k) => addMesh(b, matCity, k !== 'roads', 'vyCity'));
     trimMeshes.length = 0; trims.forEach((b, g) => { const m = addMesh(b, matCity, true, 'vyTrim'); if (m) { m.geometry.computeBoundingBox(); m.userData.at = g.position; trimMeshes.push(m); } });
     addMesh(paint, matPaint, false, 'vyPaint');
-    addMesh(water, new THREE.MeshStandardMaterial({ color: 0x1c5a66, roughness: 0.06, metalness: 0.15 }), false, 'vyPool');
+    addMesh(water, window.VyomaSea.pool(new THREE.MeshStandardMaterial({ color: 0x1c5a66, roughness: 0.06, metalness: 0.15 }), jets), false, 'vyPool');
 
     // All building signs share one atlas, so ~90 boards draw in a single call
     if (signs.length) {
@@ -993,7 +993,7 @@
       const w = Math.max(2.1, b.roamR / 0.22), d = b.baseOz / 0.14;
       rect(lampData, 3, b.bx, b.bz, w, d, 255); rect(maskData, 0, b.bx, b.bz, w + 0.25, d + 0.25, 255); rect(maskData, 0, b.bx, b.bz + d / 2 + 0.3, 1.2, 0.6, 255);
       const name = String(b.building || '');
-      const tint = /SALON/i.test(name) ? [.62, .22, .42] : /MALL|TECH|CLINIC/i.test(name) ? [.36, .46, .58] : [.46, .35, .22];
+      const tint = /SALON/i.test(name) ? [.62, .22, .42] : /MALL|TECH|CLINIC|HOSPITAL/i.test(name) ? [.36, .46, .58] : [.46, .35, .22];
       splat(lampData, b.bx, b.bz + d / 2 + 0.7, 2.6, tint);
     });
     localLifeGroup.children.forEach((g) => { const r = g.userData.room; if (r) { rect(lampData, 3, g.position.x, g.position.z, r, r, 255); rect(maskData, 0, g.position.x, g.position.z, r + .5, r + .5, 255); splat(lampData, g.position.x, g.position.z + r / 2 + .7, 2.6, [.46, .35, .22]); } });
@@ -1027,20 +1027,7 @@
   }
   function buildSpray(jets) {
     if (!jets.length) return;
-    const p = [], r = [];
-    jets.forEach(j => { for (let i = 0; i < 340; i++) { p.push(j[0], j[1] - 0.3, j[2]); r.push(rnd(), rnd(), rnd()); } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aRnd', new THREE.Float32BufferAttribute(r, 3));
-    spray = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: U, transparent: true, depthWrite: false,
-      vertexShader: `${GLSL_UNIFORMS} attribute vec3 aRnd; varying float vA; void main() {
-        float t = fract(vyHor.w * 0.85 + aRnd.x), T = t * 0.95, a = aRnd.y * 6.2831;
-        vec3 p = position + vec3(cos(a), 0.0, sin(a)) * (0.10 + 0.72 * aRnd.z) * T + vec3(0.0, 2.35 * T - 3.1 * T * T, 0.0);
-        vA = (1.0 - t * 0.6); vec4 mv = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
-        gl_PointSize = clamp(vyCam.w * (0.060 + 0.055 * aRnd.x) / -mv.z, 2.0, 90.0); }`,
-      fragmentShader: `${GLSL_UNIFORMS} varying float vA; void main() { vec2 q = (gl_PointCoord - 0.5) * vec2(5.5, 2.0); float d = length(q); if (d > 1.0) discard;
-        gl_FragColor = vec4(vyHor.rgb * 0.9 + vyGlow.rgb * vySun.w * 0.16 + vec3(0.22, 0.17, 0.11) * vyEnv.w, (1.0 - d) * 0.24 * vA); }`
-    }));
-    spray.frustumCulled = false; localLifeGroup.add(spray); seen.add(spray);
+    jets.forEach(j => seen.add(window.VyomaSea.jet(U, GLSL_UNIFORMS, localLifeGroup, j[0], j[1] - 0.3, j[2])));
   }
   function buildGrass() {
     const N = 9000, T = 22, p = [], nrm = [], col = [], off = [];
@@ -1340,7 +1327,7 @@
 
   function dressWorld() {
     surfTerrain.material = terrainMaterial(); surfTerrain.receiveShadow = true;
-    surfWater.material = waterMaterial();
+    surfWater.material = waterMaterial(); window.VyomaSea.build(U, GLSL_UNIFORMS, waterMaterial); window.VyomaSea.spring = (g, x, y, z, s) => window.VyomaSea.jet(U, GLSL_UNIFORMS, g, x, y, z, s);
     marineParticles.visible = false; // sits under opaque ground, never on screen
     if (window._gCloudInst) window._gCloudInst.visible = false; // replaced by the cloud layer in the sky
     const soft = radialTexture();
@@ -1556,7 +1543,7 @@
       if (next) building = folk.detail(next);
     }
     people.forEach((r) => {
-      const close = r.face && near(r.g, G.level > 2 ? 4.5 : 7), cast = near(r.g, 24), sit = r.g.userData.sitting; r.hi.forEach(m => { m.visible = close; m.castShadow = cast && !m.userData.light; }); r.lo.forEach(m => { m.visible = !close; m.castShadow = cast; });
+      const close = r.face && near(r.g, G.level > 2 ? 4.5 : 7), cast = near(r.g, 24), sit = r.g.userData.sitting || (r.g.userData.chair && r.g.userData.job); r.hi.forEach(m => { m.visible = close; m.castShadow = cast && !m.userData.light; }); r.lo.forEach(m => { m.visible = !close; m.castShadow = cast; });
       if (r.cloth && sit) r.cloth.forEach(m => { m.visible = false; }); if (r.skirt) r.skirt.castShadow = cast;
     });
     let budget = 1; // at most one new close-up body per update

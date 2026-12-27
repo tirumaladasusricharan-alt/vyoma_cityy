@@ -263,7 +263,7 @@ def check_build(raw: dict) -> dict | None:
         "color": pick(raw.get("color"), COLORS, "cream"),
         "accent": pick(raw.get("accent"), COLORS, "slate"),
         "district": pick(raw.get("district"), DISTRICTS, "center"),
-        "floors": max(1, min(8, floors)),
+        "floors": max(1, min(16, floors)),
         "features": list(dict.fromkeys(f for f in features[:10] if isinstance(f, str) and f in FEATURES))[:3],
     }
 
@@ -430,8 +430,9 @@ ACTIONS = (
 )
 BUILD = (
     '{"do":"build","what":"any kind of building you like, 1-3 words","name":"its name, max 4 words","why":"short reason",'
-    f'"shape":"{"|".join(SHAPES)}","roof":"{"|".join(ROOFS)}","size":"{"|".join(SIZES)}","floors":1-8,'
+    f'"shape":"{"|".join(SHAPES)}","roof":"{"|".join(ROOFS)}","size":"{"|".join(SIZES)}","floors":3-16,'
     f'"color":"{"|".join(COLORS)}","accent":same colours,"features":up to 3 of [{", ".join(FEATURES)}],"district":"{"|".join(DISTRICTS)}"}}\n'
+    "Build big: towers, halls, hospitals, schools, markets and other landmarks of many floors that serve the whole city, never huts, kiosks or stalls. "
     "Buildings go on free ground only and nothing existing is ever removed. Never say you are building something unless you include the build action.\n"
 )
 FOUND = (

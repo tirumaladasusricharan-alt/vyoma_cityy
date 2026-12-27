@@ -64,7 +64,7 @@ class TestValidation(unittest.TestCase):
         self.assertLessEqual(len(a["what"]), 28)
         self.assertLessEqual(len(a["name"]), 28)
         self.assertNotIn("<", a["what"])
-        self.assertEqual((a["floors"], a["shape"], a["color"], a["features"], a["district"]), (8, "house", "cream", ["trees"], "center"))
+        self.assertEqual((a["floors"], a["shape"], a["color"], a["features"], a["district"]), (16, "house", "cream", ["trees"], "center"))
         self.assertNotIn("x", a)
         self.assertNotIn("code", a)
         self.assertEqual(run('{"lines":[{"who":"Nikki","text":"ok"}],"actions":[{"do":"build","what":"hut","floors":Infinity}]}')["actions"][0]["floors"], 1)

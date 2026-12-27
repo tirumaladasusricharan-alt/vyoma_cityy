@@ -10,7 +10,7 @@
   const GAP = 150000, GAP_IDLE = 600000, GAP_OFF = 180000;  // time between their own thoughts (each one uses up some of the free AI allowance that people's questions need)
   const STORE = 'vyomaMind1';
   const PLACES = {
-    cafe: [-4.6, -2.4, 'the Café'], clinic: [5.6, -9.6, 'the Clinic'], salon: [-4.6, -9.6, 'the Salon'], temple: [0, -13.2, 'the Temple'],
+    cafe: [-4.6, -2.4, 'the Café'], clinic: [5.2, -9.7, 'the Hospital'], salon: [-4.6, -9.6, 'the Salon'], temple: [0, -13.2, 'the Temple'],
     tower: [-5, -14.2, 'the Tower Lobby'], park: [5.2, 1.9, 'the Park'], plaza: [2.4, -1.2, 'the Plaza'], construction: [9.5, 2.2, 'the Construction Site'],
     farm: [-19.3, 44.2, 'the Farm'], mall: [-30.6, -52.6, 'the Grand Mall'], casino: [19.2, -51.7, 'the Casino'], theatre: [-19.2, -51.5, 'the Theatre']
   };
@@ -132,7 +132,7 @@
     cityAnimals.forEach(a => moving.add(a.mesh));
     const box = new THREE.Box3();
     localLifeGroup.children.forEach((c) => {
-      if (known.has(c) || moving.has(c)) return;
+      if (known.has(c) || moving.has(c) || c.userData.yard) return;
       known.add(c);
       if (c.isInstancedMesh || c.isPoints || (!first && !c.isGroup)) return; // later plain meshes are the graphics layer's copies
       c.updateMatrixWorld(true); box.setFromObject(c);
@@ -171,23 +171,30 @@
     const name = plain(p.name, 28).replace(/[^\p{L}\p{N} '&-]/gu, ''), what = plain(p.what, 28).replace(/[^\p{L}\p{N} '&-]/gu, '');
     if (!name || !what || HARM.test(name + ' ' + what)) return null;
     return {
-      name, what, why: plain(p.why, 140), shape: oneOf(p.shape, SHAPES, 'house'), roof: oneOf(p.roof, ROOFS, 'flat'), size: oneOf(p.size, ['small', 'medium', 'large'], 'medium'),
+      name, what, why: plain(p.why, 140), shape: oneOf(p.shape, SHAPES, 'house'), roof: oneOf(p.roof, ROOFS, 'flat'), size: oneOf(p.size, ['small', 'medium', 'large', 'grand', 'landmark'], 'medium'),
       color: oneOf(p.color, Object.keys(COLORS), 'cream'), accent: oneOf(p.accent, Object.keys(COLORS), 'slate'), district: oneOf(p.district, Object.keys(DISTRICTS), 'center'),
-      floors: Math.max(1, Math.min(8, Math.round(Number(p.floors)) || 1)), features: list(p.features).filter(f => FEATURES.includes(f)).slice(0, 3)
+      floors: Math.max(1, Math.min(16, Math.round(Number(p.floors)) || 1)), features: list(p.features).filter(f => FEATURES.includes(f)).slice(0, 3)
     };
   }
   const titled = (p) => p.name.toLowerCase().includes(p.what.toLowerCase()) ? p.name : `${p.name} (${p.what})`;
-  const halfOf = (p) => ({ small: 1.15, medium: 1.45, large: 1.85 })[p.size] + 0.3; // half a plot, with its garden strip
+  const halfOf = (p) => ({ small: 1.15, medium: 1.45, large: 1.85, grand: 2.6, landmark: 3.3 })[p.size] + 0.3; // half a plot, with its garden strip
+  const isBig = (p) => p.size === 'grand' || p.size === 'landmark';
+  // What the citizens put up from now on is big: a real building of many floors, not a hut
+  const TALL = { tower: [9, 16], stepped: [6, 11], round: [5, 9], hall: [3, 5], house: [3, 6], pavilion: [1, 1], glasshouse: [1, 1] };
+  function grander(p) { const [a, b] = TALL[p.shape]; return { ...p, size: p.size === 'large' ? 'landmark' : 'grand', floors: Math.max(a, Math.min(b, Math.max(p.floors, a + Math.floor(Math.random() * (b - a + 1))))) }; }
+  function raiseBig(p, by) { // the biggest that fits on free ground
+    const big = grander(p); for (const q of [big, { ...big, size: 'grand' }, { ...big, size: 'large' }, { ...big, size: 'medium' }]) { const made = raise(q, by); if (made) return { ...made, plan: q }; } return null;
+  }
 
   function shapeOf(p, by) {
     unit = unit || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 20), dome: new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), ball: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 14) };
-    const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, skin = skinBox = skinBox || VyomaRooms.skin('top', 'bottom'), GROUND = 1.5, UP = 1.35, DOOR = 0.46; // ground floor is a real room with an open doorway
+    const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, big = isBig(p), skin = skinBox = skinBox || VyomaRooms.skin('top', 'bottom'), GROUND = big ? 2.1 : 1.5, UP = 1.35, DOOR = 0.46; // ground floor is a real room with an open doorway
     const std = (hex, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }), glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
     const wall = std(COLORS[p.color]), trim = std(COLORS[p.accent]), stone = std(0xcbd5e1, 0.8), dark = std(0x334155, 0.5), main2 = std(0x8c5a3c, 0.95), wood = std(0x7a4a28, 0.6), leaf = std(0x3f8f4a, 0.9), glass = glow(0xbae6fd), lit = glow(0xfef08a), bulb = glow(0xfde68a);
     const add = (geo, mat, sx, sy, sz, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
     const { box, cyl, dome, ball, cone } = unit;
     add(box, stone, W + 0.5, 0.14, W + 0.5, 0, 0.07, 0);
-    const floors = p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(6, p.floors)) : Math.min(3, p.floors);
+    const floors = p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(big ? 11 : 6, p.floors)) : Math.min(big ? 9 : 3, p.floors);
     let top = 0.14, rw = W, front = w, round = p.shape === 'round';
     const windows = (y, ww, i) => add(skin, i % 3 === 1 ? lit : glass, ww + 0.05, 0.42, ww * 0.8, 0, y, 0) && add(skin, i % 3 === 1 ? lit : glass, ww * 0.8, 0.42, ww + 0.05, 0, y, 0);
     const solid = new THREE.MeshStandardMaterial({ color: COLORS[p.color], roughness: 0.42, emissive: COLORS[p.color], emissiveIntensity: 0.22 }), pane = new THREE.MeshStandardMaterial({ color: 0xcdeaf5, roughness: 0.08, transparent: true, opacity: 0.26 });
@@ -209,7 +216,7 @@
     } else {
       for (let i = 0; i < floors; i++) {
         const F = i ? UP : GROUND;
-        if (p.shape === 'stepped') rw = W * (1 - i * 0.13);
+        if (p.shape === 'stepped') rw = W * (big ? 1 - Math.floor(i / 2) * 0.11 : 1 - i * 0.13);
         if (!i) { // ground floor: hollow, with windows seen from both sides
           if (round) {
             const N = 18, seg = 2 * w * Math.tan(Math.PI / N) + 0.02;
@@ -231,14 +238,14 @@
         }
         top += F;
       }
-      if (p.shape === 'hall') { for (let x = -1; x <= 1; x += 0.5) if (x) add(cyl, stone, 0.1, 1.5, 0.1, x * w * 0.9, 0.89, w + 0.2); add(box, trim, W + 0.1, 0.16, 0.55, 0, 1.7, w + 0.12); }
+      if (p.shape === 'hall') { for (let x = -1; x <= 1; x += 0.5) if (x) add(cyl, stone, big ? 0.15 : 0.1, GROUND, big ? 0.15 : 0.1, x * w * 0.9, 0.14 + GROUND / 2, w + 0.2); add(box, trim, W + 0.1, big ? 0.3 : 0.16, 0.55, 0, GROUND + 0.2, w + 0.12); }
     }
     // door and sign face south, like the rest of the city
     if (p.shape !== 'pavilion') { add(box, main2, DOOR * 2 + 0.1, 0.02, 0.4, 0, 0.16, front + 0.14); add(box, wood, 0.04, 1.14, 0.42, -DOOR + 0.02, 0.76, front - 0.28); add(ball, bulb, 0.02, 0.02, 0.02, -DOOR + 0.05, 0.72, front - 0.45); } // door mat and the door standing open
     const airy = p.shape === 'pavilion' || p.shape === 'glasshouse', hall = round ? w * 0.72 : p.shape === 'pavilion' ? w * 0.8 : w - 0.1, kind = VyomaRooms.kindOf(p);
-    const inside = VyomaRooms.furnish(kind, { hx: hall, hz: hall, H: 1.42, main: COLORS[p.accent], soft: COLORS[p.color], by, open: airy, lift: !airy && floors > 1 && !round ? 'front' : '' });
+    const inside = VyomaRooms.layout([kind, kind, 'lobby', 'hall'], { hx: hall, hz: hall, H: GROUND - 0.08, main: COLORS[p.accent], soft: COLORS[p.color], by, open: airy, lift: !airy && floors > 1 && !round ? 'front' : '' });
     inside.position.y = 0.2; g.add(inside);
-    if (!airy && floors > 1) g.userData.floors = Array.from({ length: floors - 1 }, (_, i) => ({ y: 0.14 + GROUND + i * UP + 0.12, h: UP - 0.2, half: (round ? w * 0.66 : w * (p.shape === 'stepped' ? 1 - (i + 1) * 0.13 : 1)) - 0.09 }));
+    if (!airy && floors > 1) g.userData.floors = Array.from({ length: floors - 1 }, (_, i) => ({ y: 0.14 + GROUND + i * UP + 0.12, h: UP - 0.2, half: (round ? w * 0.66 : w * (p.shape === 'stepped' ? (big ? 1 - Math.floor((i + 1) / 2) * 0.11 : 1 - (i + 1) * 0.13) : 1)) - 0.09 }));
     g.userData.plan = [kind, 'office', 'home', kind, 'books'];
     if (floors > 1 && p.shape !== 'pavilion' && ['flat', 'garden', 'solar'].includes(p.roof)) g.userData.roofY = top + (p.roof === 'garden' ? 0.2 : 0.08);
     g.userData.room = W;
@@ -246,10 +253,10 @@
     const c = cv.getContext('2d'); c.fillStyle = '#0f172a'; c.fillRect(0, 0, 256, 56); c.strokeStyle = '#facc15'; c.lineWidth = 3; c.strokeRect(2, 2, 252, 52);
     c.fillStyle = '#f8fafc'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 24px sans-serif'; c.fillText(p.name, 128, 29, 238);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.38), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
-    sign.position.set(0, p.shape === 'pavilion' ? 2.04 : p.shape === 'hall' ? 1.72 : 1.6, p.shape === 'pavilion' ? w + 0.14 : p.shape === 'hall' ? w + 0.42 : w + 0.14); g.add(sign);
+    sign.position.set(0, p.shape === 'pavilion' ? 2.04 : p.shape === 'hall' ? GROUND + 0.22 : GROUND + 0.1, p.shape === 'pavilion' ? w + 0.14 : p.shape === 'hall' ? w + 0.42 : w + 0.14); g.add(sign);
     // roof
     const r = p.roof;
-    if (r === 'gable') { const R = Math.max(1.02, rw * 0.78), m = new THREE.Mesh(new THREE.ConeGeometry(R, 0.95, 4), trim); m.rotation.y = Math.PI / 4; m.position.y = top + 0.48; g.add(m); top += 0.9; }
+    if (r === 'gable') { const R = Math.max(1.02, rw * 0.78), m = new THREE.Mesh(new THREE.ConeGeometry(R, big ? 1.9 : 0.95, 4), trim); m.rotation.y = Math.PI / 4; m.position.y = top + (big ? 0.95 : 0.48); g.add(m); top += big ? 1.8 : 0.9; }
     else if (r === 'dome') { add(dome, trim, rw * 0.42, rw * 0.36, rw * 0.42, 0, top, 0); add(ball, bulb, 0.09, 0.09, 0.09, 0, top + rw * 0.36 + 0.06, 0); }
     else if (r === 'spire') { add(box, trim, rw * 0.45, 0.4, rw * 0.45, 0, top + 0.2, 0); add(cone, trim, 0.26, 1.7, 0.26, 0, top + 1.2, 0); add(ball, bulb, 0.08, 0.08, 0.08, 0, top + 2.1, 0); }
     else if (r === 'garden') { add(box, leaf, rw * 0.86, 0.16, rw * 0.86, 0, top + 0.08, 0); for (const [x, z, s] of [[-.25, -.2, .3], [.28, .1, .36], [-.1, .28, .24], [.1, -.3, .26]]) add(ball, leaf, s, s * 1.1, s, x * rw, top + 0.16 + s * 0.8, z * rw); }
@@ -292,6 +299,7 @@
     p = { ...p, name: window.claimName(p.name) };
     const [x, z] = at, g = shapeOf(p, builder);
     g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenBuilding';
+    if (p.features.includes('fountain') && window.VyomaSea.spring) window.VyomaSea.spring(g, -(h - 0.3) * 0.75, 0.36, h - 0.3 + 0.12, 0.42); // its little fountain runs
     localLifeGroup.add(g); known.add(g); settlements.push(g); designed++;
     taken.push([x - h, x + h, z - h, z + h]);
     (window._cityBuildingFootprints = window._cityBuildingFootprints || []).push({ x, z, r: h * 1.12 });
@@ -302,7 +310,7 @@
     if ((roofY || floors.length) && window._elevators) window._elevators.push({ x, z, r: (halfOf(p) - 0.3) * 1.1 + 0.6, half: halfOf(p) - 0.3, roofY, floors, rooms: g.userData.plan, name: p.name, kind: 'citizen' });
     if (!instant) { // rises over a few seconds
       const t0 = performance.now(); g.scale.y = 0.02;
-      const grow = () => { const t = Math.min(1, (performance.now() - t0) / 7000); g.scale.y = 0.02 + 0.98 * (1 - (1 - t) ** 2); if (t < 1) requestAnimationFrame(grow); };
+      const grow = () => { const t = Math.min(1, (performance.now() - t0) / (isBig(p) ? 25000 : 7000)); g.scale.y = 0.02 + 0.98 * (1 - (1 - t) ** 2); if (t < 1) requestAnimationFrame(grow); };
       grow();
     }
     return { x, z, h };
@@ -327,6 +335,18 @@
     }
     store.builds = kept;
     store.trees = store.trees.filter(t => Array.isArray(t) && t.length === 2 && t.every(Number.isFinite)).map(t => plantTree(isFree(t[0], t[1], 0.6) ? t : null)).filter(Boolean);
+  }
+  // While the free AI rests, the citizens still build: a landmark from this list, each kind once before any comes again
+  const LANDMARKS = [['Children Hospital', 'hospital', 'stepped', 'garden', 'white', 'teal'], ['Skyline Offices', 'office tower', 'tower', 'spire', 'slate', 'gold'], ['Vyoma High School', 'school', 'hall', 'flat', 'brick', 'cream'], ['Science Tower', 'laboratory', 'round', 'dome', 'blue', 'white'], ['Grand Library', 'library', 'hall', 'dome', 'sand', 'indigo'],
+    ['Garden Heights', 'residence', 'stepped', 'garden', 'cream', 'green'], ['Solar Power House', 'energy station', 'tower', 'solar', 'white', 'blue'], ['Art Centre', 'art gallery', 'round', 'garden', 'rose', 'gold'], ['Music Academy', 'music school', 'stepped', 'flat', 'terracotta', 'cream'], ['Star Observatory', 'observatory', 'round', 'dome', 'indigo', 'white']];
+  let restBuilt = 0;
+  function buildBig(who, asked) { // returns what was built, or null
+    if ((restBuilt >= 6 && !asked) || !who) return null;
+    const had = new Set((window._autoAgentStructures || []).map(b => b.label.split(' (')[0])), left = LANDMARKS.filter(l => !had.has(l[0])), pool = left.length ? left : LANDMARKS, [name, what, shape, roof, color, accent] = pool[Math.floor(Math.random() * pool.length)];
+    const today = dailyDue(), p = checkedPlan({ name, what, shape, roof, color, accent, size: 'large', features: ['trees', 'lamps', 'fountain'], district: 'center', why: 'our city is growing' }), made = p && raiseBig(p, who.personName); if (!made) return null;
+    restBuilt++; appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}, ${made.plan.floors} floors high.`);
+    if (today) { store.builds.push({ ...made.plan, x: made.x, z: made.z, by: who.personName }); store.builds = store.builds.slice(-KEEP); remember(who.personName, `I built ${name}, a ${what}`); dailyDone(who, [name]); } else designed--; // extra ones last until the page is closed and use none of the allowance
+    return { x: made.x, z: made.z, label: name, builder: who.personName };
   }
   const NATURE = ['forest', 'lake', 'gardens', 'wildlife', 'solar'];
   const townName = (v) => plain(v, 22).replace(/[^\p{L}\p{N} '&-]/gu, '');
@@ -363,7 +383,7 @@
     const d = dayOf(name), text = `${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} ${plain(line, 90)}`;
     if (!d.today.includes(text)) d.today = [...d.today, text].slice(-5);
   }
-  const idle = (o) => window.VyomaTrips.free(o) && !o.mindTrip;
+  const idle = (o) => window.VyomaTrips.free(o) && !o.mindTrip && window.VyomaWork.mayGo(o); // their own outings wait for a break
   // Set one citizen going. True when they really set off.
   function setOff(who, go, { by, doing, pal, why, over } = {}) {
     const T = window.VyomaTrips, name = who.personName; why = plain(why, 90); if (go === 'casino' && who.ageGroup !== 'adult') go = 'theatre'; // grown-ups only
@@ -439,8 +459,9 @@
       else if (a.do === 'feel' && byName(a.about) && a.about !== who.personName) feel(who.personName, a.about, a.change === 'cooler' ? -1 : 1, a.why);
       else if (a.do === 'care' && own(CARE, a.what)) setOff(who, a.what);
       else if (a.do === 'build') {
-        const p = checkedPlan(a), made = p && raise(p, who.personName);
+        let p = checkedPlan(a); const made = p && raiseBig(p, who.personName);
         if (made) {
+          p = made.plan;
           who.mindTrip = { x: made.x, z: made.z + made.h + 0.9, act: 'Building something new', until: performance.now() + 45000 };
           store.builds.push({ ...p, x: made.x, z: made.z, by: who.personName }); store.builds = store.builds.slice(-KEEP);
           remember(who.personName, `I built ${p.name}, a ${p.what}${p.why ? ': ' + p.why : ''}`);
@@ -695,7 +716,7 @@
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
-    get status() { return status; }, get designed() { return designed; },
+    buildBig, plots: (h) => { survey(false); let n = 0; for (let x = -82; x <= 82; x += 1.5) for (let z = -88; z <= 76; z += 1.5) if (isFree(x, z, h)) n++; return n; }, get status() { return status; }, get designed() { return designed; },
     start() {
       survey(true); restore(); raiseHomes();
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));

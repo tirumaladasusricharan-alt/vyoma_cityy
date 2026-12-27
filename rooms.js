@@ -21,7 +21,7 @@
   let unit;
   const ready = () => unit = unit || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 16), dome: new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), ball: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 14) };
   // hx, hz: half the free width and depth; H: free height; main and soft: the two colours; flip: mirror the layout; open: no walls to hang things on
-  function furnish(kind, { hx, hz, H, main, soft, by = '', open = false, flip = false, lift = '', plain = false }) {
+  function furnish(kind, { hx, hz, H, main, soft, by = '', open = false, flip = false, lift = '', plain = false, bare = false }) {
     ready();
     const g = new THREE.Group(), s = Math.min(hx, hz) / 1.37, fit = Math.min(Math.max(0.78, Math.min(1.05, s)), (H - 0.02) / 1.4), top = H / fit, way = flip ? -1 : 1, { box, cyl, ball, cone, dome } = unit, mats = {};
     const mat = (hex, lit) => mats[hex + (lit ? 'l' : '')] = mats[hex + (lit ? 'l' : '')] || (lit ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7 }));
@@ -38,7 +38,7 @@
     const counter = (x, z, w, hex = main) => { put(box, hex, w, 0.42, 0.3, x, 0.21, z); put(box, PALE, w + 0.06, 0.04, 0.36, x, 0.44, z); for (let k = 0; k < 4; k++) put(box, CREAM, 0.02, 0.34, 0.31, x - w / 2 + (k + 0.5) * w / 4, 0.21, z); };
     const pendant = (x, z, hex = 0xffe2a8) => { put(cyl, DARK, 0.008, top - 1.16, 0.008, x, (top + 1.16) / 2, z); put(cone, main, 0.15, 0.13, 0.15, x, 1.12, z); put(ball, hex, 0.055, 0.055, 0.055, x, 1.05, z, 0, true); };
 
-    if (!open) { if (kind !== 'museum') { pendant(-0.5, -0.15); pendant(0.5, -0.15); } if (['home', 'care', 'play', 'office'].includes(kind)) { frame(-0.62, 0.98, -1.33, 0.36, 0.28, false); frame(0.62, 0.98, -1.33, 0.36, 0.28, false, soft, 0x2f6f8f); } }
+    if (!open && !bare) { if (kind !== 'museum') { pendant(-0.5, -0.15); pendant(0.5, -0.15); } if (['home', 'care', 'play', 'office'].includes(kind)) { frame(-0.62, 0.98, -1.33, 0.36, 0.28, false); frame(0.62, 0.98, -1.33, 0.36, 0.28, false, soft, 0x2f6f8f); } }
     if (kind === 'home') {
       put(box, WOOD, 0.78, 0.16, 1.1, -0.92, 0.1, -0.75); put(box, CREAM, 0.74, 0.12, 1.06, -0.92, 0.22, -0.75); put(box, main, 0.76, 0.05, 0.7, -0.92, 0.29, -0.58); put(box, WOOD, 0.8, 0.5, 0.06, -0.92, 0.3, -1.3); for (const x of [-1.1, -0.74]) put(box, 0xffffff, 0.28, 0.08, 0.18, x, 0.31, -1.13);
       put(box, WOOD, 0.24, 0.28, 0.24, -0.37, 0.14, -1.2); put(cyl, 0xd9a441, 0.03, 0.14, 0.03, -0.37, 0.35, -1.2); put(cone, 0xffe2a8, 0.1, 0.12, 0.1, -0.37, 0.47, -1.2, 0, true);
@@ -110,7 +110,7 @@
       put(box, 0xcdae78, 0.8, 0.2, 1.3, 0, 0.1, -0.35); put(box, 0xd9a441, 0.56, 0.26, 1.1, 0, 0.32, -0.35); put(box, 0x2f6f8f, 0.58, 0.05, 0.9, 0, 0.44, -0.3); put(ball, 0xd9a441, 0.17, 0.14, 0.2, 0, 0.49, -0.75); put(box, 0x2f6f8f, 0.4, 0.07, 0.24, 0, 0.5, -0.82); for (let k = 0; k < 5; k++) put(box, 0xd9a441, 0.6, 0.06, 0.06, 0, 0.45, -0.52 + k * 0.17);
       for (const x of [-1, 1]) { for (const [z, c] of [[-1.05, 0xb5653a], [-0.7, 0xd9a441], [-0.35, 0x2f9c95]]) { put(cyl, c, 0.1, 0.26, 0.1, x * 1.05, 0.14, z); put(ball, c, 0.11, 0.09, 0.11, x * 1.05, 0.3, z); } put(cyl, WOOD, 0.03, 0.5, 0.03, x * 1.1, 0.5, 0.5); put(ball, 0xff9a3c, 0.07, 0.11, 0.07, x * 1.1, 0.82, 0.5, 0, true); for (let k = 0; k < 4; k++) put(box, [0x2f6f8f, 0xb4413c, 0xd9a441, 0x4d7a4a][k], 0.03, 0.22, 0.16, x * 1.3, 0.75, -0.9 + k * 0.32); }
       put(box, 0x6b4a2a, 0.5, 0.24, 0.32, -0.85, 0.12, 0.2); put(box, 0xd9a441, 0.44, 0.06, 0.26, -0.85, 0.26, 0.2); rug(0, 0.75, 0.8, 0.5, 0x2f6f8f);
-    } else { // a shared hall
+    } else if (!bare) { // a shared hall
       sofa(-1.1, -0.45, Math.PI / 2); sofa(1.1, -0.45, -Math.PI / 2, soft); rug(0, -0.4, 1.4, 1.1); put(cyl, WOOD, 0.34, 0.035, 0.34, 0, 0.3, -0.42); put(cyl, DARK, 0.05, 0.3, 0.05, 0, 0.15, -0.42); put(cyl, 0xffffff, 0.05, 0.1, 0.05, 0, 0.37, -0.42); for (const [x, z] of [[0, 0], [.04, .03], [-.04, .02]]) put(ball, 0xf472b6, 0.04, 0.04, 0.04, x, 0.46, -0.42 + z);
       if (!open) { shelf(0, -1.24, 0, 'books'); for (const x of [-0.95, 0.95]) plant(x, -1.15, 1.25); } for (const x of [-0.3, 0.3]) stool(x, 0.12); plant(1.12, 0.7); put(box, WOOD, 0.3, 0.3, 0.5, -1.12, 0.15, 0.65); put(ball, 0xc9973b, 0.07, 0.1, 0.07, -1.12, 0.4, 0.65);
     }
@@ -124,6 +124,15 @@
       c.fillStyle = '#f3ead8'; c.fillRect(0, 0, 256, 56); c.strokeStyle = '#8a5a33'; c.lineWidth = 5; c.strokeRect(3, 3, 250, 50); c.fillStyle = '#4a3222'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 22px serif'; c.fillText(plain ? by : `Designed by ${by}`, 128, 29, 236);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.11), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) })); m.position.set(0, Math.min(kind === 'stars' ? 1.2 : 1.24, top - 0.07), -1.27); m.userData.plaque = true; g.add(m);
     }
+    return g;
+  }
+
+  // A big room is furnished in four parts, with a way through the middle
+  function layout(kinds, o) {
+    if (Math.min(o.hx, o.hz) < 2.1) return furnish(kinds[0], o);
+    const g = new THREE.Group(), hx = o.hx / 2 - .22, hz = o.hz / 2 - .12;
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([x, z], i) => { const f = furnish(kinds[i % kinds.length], { ...o, hx, hz, by: '', lift: '', open: o.open || i > 1, flip: x > 0 }); f.position.set(x * (o.hx - hx), 0, z * (o.hz - hz)); g.add(f); });
+    if (o.lift || o.by) { const f = furnish('none', { ...o, hx: 1.37, hz: 1.37, bare: true }); f.position.z = o.lift === 'front' ? o.hz - 1.37 : 1.37 - o.hz; g.add(f); }
     return g;
   }
 
@@ -160,7 +169,7 @@
   let open = null, at = null, level = 0;
   function plan(b, n) { // what is on floor n
     if (b.kind === 'apartment') { const f = FLATS[(n - 1) % FLATS.length]; return [f[0], f[1] === 'Flat' ? `Flat ${n}` : f[1]]; }
-    if (b.rooms) { const k = b.rooms[(n - 1) % b.rooms.length]; return [k, ({ home: 'Living floor', office: 'Office' })[k] || 'Upper floor']; }
+    if (b.rooms) { const k = b.rooms[(n - 1) % b.rooms.length]; return [k, ({ home: 'Living floor', office: 'Office', care: b.kind === 'hospital' ? 'Ward' : 'Health floor' })[k] || 'Upper floor']; }
     return TOWER[(n * 5 + Math.round(Math.abs(b.x + b.z))) % TOWER.length];
   }
   function closeFloor() {
@@ -184,7 +193,7 @@
     }
     add(wall, h * 2, low, t, 0, low / 2, h); add(wall, h * 2, H - high, t, 0, (H + high) / 2, h); add(trim, h * 2, 0.03, t + 0.05, 0, low, h - 0.01);
     for (const x of [-0.96, -0.32, 0.32, 0.96]) add(wall, 0.1, high - low, t, x * h, (low + high) / 2, h);
-    g.add(furnish(kind, { hx: h - 0.06, hz: h - 0.06, H: H - 0.03, main, soft, flip: n % 2 === 0, lift: 'front', by: `Floor ${n} · ${label}`, plain: true }));
+    g.add(layout([kind, kind, 'hall', kind === 'office' ? 'books' : 'office'], { hx: h - 0.06, hz: h - 0.06, H: H - 0.03, main, soft, flip: n % 2 === 0, lift: 'front', by: `Floor ${n} · ${label}`, plain: true }));
     g.position.set(b.x, f.y, b.z); g.name = 'liftFloor'; g.userData.inner = true;
     localLifeGroup.add(g); open = g;
     return label;
@@ -245,5 +254,5 @@
   }
   const stack = (y0, step, h, half, count) => Array.from({ length: Math.max(0, count) }, (_, i) => ({ y: y0 + i * step, h, half }));
 
-  window.VyomaRooms = { bed, what: plan, kindOf, furnish, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
+  window.VyomaRooms = { bed, what: plan, kindOf, furnish, layout, skin, stack, ride, nearest, update, get building() { return at; }, floorName: () => at && level <= (at.floors || []).length ? `Floor ${level}` : 'Rooftop' };
 })();

@@ -229,7 +229,7 @@ window.VyomaTrips = (() => {
   }
 
   // ---------------------------------------------------------------- inside apartments and skyscrapers
-  const DOING = { home: 'Relaxing in a flat', office: 'Meeting people at the office', books: 'Reading', work: 'Helping in the workshop', kitchen: 'Having a bite', art: 'Looking at the paintings', music: 'Listening to music', care: 'Getting a check-up', stars: 'Looking through the telescope', play: 'Playing with the children', calm: 'Sitting quietly' };
+  const DOING = { home: 'Relaxing in a flat', office: 'Working at the office', books: 'Reading', work: 'Helping in the workshop', kitchen: 'Having a bite', art: 'Making art in the studio', music: 'Playing the piano', care: 'Getting a check-up', stars: 'Looking through the telescope', play: 'Playing with the children', calm: 'Sitting quietly' };
   function* visit(o, t) {
     const { b, floor } = t, floors = b.floors.length, roof = floor > floors, f = roof ? null : b.floors[floor - 1], side = t.seat % 2 ? 1 : -1, half = b.half;
     const out = doorOf(b);
@@ -248,6 +248,11 @@ window.VyomaTrips = (() => {
       say(o, `${what}, ${roof ? '' : `floor ${floor}, `}${b.name}`);
       const r = roof ? half * 0.6 : f.half * 0.55, zs = roof ? (b.ledge || half * 0.5) : f.half * 0.35;
       t.until = performance.now() + t.stay; t.there = t.been = true;
+      const desk = roof ? null : window.VyomaWork.above(b, floor, t.seat, o); // upstairs there is work to do as well
+      if (desk) {
+        yield* until(follow(o, [...desk.way, [desk.x, desk.z]], WALK * 0.7), () => !late(t));
+        while (!late(t)) { window.VyomaWork.settle(o, { ...desk, act: o.currentActivity }); yield; }
+      }
       while (!late(t)) { // a few steps, a pause, a look outside
         yield* until(follow(o, [[b.x + side * r * (0.3 + Math.random() * 0.7), b.z + zs * (roof ? 1 : 0.4 + Math.random() * 0.6)]], WALK * 0.5), () => !late(t));
         o.worldMesh.rotation.y = roof || Math.random() < 0.6 ? (Math.random() - 0.5) * 0.9 : Math.random() * 6.28;

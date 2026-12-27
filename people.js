@@ -346,7 +346,7 @@ window.VyomaPeople = function (kit) {
       if (isArm) { rec.elbows.push(low); up.rotation.z = s * .075; } else { rec.legs.push(up); rec.knees.push(low); up.rotation.order = 'YXZ'; }
       spots.push([n, up, low]);
     }
-    const body = joint(g, 0, 0, 0), hips = joint(g, 0, HIP, 0), head = joint(g, 0, .690, -.010); body.scale.x = hips.scale.x = build; body.scale.z = hips.scale.z = 1 + (build - 1) * .8; head.scale.setScalar(kid); rec.head = head; rec.hips = hips; spots.push(['torso', body], ['hang', hips]);
+    const body = joint(g, 0, 0, 0), hips = joint(g, 0, HIP, 0), head = joint(g, 0, .690, -.010); body.scale.x = hips.scale.x = build; body.scale.z = hips.scale.z = 1 + (build - 1) * .8; head.scale.setScalar(kid); rec.head = head; rec.hips = hips; rec.body = body; spots.push(['torso', body], ['hang', hips]);
     const body3 = function* (far) { for (const [n, a, b] of spots) { pieces(sex, look.wear, n, far).forEach((t, i) => wear(far, i ? b : a, t, n === 'hang' ? 'cloth' : null)); yield; } }; for (const _ of body3(true)); rec.closeUp = () => body3(false);
     const inHead = joint(head, 0, EYE - .690, .010); rec.inHead = inHead;
     { const m = new Maker(true), r = headShape(F, true), n = 15; m.raw((i) => { return 'skin'; }, K.FACE, r, .5); const e = eyePlace(F); m.far = false; for (const s of [-1, 1]) { m.solid('pupil', K.SLICK, SMALL, s * F.eyeX * H, e.y, e.z + e.r * .75, .0062, .0032, .0030); m.solid('hair', K.HAIR, SMALL, s * F.eyeX * H, e.y + .0100, e.z + e.r * .70, .0092, .0018, .0030); } m.solid('lip', K.FACE, SMALL, 0, -.304 * H, headPoint(F, 0, -.30)[2] * H, .0095, .0028, .0018); m.far = true; hairShape(F, look.hair, m); wear(true, inHead, m.done()); }
@@ -379,19 +379,97 @@ window.VyomaPeople = function (kit) {
     if (!r.face || Math.abs(open - r.open) < .02) return; r.open = open; const p = r.face.geometry.attributes.position;
     for (const [k, y, z, w] of r.jaw) { p.setY(k, y - w * open * .060 * H); p.setZ(k, z - w * open * .012 * H); } p.needsUpdate = true;
   }
+  // --- At work ---------------------------------------------------------------------------------------
+  // What the hands do: [left arm, right arm, left elbow, right elbow, left hand inwards, right hand inwards, lean, nod, turn], in radians; forwards and bent are negative
+  const S = Math.sin, up = (v) => Math.max(0, v), JOB = {
+    type: (t) => [-.62, -.62, -.98 + S(t * 11) * .05, -.98 + S(t * 13 + 1) * .05, .16, .16, .06, .16, S(t * .4) * .10],
+    piano: (t) => [-.70, -.70, -.80 + S(t * 6) * .09, -.80 + S(t * 7.3 + 1) * .09, .10 + S(t * 1.1) * .14, .10 + S(t * .9) * .14, .08, .14, S(t * .7) * .12],
+    write: (t) => [-.55, -.68, -1.0, -.92 + S(t * 6) * .04, .22, .18 + S(t * 4.3) * .07, .14, .34, S(t * .3) * .06],
+    note: (t) => [-.55, -.70, -1.25, -1.15 + S(t * 7) * .05, .30, .30 + S(t * 4.1) * .06, 0, S(t * .5) > .3 ? .05 : .36, S(t * .35) * .25],
+    read: (t) => [-.62, -.62 - up(S(t * .8) - .93) * 3, -1.22, -1.22, .18, .18, .04, .30, S(t * .5) * .08],
+    serve: (t) => [-.50, -.74 + S(t * 1.3) * .24, -.95, -.72 + S(t * 1.3 + 1) * .22, .14, .12 + S(t * .9) * .20, .04, .12, S(t * .6) * .26],
+    cook: (t) => [-.55, -.78 + S(t * 4.4) * .07, -.85, -.62 + S(t * 4.4 + 1.5) * .09, .10, .12 + S(t * 4.4 + .8) * .10, .08, .24, 0],
+    arrange: (t) => [-.75 - up(S(t * .9)) * .85, -.75 - up(-S(t * .9)) * .85, -.55, -.55, .06, .06, .02, .05 - Math.abs(S(t * .9)) * .16, S(t * .9) * .20],
+    hammer: (t) => { const k = Math.pow(Math.abs(S(t * 3.1)), 1.6); return [-.72, -.62 - k * .85, -.80, -.62 - k * .55, .20, .12, .12, .22, 0]; },
+    fix: (t) => [-.74, -.78, -.80 + S(t * 2.1) * .06, -.72 + S(t * 5) * .08, .20, .20 + S(t * 5) * .06, .16, .26, S(t * .4) * .08],
+    examine: (t) => [-.70, -.92 + S(t * .8) * .12, -.55, -.35 + S(t * .8 + 1) * .12, .06, .10 + S(t * .6) * .16, .22, .20, S(t * .5) * .12],
+    cut: (t) => [-1.02, -1.08 + S(t * .9) * .08, -.62, -.66 + S(t * 9) * .05, .16, .16 + S(t * .7) * .10, .04, .20, S(t * .6) * .14],
+    paint: (t) => [-.55, -1.05 + S(t * 1.4) * .30, -1.20, -.42, .20, .05 + S(t * 1.9) * .18, .03, .02, S(t * 1.4) * .08],
+    sweep: (t) => [-.80 + S(t * 2.2) * .16, -.52 + S(t * 2.2) * .16, -.55, -.75, .30 + S(t * 2.2) * .18, .10 - S(t * 2.2) * .18, .14, .26, S(t * 2.2) * .12],
+    dig: (t) => { const k = S(t * 2.4); return [-.95 - k * .30, -.62 - k * .30, -.40, -.60, .26, .10, .26 - k * .12, .24, 0]; },
+    water: (t) => [-.20, -.62 + S(t * .7) * .10, -.35, -.55, .02, .02 + S(t * .5) * .26, .10, .30, S(t * .5) * .30],
+    pick: (t) => [-1.0 - up(S(t * 1.5)) * .35, -1.0 - up(-S(t * 1.5)) * .35, -.35 - up(-S(t * 1.5)) * .7, -.35 - up(S(t * 1.5)) * .7, .10, .10, .30, .16, S(t * 1.5) * .10],
+    lift: (t) => { const k = .5 + .5 * S(t * 1.4); return [-.95 + k * .25, -.95 + k * .25, -.30 - k * .75, -.30 - k * .75, .14, .14, .36 * (1 - k), .10, 0]; },
+    lay: (t) => { const k = .5 + .5 * S(t * 1.2); return [-.70, -.95 + k * .35, -.75, -.30 - k * .70, .16, .10 + k * .16, .20 - k * .10, .22, 0]; },
+    saw: (t) => [-.75, -.55 + S(t * 6) * .30, -.45, -.75 - S(t * 6) * .35, .10, .06, .26, .20, 0],
+    guitar: (t) => [-.62, -.26, -1.35, -1.32 + S(t * 8) * .12, -.10, .42, 0, .14 + S(t * 4) * .03, S(t * 1.0) * .14],
+    guide: (t) => { const k = up(S(t * .7)); return [-.30, -.35 - k * .75, -.90, -.80 + k * .50, .22, .16 - k * .50, 0, 0, S(t * .7) * .32]; },
+    deal: (t) => { const k = up(S(t * 2.2)); return [-.62, -.62 - k * .35, -1.05, -1.0 + k * .60, .24, .24 + S(t * .55) * .30 * k, .06, .20, S(t * .55) * .25]; },
+    act: (t) => { const k = S(t * .8); return [-.55 - up(k) * .9, -.55 - up(-k) * .9, -.55, -.55, -.35 * up(k), -.35 * up(-k), 0, -.08, k * .40]; },
+    dance: (t) => { const k = S(t * 2.0); return [-1.35 - k * .75, -1.35 + k * .75, -.75 + k * .35, -.75 - k * .35, -.30, -.30, S(t * 4) * .04, -.04, k * .30]; },
+    pray: () => [-.62, -.62, -1.52, -1.52, .36, .36, .04, .28, 0],
+    look: (t) => [-.55, -1.05, -1.0, -1.35, .16, .16, .10, -.06, S(t * .2) * .05],
+    sit: (t) => [-.42, -.42, -.62, -.62, .20, .20, .02, .02 + S(t * .4) * .04, S(t * .33) * .22],
+    sip: (t) => { const k = Math.min(1, up(S(t * .55)) * 2.2) ** 2; return [-.45, -.55 - k * .28, -.75, -.70 - k * 1.25, .16, .12 + k * .16, .05, .10 - k * .16, S(t * .3) * .25]; },
+    play: (t) => [-.95, -.95, -.62, -.62, .10 + up(S(t * 6)) * .24, .10 + up(S(t * 6)) * .24, 0, .04, S(t * 1.5) * .20]
+  };
+  // What they hold: [colour, shape, x, y, z, size x, y, z, turn x, z]; measured from the hand
+  const BOX = new THREE.BoxGeometry(1, 1, 1), ROD = new THREE.CylinderGeometry(1, 1, 1, 10), TINT = { wood: 0x8a5a33, iron: 0x59616b, pale: 0xe9e4d8, ink: 0x1b2a4a, red: 0xb4362c, green: 0x3f7f4a, straw: 0xc9a24a, brick: 0xa8482c, brass: 0xc9973b };
+  const pole = [['wood', ROD, 0, -.06, 0, .0055, .56, .0055]], HOLD = {
+    hammer: [['wood', ROD, 0, 0, .045, .0055, .13, .0055, 1.57], ['iron', BOX, 0, -.004, .108, .020, .052, .022]],
+    lay: [['brick', BOX, 0, -.012, .030, .040, .030, .080]], saw: [['wood', BOX, 0, 0, .015, .012, .040, .030], ['iron', BOX, 0, -.012, .110, .003, .034, .170]],
+    write: [['ink', ROD, 0, -.006, .018, .0024, .062, .0024, 2.3]], fix: [['red', ROD, 0, 0, .020, .0075, .045, .0075, 1.57], ['iron', ROD, 0, 0, .066, .0026, .055, .0026, 1.57]],
+    paint: [['wood', ROD, 0, 0, .040, .0032, .110, .0032, 1.57], ['red', ROD, 0, 0, .100, .0050, .018, .0050, 1.57]], cut: [['iron', BOX, 0, 0, .040, .0040, .0060, .066], ['iron', BOX, .006, .004, .040, .0035, .0050, .066, .16]],
+    cook: [['wood', ROD, 0, -.030, .030, .0040, .120, .0040, 1.0], ['wood', BALL2(), 0, -.064, .084, .0140, .0080, .0170]], serve: [['pale', ROD, 0, .010, .020, .0190, .036, .0190]], sip: [['pale', ROD, 0, .010, .020, .0160, .032, .0160]],
+    deal: [['pale', BOX, 0, 0, .030, .034, .002, .050]], examine: [['brass', ROD, 0, 0, .030, .0130, .008, .0130, 1.57]],
+    water: [['green', ROD, 0, -.055, .010, .034, .065, .034], ['green', ROD, 0, -.050, .070, .0060, .090, .0060, .9], ['green', BOX, 0, -.010, .010, .008, .030, .050]], lift: [['wood', BOX, -.050, -.010, .035, .150, .080, .090]],
+    sweep: [...pole, ['straw', BOX, 0, -.355, 0, .100, .060, .026]], dig: [...pole, ['iron', BOX, 0, -.335, .030, .070, .012, .062]], pick: [['red', BALL2(), 0, -.006, .014, .0130, .0130, .0130]]
+  }, LEFT = { note: [['wood', BOX, .010, -.004, .030, .086, .005, .110], ['pale', BOX, .010, .000, .030, .074, .004, .096]], read: [['ink', BOX, .040, -.004, .030, .118, .006, .084], ['pale', BOX, .040, .001, .030, .108, .007, .076]], paint: [['wood', ROD, .010, 0, .035, .046, .005, .036], ['red', BALL2(), 0, .005, .045, .008, .004, .008], ['ink', BALL2(), .022, .005, .030, .008, .004, .008]] };
+  const FRONT = { guitar: [['wood', ROD, -.050, .455, .098, .074, .034, .060, 1.57], ['straw', ROD, .012, .468, .098, .054, .034, .046, 1.57], ['ink', ROD, -.030, .460, .117, .018, .002, .018, 1.57], ['ink', BOX, .130, .505, .102, .210, .014, .010, 0, .33], ['wood', BOX, .238, .543, .102, .042, .022, .010, 0, .33]] };
+  function BALL2() { return SMALL; }
+  let tints = null;
+  function tool(kind, list) {
+    tints = tints || Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new THREE.Color(v)])); tints.shirt = tints.wood;
+    const m = meshOf(cached('tool' + kind, () => { const b = new Maker(false); for (const [c, g, x, y, z, sx, sy, sz, rx = 0, rz = 0] of list) b.solid(c, K.SLICK, g, x, y, z, sx, sy, sz, rx, 0, rz, .55); return b.done(); }), tints, 0); m.castShadow = false; return m;
+  }
+  function hold(r, job) { // puts the right tool in their hand, and takes the last one away
+    if (r.holds === job) return; for (const m of r.tools || []) m.parent.remove(m); r.holds = job; r.tools = []; if (!job) return;
+    const put = (at, key, list, x, y, z) => { const m = tool(key, list); m.position.set(x, y, z); at.add(m); r.tools.push(m); return m; };
+    r.stick = null; if (HOLD[job]) { const m = put(r.elbows[1], job, HOLD[job], .004, -.128, .016); if (job === 'sweep' || job === 'dig') r.stick = m; }
+    if (LEFT[job]) put(r.elbows[0], 'l' + job, LEFT[job], -.004, -.128, .016); if (FRONT[job]) put(r.body, 'f' + job, FRONT[job], 0, 0, 0);
+  }
+  function bend(r, a) { // from the hips
+    if (Math.abs(a - (r.bent || 0)) < .001) return; r.bent = a; const c = Math.cos(a), s = Math.sin(a), g = r.g, y = HIP + .02;
+    r.body.rotation.x = a; r.body.position.set(0, y - y * c, -y * s); for (const i of [0, 1]) { g.children[i].position.y = y + (.625 - y) * c; g.children[i].position.z = (.625 - y) * s; } r.head.position.set(0, y + (.690 - y) * c + .010 * s, (.690 - y) * s - .010 * c);
+  }
+  const g0 = (r) => r.g.userData.chair;
+  function atWork(r, job, t) {
+    // Nobody works without stopping: every ten seconds or so the hands rest and they look up, each at their own moment
+    const own = t + r.seed * 7, w0 = own % (11 + r.seed), away = job === 'sit' || job === 'sip' || job === 'dance' || job === 'guitar' ? 0 : Math.max(0, Math.min(1, w0 / .7, (2.6 - w0) / .7)), ease = away * away * (3 - 2 * away), a = JOB[job](own), side = S(Math.floor(own / (11 + r.seed)) * 2.3 + r.seed) > 0 ? 1 : -1;
+    const calm = g0(r) ? [-.55, -.55, -.75, -.75, .16, .16, .02, -.02, side * .5] : [-.30, -.40, -.70, -.85, .10, .12, -.02, -.04, side * .5];
+    const [la, ra, le, re, li, ri, lean, nod, look] = a.map((v, i) => v + (calm[i] - v) * ease), g = r.g, k = r.eased = Math.min(1, (r.eased || 0) + .06), L = g.children[0], R = g.children[1];
+    L.rotation.set(la * k, 0, li * k); R.rotation.set(ra * k, 0, -ri * k); r.elbows[0].rotation.x = -.16 + (le + .16) * k; r.elbows[1].rotation.x = -.16 + (re + .16) * k; bend(r, lean * k); r.nod = nod * k; r.look2 = look * k;
+    if (r.stick) { r.stick.rotation.x = -(ra + re) * k + .42; }
+    if (g.userData.chair) { r.legs.forEach((l, i) => { l.rotation.set(-1.46, (i ? 1 : -1) * .07, 0); r.knees[i].rotation.set(1.40, 0, 0); }); r.hips.rotation.set(0, 0, 0); if (r.cloth) r.cloth.forEach((m) => { m.visible = false; }); }
+    else { const w = job === 'dance' ? S(t * 4 + r.seed) : 0; r.legs[0].rotation.set(-.05 - up(w) * .5, 0, -.05); r.legs[1].rotation.set(.04 - up(-w) * .5, 0, .05); r.knees[0].rotation.set(.05 + up(w) * .8, 0, 0); r.knees[1].rotation.set(.04 + up(-w) * .8, 0, 0); r.hips.rotation.set(0, 0, job === 'dance' ? S(t * 2 + r.seed) * .08 : S(t * .37 + r.seed) * .035); }
+  }
+  function rest(r) { if (!r.eased) return; r.eased = 0; bend(r, 0); hold(r, null); r.nod = r.look2 = 0; r.g.children[0].rotation.z = -.075; r.g.children[1].rotation.z = .075; }
+
   function pose(r, t, near) { // t in seconds
     const g = r.g, p = g.position, moved = Math.hypot(p.x - r.last.x, p.z - r.last.z); r.last.copy(p); r.amp += ((moved > .012 && moved < 2 ? 1 : 0) - r.amp) * .15;
     const arm = g.children[0], sw = arm ? arm.rotation.x : 0, d = sw - r.swing, sitting = g.userData.sitting; r.swing = sw; if (!r.legs[0]) return;
+    const job = r.o && !r.o.asleep && !r.o.stayWithCreator && JOB[g.userData.job] ? g.userData.job : null; if (!job) rest(r);
     if (r.cloth) r.cloth.forEach((m) => { if (sitting) m.visible = false; });
-    if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
+    if (job) { atWork(r, job, t); hold(r, near ? job : null); }
+    else if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
     else {
       const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .2 : 1, k = clamp(-sw * 1.5, -.5, .5) * r.amp * long; r.lift = (r.lift || 0) + (clamp(-d * 14, -1, 1) * r.amp - (r.lift || 0)) * .25;
       r.legs[0].rotation.set(k, 0, 0); r.legs[1].rotation.set(-k, 0, 0); r.knees[0].rotation.set(.04 + Math.max(0, r.lift) * .85 * long, 0, 0); r.knees[1].rotation.set(.04 + Math.max(0, -r.lift) * .85 * long, 0, 0); r.hips.rotation.x = k * .10; r.hips.rotation.z = k * .05;
     }
-    r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
+    if (!job) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
     if (!near || !r.lids) return;
     const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66;
-    const s = r.seed; r.head.rotation.set(asleep ? 0 : Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
+    const s = r.seed; r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
     mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
   }
   return { dress, detail, pose, prepare, LOOK };

@@ -241,6 +241,6 @@
   let frameNo = 0;
   // where a farmer works: between the beds, moving on through the day
   const JOBS = [[-33, 44.2, 'Harvesting in the grain fields'], [-19.3, 44.2, 'Weeding the pulse fields'], [19.2, 44.2, 'Picking vegetables'], [33, 44.2, 'Tending the spice garden'], [-48, 15.4, 'Picking fruit in the orchard'], [-48, -23.1, 'Pruning trees in the north orchard'], [-48, 1.3, 'Tying up the grape vines'], [-47.8, 27, 'Checking the big wheat field'], [8.2, 45.4, 'Sorting the harvest in the barn'], [8.3, 39.4, 'Raising seedlings in the greenhouse'], [-3, 41.7, 'Drawing water at the well']];
-  const job = (i) => JOBS[((Math.floor(year / 900) + i * 3) % JOBS.length + JOBS.length) % JOBS.length];
+  const job = (i) => JOBS[((Math.floor(Date.now() / 180000) + i * 3) % JOBS.length + JOBS.length) % JOBS.length];
   window.VyomaFarm = { grow, fixed, start, update, covers, inField, job, LAND, beds, kinds: () => new Set(beds.map(b => b.c[0])).size };
 })();
