@@ -520,17 +520,17 @@
     if (p.asleep) return `In bed at home since 11 PM, asleep ${long}, mumbling an answer half asleep`;
     return p.currentActivity || p.trait;
   }
-  const person = (p) => { const m = dayOf(p.personName); return { doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: window.VyomaBrain.inside(p, label), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
+  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: window.VyomaBrain.inside(p, label), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
     plan: m.plan.map(s => `${s.when}: ${label(s.go)}${s.with ? ' with ' + s.with : ''}${s.why ? ', ' + s.why.slice(0, 60) : ''} (${s.state === 'done' ? 'done' : s.state === 'doing' ? 'doing it now' : s.state === 'missed' ? 'did not happen' : 'still to do'})`),
     opinions: m.views.slice(-4).map(v => `${v.on}: ${v.view}`),
     friends: Object.entries(m.bonds).sort((a, b) => Math.abs(b[1].n) - Math.abs(a[1].n)).slice(0, 5).map(([n, b]) => `${n}: ${closeness(b.n)}${b.why ? ', ' + b.why.slice(0, 60) : ''}`) }; };
-  function state(me, partner) {
+  function state(me, partner, asked) {
     const rt = getRealTimeSky(), list = window._autoAgentStructures || [];
     return {
       world: `${rt.phase}, ${rt.timeLabel}, ${Math.round(planetTemp)}°C, ${window._isGlobalRaining ? 'raining' : 'dry'}. ${people().length} citizens, ${cityAnimals.length} animals, ${list.length} buildings and ${(window._autoPlanetCities || []).length} towns made by citizens.`,
       buildings: list.slice(-10).map(b => `${b.label} by ${b.builder}`), towns: (window._autoPlanetCities || []).map(t => t.name).slice(-10), recent: recent.slice(-5), near: people().filter(p => p !== me && !p.asleep).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).slice(0, 6).map(p => p.personName),
       creator: { here: store.creator.known, told: store.creator.told.slice(-8) }, project: teamState(),
-      me: person(me), partner: partner ? person(partner) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
+      me: person(me, asked), partner: partner ? person(partner, asked) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
     };
   }
   const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 49) / 10)); // the bigger Vyoma is enough for 49
@@ -580,7 +580,7 @@
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
-    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), aloud: true, others: others.map(p => p.personName), state: { ...state(who, partner), beside: beside.map(p => p.personName).slice(0, 12) } };
+    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), aloud: true, others: others.map(p => p.personName), state: { ...state(who, partner, raw), beside: beside.map(p => p.personName).slice(0, 12) } };
     talk = talk.filter(l => performance.now() - l.at < 600000).slice(-6);
     if ((partner || beside.length) && talk.length) body.state.history = talk.map(l => l.text);
     let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
@@ -590,6 +590,11 @@
     }
     if (!d || !d.lines.length) return null;
     unecho(raw, d);
+    for (const w of Array.isArray(d.web) ? d.web.slice(0, 1) : []) { // looked up on the internet: say where, and remember it
+      const from = plain(w && w.from, 80), on = from.replace(/^Wikipedia: /, ''); if (!from) continue;
+      appendChat(`🌐 ${who.personName} looked this up online — ${from}`, 'bot');
+      if (on !== from && on !== 'Current events') { window.VyomaBrain.learned(who, { on, fact: plain(w.text, 270), good: w.good }); window.VyomaBrain.save(); }
+    }
     const lines = [];
     for (const l of d.lines) { const last = lines[lines.length - 1], text = plain(l.text, 1400); if (last && last.who === l.who) last.text += ' ' + text; else if (text) lines.push({ who: l.who, text }); }
     for (const p of group) { const m = mind(p.personName); m.hist.push(`Person: ${plain(raw, 200)}`); lines.filter(l => l.who === p.personName).forEach(l => m.hist.push(`${l.who}: ${l.text.slice(0, 210)}`)); m.hist = m.hist.slice(-6); }
@@ -667,6 +672,24 @@
       setTimeout(() => { const made = act(me, d); if (daily && made.length) dailyDone(me, made); }, d.lines.length * 2600);
     } finally { busy = false; }
   }
+  // In between, one of them reads something on the internet, out of their own curiosity, and tells a friend. No AI is asked
+  async function explore() {
+    if (document.hidden || noServer || timeScale === 0) return;
+    const B = window.VyomaBrain, turn = B.reader(people()); if (!turn) return;
+    try {
+      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ mode: 'explore', speaker: turn.o.personName, topic: turn.topic }) });
+      const d = res.ok ? await res.json() : null, k = d && d.learned; if (!k) return;
+      const o = turn.o, note = { on: plain(k.title, 60), fact: plain(k.fact, 270), good: k.good !== false };
+      if (!B.learned(o, note)) return;
+      B.curious(B.brain(o), Array.isArray(k.next) ? k.next.map(t => plain(t, 60)).filter(Boolean) : []);
+      appendAgentChat(`🌐 ${o.personName} read about ${note.on} on Wikipedia: ${plain(note.fact, 170)}${note.good ? '' : ' — That was a bad thing. It must not happen again.'}`);
+      showSpeechBubble(o, `📖 ${note.on}`);
+      const pal = people().filter(p => p !== o && !p.asleep && p.ageGroup !== 'baby' && (note.good || p.ageGroup === 'adult')).sort((a, b) => liking(o.personName, b.personName) * 6 - Math.hypot(b.x - o.x, b.z - o.z) - liking(o.personName, a.personName) * 6 + Math.hypot(a.x - o.x, a.z - o.z))[0];
+      if (pal && Math.random() < .5 && B.learned(pal, note, o.personName)) appendAgentChat(`🗨️ ${o.personName} told ${pal.personName} about ${note.on}`);
+      B.save();
+    } catch (_) { /* no server just now */ }
+  }
+  function keepExploring(ms) { setTimeout(async () => { await explore(); keepExploring(performance.now() - lastTouch > 600000 ? 400000 : 110000); }, ms); }
   function schedule(ms) {
     setTimeout(async () => {
       await live();
@@ -748,7 +771,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, voices, say, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, say, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, explore, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
@@ -761,6 +784,7 @@
       setTimeout(restoreTowns, 3000);
       setInterval(followPlans, 12000);
       schedule(9000);
+      keepExploring(35000);
     }
   };
 })();
