@@ -14,14 +14,18 @@
   <script src="sea.js?v=1"></script>
   <script src="wall.js?v=8"></script>
   <script src="temple.js?v=1"></script>
-  <script src="homes.js?v=4"></script>
+  <script src="homes.js?v=5"></script>
   <script src="farm.js?v=2"></script>
-  <script src="growth.js?v=2"></script>
-  <script src="people.js?v=2"></script>
+  <script src="growth.js?v=3"></script>
+  <script src="people.js?v=3"></script>
   <script src="graphics.js?v=20"></script>
   <script src="rooms.js?v=6"></script>
-  <script src="brain.js?v=2"></script>
-  <script src="mind.js?v=31"></script>
+  <script src="brain.js?v=3"></script>
+  <script src="heart.js?v=1"></script>
+  <script src="code.js?v=1"></script>
+  <script src="lm.js?v=1"></script>
+  <script src="api.js?v=1"></script>
+  <script src="mind.js?v=32"></script>
   <style>
     :root {
       --bg: #050811;
@@ -212,7 +216,7 @@
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
       <div>
         <h1>Vyoma City 3D</h1>
-        <div class="subtitle">City View · 49 Unique Citizens · Medical, Café, Malls, Theatres &amp; Farms</div>
+        <div class="subtitle">City View · 51 Unique Citizens · Medical, Café, Malls, Theatres &amp; Farms</div>
       </div>
       <button id="btnCollapseSidebar" onclick="toggleSidebar(true)" title="Collapse left panel" style="padding:4px 9px;font-size:0.75rem;flex-shrink:0;background:#0ea5e9;color:#020617;border:none;font-weight:700;">◀ Hide</button>
     </div>
@@ -1151,7 +1155,9 @@
         { name: 'Mahesh', gender: 'male', age: 'adult', role: 'Orchard Farmer', mood: 'Patient', trait: 'Tastes the first mango himself', pitch: 0.87, rate: 0.95, col: 0x15803d, skin: 0xc08457, hairCol: 0x1c1917 },
         { name: 'Keerthi', gender: 'female', age: 'adult', role: 'Bookshop Keeper', mood: 'Curious', trait: 'Hides notes inside books', pitch: 1.10, rate: 0.99, col: 0x0d9488, skin: 0xe0ac84, hairCol: 0x1c1917, glasses: true },
         { name: 'Manasa', gender: 'female', age: 'adult', role: 'Classical Dancer', mood: 'Graceful', trait: 'Taps rhythms on every table', pitch: 1.14, rate: 0.96, col: 0xe11d48, skin: 0xd49a73, hairCol: 0x1c1917 },
-        { name: 'Punith', gender: 'male', age: 'adult', role: 'Sports Shop Owner & Coach', mood: 'Energetic', trait: 'Turns every walk into a race', pitch: 0.94, rate: 1.04, col: 0x2563eb, skin: 0xc98d63, hairCol: 0x1c1917 }
+        { name: 'Punith', gender: 'male', age: 'adult', role: 'Sports Shop Owner & Coach', mood: 'Energetic', trait: 'Turns every walk into a race', pitch: 0.94, rate: 1.04, col: 0x2563eb, skin: 0xc98d63, hairCol: 0x1c1917 },
+        { name: 'Mini', gender: 'female', age: 'adult', role: 'Small AI Model & Junior Researcher', mood: 'Eager', trait: 'Learns one letter at a time', pitch: 1.16, rate: 1.03, col: 0x22d3ee, skin: 0xd9dfe6, hairCol: 0x2dd4bf },
+        { name: 'Max', gender: 'male', age: 'adult', role: 'Bigger AI Model & Research Assistant', mood: 'Thoughtful', trait: 'Grows a little every day', pitch: 0.92, rate: 0.97, col: 0x6366f1, skin: 0xc9d2dc, hairCol: 0x818cf8 }
       ];
       const idx = organisms.length;
       const fam = FAMILIES[Math.floor(idx / 3) % FAMILIES.length];
@@ -2383,8 +2389,8 @@
         return { good: true, reason: 'clean, peaceful & life-supporting' };
       }
       window.buildAutonomousPlanetCity = function(agent, chosenName, nature, savedDir) {
-        // The bigger Vyoma is enough for 49 citizens: one new city for every 10 people beyond that
-        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 49) / 10)) return null;
+        // The bigger Vyoma is enough for 51 citizens: one new city for every 10 people beyond that
+        if (!savedDir && window._autoPlanetCities.length >= Math.floor((organisms.filter(o => o.stage >= 4).length - 51) / 10)) return null;
         if (window._autoPlanetCities.length >= 16) return null;
         const CITY_NAMES = ['Navavyomapura', 'Suryanagari', 'Pranakshetra', 'Tejodhamam', 'Chandraloka', 'Vayusthana', 'Jyotipura', 'Vedanagari', 'Arkapura', 'Somakshetra', 'Agnidhamam', 'Divyaloka', 'Satyapuri', 'Anandagrama', 'Amritapuri', 'Nityanagari'];
         let dir = savedDir ? new THREE.Vector3(...savedDir).normalize() : null;
@@ -3058,6 +3064,7 @@
       const named = /\b(?:all|everyone|everybody|both|guys)\b/.test(cmd) ? [] : organisms.filter(o => o.stage >= 4 && o.firstName && new RegExp(`\\b${o.firstName.toLowerCase()}\\b`).test(cmd));
       const stay = named.length && window._talkedWith ? window._talkedWith.who.filter(p => !named.includes(p)) : [];
       (named.length ? named : organisms).forEach(o => {
+        if (o.stayWithCreator && window.VyomaHeart) window.VyomaHeart.stir(o, 'sent', 'the visitor sent me home');
         o.stayWithCreator = false;
         const bubble = o.worldMesh && o.worldMesh.getObjectByName('speechBubble');
         if (bubble) o.worldMesh.remove(bubble);
@@ -3342,8 +3349,8 @@
       }
     }
 
-    // Initialize Vyoma City immediately with all 49 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
-    for (let i = 0; i < 49; i++) spawnOrganism({ stage: 4, species: 'Human' });
+    // Initialize Vyoma City immediately with all 51 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
+    for (let i = 0; i < 51; i++) spawnOrganism({ stage: 4, species: 'Human' });
     buildTown(0, -6);
     window.VyomaTrips.buildRoad();
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door

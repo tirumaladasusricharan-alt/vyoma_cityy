@@ -519,5 +519,28 @@ class TestLimits(unittest.TestCase):
         self.assertTrue(lim.allow("ambient", "a", 161))
 
 
+class CityApi(unittest.TestCase):
+    def call(self, **more):
+        return mind.think({"mode": "api", **more}, lambda *a: None, "now")
+
+    def test_keys(self):
+        key = mind.think({"mode": "key"}, None, "now")["key"]
+        self.assertRegex(key, r"^vyoma_[0-9a-f]{32}$")
+        self.assertEqual(self.call(key=key, call="/citizens")["status"], 200)
+        for bad in (None, 5, "", key[:-1], key[:-1] + ("0" if key[-1] != "0" else "1"), "vyoma_" + "0" * 32, key + "\n"):
+            self.assertEqual(self.call(key=bad, call="/citizens")["status"], 401)
+
+    def test_services(self):
+        key = mind.citizen_api.new_key()
+        self.assertEqual(len(self.call(key=key, call="/citizens")["data"]), len(mind.CITIZENS))
+        self.assertEqual(self.call(key=key, call="/citizens/max")["data"]["name"], "Max")
+        self.assertEqual(self.call(key=key, call="/../groq.key")["status"], 404)
+        self.assertEqual(self.call(key=key, call="/ask", who="Max")["status"], 400)
+        with mock.patch.object(mind, "think", return_value={"lines": [{"who": "Max", "text": "Hello!"}]}):
+            said = mind.citizen_api.handle({"key": key, "call": "/ask", "who": "Max", "text": "hi"}, mind.CITIZENS, {}, lambda w, t: "Hello!")
+        self.assertEqual(said["data"], {"who": "Max", "says": "Hello!"})
+        self.assertIn(429, [self.call(key=key, call="/citizens")["status"] for _ in range(31)])
+
+
 if __name__ == "__main__":
     unittest.main()

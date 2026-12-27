@@ -5,7 +5,7 @@
 An interactive 3D living-city & planetary simulation built with **Three.js** and a lightweight **Python REST API** (`vyoma_server.py`), created by **Tirumaladasu Sri Charan**.
 
 ## Features
-- **49 Unique Citizens (First Names Only):** Live sidebar roster showing each citizen's name, job designation, and real-time activity (`Café`, `Medical Clinic`, `Salon`, `Temple`, `Skyscraper Lobbies`, `Construction Site`, and `Parks`), including **Cosmos** as an AI companion.
+- **51 Unique Citizens (First Names Only):** Live sidebar roster showing each citizen's name, job designation, and real-time activity (`Café`, `Medical Clinic`, `Salon`, `Temple`, `Skyscraper Lobbies`, `Construction Site`, and `Parks`), including **Cosmos** as an AI companion.
 - **Walkable Architectural Interiors:** Step directly inside the Café, Medical Clinic, Salon, Skyscraper Lobbies, the grand Sri Krishna Temple at the main crossing (modelled on the Brihadeeswara temple of Thanjavur, with a Krishna murti inside), and Pyramid using 1-click indoor buttons or `WASD` / D-pad controls.
 - **Real-Time Day/Night Cycle & Space View:** Synced to the user's real-world local clock (`Date` & `Time` in HUD) with daytime Sun & flying birds, nighttime Moon, stars, streetlamps, and a **Deep Space / Orbit** view showing the 3D Sun and Vyoma City glowing on the night side.
 - **Creator Monument & Living Ecology:** Custom 3D Creator statue in the Central Plaza, 3 animated glowing fountains, domestic & wild animals (`Dogs`, `Cats`, `Cows`, `Sheep`, `Deer`, `Birds`), and breathable Earth habitat telemetry (`21% O₂`, `0.04% CO₂`, `pH 7.4`).
@@ -14,7 +14,7 @@ An interactive 3D living-city & planetary simulation built with **Three.js** and
   - **Agent-to-Agent Chat (`#agentChatter`):** Dedicated live feed for citizen-to-citizen conversations across varied topics.
 
 ## Self-Thinking Citizens
-With an AI key set, all 49 citizens think for themselves (`mind.js` in the browser, `citizen_mind.py` on the server).
+With an AI key set, all 51 citizens think for themselves (`mind.js` in the browser, `citizen_mind.py` on the server).
 
 **How they think**
 - **Any question:** they reason out an answer from their own job, past, memories and what is happening in the city.
@@ -70,3 +70,16 @@ python -m unittest test_sim.py test_vents.py test_server.py -v
 - `farm.js`: the farmland by the south and west walls. 88 crops (grains, pulses, vegetables, spices, flowers, fruit trees, vines) each in its own bed with a name board, plus big wheat, maize, rice, mustard and sugarcane fields and a farmyard.
 - `growth.js`: two malls, two casinos (play chips only, adults only), a stage theatre and a cinema, inside and out, and where the newest citizens work.
 - `homes.js`: every citizen's house. It grows into the free ground around it and has a living room, kitchen, bedroom, bathroom and usually a personal room, and a robot.
+
+## City API
+
+Ask any citizen "make me an api key", or get one from the server, and call the city from any program:
+
+```powershell
+$url = "https://vyoma-cityy.onrender.com/api/mind"
+$key = (Invoke-RestMethod $url -Method Post -ContentType application/json -Body '{"mode":"key"}').key
+Invoke-RestMethod $url -Method Post -ContentType application/json -Body (@{ mode="api"; key=$key; call="/ask"; who="Max"; text="What are you?" } | ConvertTo-Json)
+```
+
+Services: `/citizens`, `/citizens/Max`, `/ask`. Limits: 30 calls a minute and 40 questions a day per key. Keys open only these services.
+Set `VYOMA_API_SECRET` on the server to sign keys with a secret of its own; changing it cancels every key. Other websites cannot call it from their pages.

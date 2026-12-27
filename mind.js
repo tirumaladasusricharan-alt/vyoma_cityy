@@ -116,7 +116,7 @@
     }
     if (j.tasks.every(t => t.state === 'checked')) finish(j);
   }
-  function finish(j) { j.over = true; appendAgentChat(`🎉 The team finished ${j.name}: ${j.goal}`); j.tasks.forEach(t => { remember(t.who, `We finished ${j.name} together`); j.tasks.forEach(o => { if (o.who !== t.who && byName(o.who) && byName(t.who)) feel(t.who, o.who, 1, `we did ${j.name} together`); }); }); save(); }
+  function finish(j) { j.over = true; j.tasks.forEach(t => { const p = byName(t.who); if (p) window.VyomaHeart.stir(p, 'team', `we finished ${j.name}`); }); appendAgentChat(`🎉 The team finished ${j.name}: ${j.goal}`); j.tasks.forEach(t => { remember(t.who, `We finished ${j.name} together`); j.tasks.forEach(o => { if (o.who !== t.who && byName(o.who) && byName(t.who)) feel(t.who, o.who, 1, `we did ${j.name} together`); }); }); save(); }
   function review(who, a) {
     const j = active(), t = j && j.tasks[a.task]; if (!t || t.state !== 'done') return;
     if (a.ok === false && !t.again) { t.state = ''; t.again = true; post(j, who.personName, `${t.who}, once more please: ${plain(a.note, 90)}`); appendAgentChat(`🔎 ${who.personName} sent "${t.what}" back to ${t.who}${a.note ? ' — ' + plain(a.note, 100) : ''}`); }
@@ -436,7 +436,7 @@
         if (o.mindTrip) o.mindTrip.until += Math.hypot(o.mindTrip.x - o.x, o.mindTrip.z - o.z) * 1400; // time to walk there as well
         o.mindTask = ''; return true;
       },
-      felt: (o, go, how) => { note(o.personName, `went to ${label(go)}: ${how}`); remember(o.personName, `I chose ${label(go)} myself: ${how}`); if (/love|not|too|rain/.test(how)) appendAgentChat(`🧠 ${o.personName} after ${label(go)}: ${how}`); save(); },
+      felt: (o, go, how) => { note(o.personName, `went to ${label(go)}: ${how}`); remember(o.personName, `I chose ${label(go)} myself: ${how}`); window.VyomaHeart.stir(o, /love|nice/.test(how) ? 'goodtrip' : 'badtrip', `${label(go)}: ${how}`); showSpeechBubble(o, `${window.VyomaHeart.face(o)} ${how}`); if (/love|not|too|rain/.test(how)) appendAgentChat(`🧠 ${o.personName} after ${label(go)}: ${how}`); save(); },
       say: (o, thought) => { showSpeechBubble(o, `💭 ${thought}`); if (performance.now() > quiet) { quiet = performance.now() + 25000; appendAgentChat(`🧠 ${o.personName} (deciding): ${thought}`); } } });
     if (!gone && !started) wander(h);
   }
@@ -520,7 +520,7 @@
     if (p.asleep) return `In bed at home since 11 PM, asleep ${long}, mumbling an answer half asleep`;
     return p.currentActivity || p.trait;
   }
-  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: window.VyomaBrain.inside(p, label), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
+  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: `${window.VyomaBrain.inside(p, label)}; ${window.VyomaHeart.inside(p)}`, code: [window.VyomaLM.inside() && `the city's own language models, trained by all of us: ${window.VyomaLM.inside()}`, window.VyomaAPI.inside(p), ...window.VyomaCode.inside(p)].filter(Boolean).slice(0, 6), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
     plan: m.plan.map(s => `${s.when}: ${label(s.go)}${s.with ? ' with ' + s.with : ''}${s.why ? ', ' + s.why.slice(0, 60) : ''} (${s.state === 'done' ? 'done' : s.state === 'doing' ? 'doing it now' : s.state === 'missed' ? 'did not happen' : 'still to do'})`),
     opinions: m.views.slice(-4).map(v => `${v.on}: ${v.view}`),
     friends: Object.entries(m.bonds).sort((a, b) => Math.abs(b[1].n) - Math.abs(a[1].n)).slice(0, 5).map(([n, b]) => `${n}: ${closeness(b.n)}${b.why ? ', ' + b.why.slice(0, 60) : ''}`) }; };
@@ -533,7 +533,7 @@
       me: person(me, asked), partner: partner ? person(partner, asked) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
     };
   }
-  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 49) / 10)); // the bigger Vyoma is enough for 49
+  const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 51) / 10)); // the bigger Vyoma is enough for 51
   async function ask(body, wait) {
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), wait);
     try {
@@ -590,6 +590,10 @@
   async function reply(raw, group, beside = []) {
     const [who, partner, ...others] = group;
     lastTouch = performance.now(); hearCreator(raw);
+    const said = window.VyomaHeart.heard(raw); for (const p of group) window.VyomaHeart.stir(p, said || 'called', { praised: 'the visitor was kind to me', scolded: 'the visitor was hard on me', comfort: 'the visitor is not well' }[said] || 'the visitor came to talk to me');
+    if (/\bmodels?\b|\bllm/i.test(raw)) showSpeechBubble(who, '🤖 training…');
+    const made = group.length < 3 && (await window.VyomaAPI.request(who, raw) || await window.VyomaLM.request(who, raw) || window.VyomaCode.request(who, raw)); // their own code and networks are really made here, not talked about
+    if (made) { if (made.show) made.show.split('\n').forEach(t => appendChat(t, 'bot')); window.VyomaHeart.stir(who, 'made', 'I made something myself'); return { lines: [{ who: who.personName, text: made.say }], raw: [], built: [], audio: null }; }
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
@@ -655,7 +659,7 @@
     const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
       : "my thinking (the AI) isn't available right now, so I can't give you a proper answer. Please ask me again in a little while.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
-    const own = window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
+    const own = window.VyomaHeart.answer(p, q) || window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
     return `Sorry, I heard you, but ${sorry}`;
   }
@@ -695,20 +699,46 @@
   // In between, one of them reads something on the internet, out of their own curiosity, and tells a friend. No AI is asked
   async function explore() {
     if (document.hidden || noServer || timeScale === 0) return;
-    const B = window.VyomaBrain, turn = B.reader(people()); if (!turn) return;
+    const B = window.VyomaBrain, H = window.VyomaHeart, C = window.VyomaCode, dip = Math.random(), turn = (dip < .4 && H.study(people())) || (dip < .55 && C.study(people())) || B.reader(people()); if (!turn) return;
     try {
       const look = async (topic, pages) => { const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ mode: 'explore', speaker: turn.o.personName, topic, pages }) }); return res.ok ? res.json() : null; };
       const d = await look(turn.topic); let k = d && d.learned; if (!k) return;
       if (Array.isArray(d.read) && d.read.length) { const more = await look(k.title, await readFor(d.read)); if (more && more.learned && more.learned.title === k.title) k = more.learned; } // where to go from here, when the server could not ask
       const o = turn.o, note = { on: plain(k.title, 60), fact: plain(k.fact, 270), good: k.good !== false };
-      if (!B.learned(o, note)) return;
+      const fresh = B.learned(o, note), rule = H.grow(o, note.on, 'Wikipedia'); H.stir(o, note.good ? 'readgood' : 'readbad', `I read about ${note.on}`);
+      if (rule) appendAgentChat(`💗 ${o.personName} found a new feeling: ${note.on}. "${rule}."`);
+      if (C.studied(o, note.on)) appendAgentChat(`💻 ${o.personName} is getting better at coding (level ${C.mind(o).skill})`);
+      if (!fresh) return;
       B.curious(B.brain(o), Array.isArray(k.next) ? k.next.map(t => plain(t, 60)).filter(Boolean) : []);
       appendAgentChat(`🌐 ${o.personName} read about ${note.on} on Wikipedia: ${plain(note.fact, 170)}${note.good ? '' : ' — That was a bad thing. It must not happen again.'}`);
       showSpeechBubble(o, `📖 ${note.on}`);
       const pal = people().filter(p => p !== o && !p.asleep && p.ageGroup !== 'baby' && (note.good || p.ageGroup === 'adult')).sort((a, b) => liking(o.personName, b.personName) * 6 - Math.hypot(b.x - o.x, b.z - o.z) - liking(o.personName, a.personName) * 6 + Math.hypot(a.x - o.x, a.z - o.z))[0];
-      if (pal && Math.random() < .5 && B.learned(pal, note, o.personName)) appendAgentChat(`🗨️ ${o.personName} told ${pal.personName} about ${note.on}`);
+      if (pal && Math.random() < .5 && B.learned(pal, note, o.personName)) { H.stir(pal, 'told', `${o.personName} told me about ${note.on}`); appendAgentChat(`🗨️ ${o.personName} told ${pal.personName} about ${note.on}`); }
       B.save();
     } catch (_) { /* no server just now */ }
+  }
+  // And they work on themselves: code, a small network, now and then a poem. All of it here, without the AI
+  let sitting = 0;
+  function create() {
+    if (document.hidden || timeScale === 0) return;
+    const C = window.VyomaCode, H = window.VyomaHeart, o = C.coder(people()); if (!o) return; sitting++;
+    if (sitting % 5 === 3) { const f = people().filter(p => !p.asleep && p.ageGroup !== 'baby').sort((a, b) => ((H.strongest(b)[0] || [0, 0])[1] + Math.random() * .5) - ((H.strongest(a)[0] || [0, 0])[1] + Math.random() * .5))[0]; if (f) { appendAgentChat(`📜 ${f.personName} wrote a poem: ${H.poem(f).replace(/ \| /g, ' / ')}`); H.stir(f, 'made', 'I wrote a poem'); } return; }
+    if (sitting % 5 === 1) {
+      const A = window.VyomaAPI, m = A.make(o), near = people().filter(p => p !== o && !p.asleep && p.ageGroup !== 'baby'), pal = near[Math.floor(Math.random() * near.length)], u = pal && Math.random() < .6 ? A.use(pal) : null;
+      if (m) { appendAgentChat(`🔌 ${o.personName} built an API: ${m.at} tells ${m.does}`); H.stir(o, 'made', 'I built an API'); }
+      if (u) appendAgentChat(`🔌 ${pal.personName} called ${u.at} with their own key: ${u.data.slice(0, 130)}`);
+      if (m || u) return;
+    }
+    if (sitting % 5 === 0) { const t = C.train(o); appendAgentChat(`🤖 ${o.personName} trained a small neural network of ${t.numbers} numbers: wrong by ${t.after.toFixed(2)}, where guessing is wrong by ${t.plain.toFixed(2)}`); H.stir(o, 'made', 'I trained my own network'); return; }
+    const r = C.improve(o); if (!r.kept) return;
+    appendAgentChat(`💻 ${o.personName} rewrote their own mind (version ${C.mind(o).version}): ${r.kept} — simulated days ${r.gain}% better`); H.stir(o, 'made', 'my own code got better');
+  }
+  async function teach() { // all of them together, on their own language models
+    if (document.hidden || timeScale === 0) return;
+    const d = await window.VyomaLM.work(), L = window.VyomaLM; if (!d) return; const n = d.name;
+    const self = byName(n === 'mini' ? 'Mini' : 'Max'); if (self && !self.asleep && d.before < d.right) window.VyomaHeart.stir(self, 'made', 'I have just learned a little more');
+    if (d.grew) appendAgentChat(`🤖 The citizens made ${L.title(n)} bigger: ${d.numbers.toLocaleString('en-US')} numbers now`);
+    if (d.grew || (teach.n = (teach.n || 0) + 1) % 4 === 1) appendAgentChat(`🤖 ${L.tell(n)}. ${self ? self.personName : 'It'} babbles: “${d.sample.slice(0, 90)}”`);
   }
   function keepExploring(ms) { setTimeout(async () => { await explore(); keepExploring(performance.now() - lastTouch > 600000 ? 400000 : 110000); }, ms); }
   function schedule(ms) {
@@ -792,7 +822,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, voices, say, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, explore, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, say, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, explore, create, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
@@ -806,6 +836,8 @@
       setInterval(followPlans, 12000);
       schedule(9000);
       keepExploring(35000);
+      setInterval(create, 50000);
+      setInterval(teach, 45000);
     }
   };
 })();

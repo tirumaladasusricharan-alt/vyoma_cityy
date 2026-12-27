@@ -46,14 +46,14 @@ window.VyomaBrain = (() => {
 
   // Every choice is weighed by this person's own needs, tastes and habits
   function weigh(o, b, w) {
-    const all = [];
+    const all = [], C = window.VyomaCode, lean = C ? C.lean(o) : { want: {}, go: {} }; // their own rules and their own small network have a say
     for (const go of Object.keys(GIVES)) {
       if ((go === 'casino' && o.ageGroup !== 'adult') || (go === 'fix_lamps' && o.ageGroup !== 'adult') || (go === 'beach' && (w.h < 12 || w.h >= 15 || w.beach > 2)) || (go === 'rooftop' && w.h < 12)) continue;
       let gain = 0, most = 0, why = 'fun';
-      for (const [n, much] of Object.entries(GIVES[go])) { const v = b.need[n] * b.need[n] * much * b.weight[n]; gain += v; if (v > most) { most = v; why = n; } }
+      for (const [n, much] of Object.entries(GIVES[go])) { const v = b.need[n] * b.need[n] * much * b.weight[n] * (1 + (lean.want[n] || 0)); gain += v; if (v > most) { most = v; why = n; } }
       const wet = w.rain && OUT.has(go), seen = b.recent.indexOf(go);
       const [x, z] = w.at(go) || [o.x, o.z], far = Math.hypot(x - o.x, z - o.z);
-      const score = gain + b.taste[go] * .22 + (b.been[go] ? 0 : .1 * b.weight.wonder) - (seen >= 0 ? .3 / (seen + 1) : 0) - (wet ? .35 : 0) - Math.min(far, 60) * .002 - w.busy(go) * (b.weight.quiet - b.weight.company + .6) * .05 + (Math.random() - .5) * b.bold;
+      const score = gain + (lean.go[go] || 0) + (C ? C.expect(o, go) * .15 : 0) + b.taste[go] * .22 + (b.been[go] ? 0 : .1 * b.weight.wonder) - (seen >= 0 ? .3 / (seen + 1) : 0) - (wet ? .35 : 0) - Math.min(far, 60) * .002 - w.busy(go) * (b.weight.quiet - b.weight.company + .6) * .05 + (Math.random() - .5) * b.bold;
       all.push({ go, score, why, wet });
     }
     return all.sort((p, q) => q.score - p.score);
@@ -134,5 +134,5 @@ window.VyomaBrain = (() => {
     return null;
   }
   window.addEventListener('pagehide', () => { if (brains.size) save(); });
-  return { learned, curious, reader, recall, knows, think, inside, answer, brain, weigh, save, NEEDS, GIVES };
+  return { learned, curious, reader, recall, knows, think, inside, answer, brain, weigh, save, NEEDS, GIVES, RISE };
 })();

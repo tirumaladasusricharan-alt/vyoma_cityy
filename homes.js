@@ -38,7 +38,8 @@
     };
     for (const [owner, x, z, wall, roof, love] of BUILDERS) list.push({ owner, x, z, wall, roof, love, sign: window.claimName(`${owner} Home`) }); // the five builders live where they always did, as near as there is room
     const put = (s, x, z) => { s.q = start(x, z); placed.push(s); };
-    const waiting = list.filter(s => { const q = start(s.x, s.z); if (!fits(q, null)) return true; put(s, s.x, s.z); return false; });
+    const LATE = ['Mini', 'Max'], late = list.filter(s => LATE.includes(s.owner)); // newcomers settle when everybody else has their place, so nobody's home moves
+    const waiting = list.filter(s => { if (late.includes(s)) return false; const q = start(s.x, s.z); if (!fits(q, null)) return true; put(s, s.x, s.z); return false; });
     const settle = (who) => { for (const s of who) { const at = near(s.x, s.z, 2.75, 2.45) || near(s.x, s.z, 2.35, 2.2) || near(s.x, s.z, 2, 1.9) || s.last; if (at) put(s, at[0], at[1]); else console.warn('no plot for', s.owner); } };
     settle(waiting);
     const grow = () => { for (let moved = true; moved;) { // everyone takes a small step outwards in turn, so neighbours share fairly
@@ -52,7 +53,7 @@
     grow();
     const tight = placed.filter(s => s.q[1] - s.q[0] < 5 || s.q[3] - s.q[2] < 4.6); // squeezed all the same: these move too
     for (const s of tight) { s.last = [s.q[0] + START[0], s.q[2] + START[1]]; placed.splice(placed.indexOf(s), 1); }
-    settle(tight); grow();
+    settle(tight); grow(); settle(late); grow();
     for (const s of placed) [s.l, s.r, s.b, s.f] = s.q;
     for (const s of placed) house(s, room);
   }

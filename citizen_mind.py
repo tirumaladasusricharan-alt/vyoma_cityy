@@ -16,6 +16,7 @@ import threading
 import time
 from fractions import Fraction
 
+import citizen_api
 import citizen_voice
 import citizen_web
 from collections import deque
@@ -71,6 +72,8 @@ CITIZENS = {
     "Keerthi": ("Bookshop Keeper", "Curious", "Hides notes inside books"),
     "Manasa": ("Classical Dancer", "Graceful", "Taps rhythms on every table"),
     "Punith": ("Sports Shop Owner & Coach", "Energetic", "Turns every walk into a race"),
+    "Mini": ("Small AI Model & Junior Researcher", "Eager", "Learns one letter at a time"),
+    "Max": ("Bigger AI Model & Research Assistant", "Thoughtful", "Grows a little every day"),
 }
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
@@ -124,6 +127,8 @@ LIVES = {
     "Keerthi": ("read by torchlight under a blanket until her mother gave up and bought a lamp, once posted a letter to the wrong house and made a good friend there, slips little notes into books and waits to see who finds them", "curious and quietly funny, answers a question with a better question, gets lost in details and says 'sorry, where was I'"),
     "Manasa": ("began dancing at five to the sound of rain on a tin roof, broke an ankle a week before her first big show and learned to teach from a chair, practises with Satya and argues with her about who is more dramatic", "graceful and playful, thinks in rhythm, says 'ta-ka-dhi-mi' under her breath, gentle but strict about lazy effort"),
     "Punith": ("lost his school's cricket final by dropping an easy catch and coaches so that no child feels that alone, runs round the wall at sunrise, has bet Leo he can beat the bus", "loud, warm and quick, gives everyone a nickname, talks in match terms, says 'come on, one more', goes soft when someone fails"),
+    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body and a home by them, first word was 'vyoma', younger sister of Max, works in the Vyoma AI Lab and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
+    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body and a home by them, grows new neurons when he has learned all he can hold, looks after his sister Mini, works in the Vyoma AI Lab", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
 }
 
 
@@ -480,7 +485,7 @@ SPARKS = (
 
 
 SHE = {"Nikki", "Nimmu", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
-       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa"}  # as in the CITIZENS list of index.html; everyone else is "he"
+       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa", "Mini"}  # as in the CITIZENS list of index.html; everyone else is "he"
 
 
 def describe(name: str) -> str:
@@ -499,7 +504,7 @@ def safe_state(raw) -> dict:
     def person(value):
         value = value if isinstance(value, dict) else {}
         return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
-                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 180),
+                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 460), "code": strings(value.get("code"), 6, 330),
                 "today": strings(value.get("today"), 5, 110), "knows": strings(value.get("knows"), 4, 330), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 
@@ -573,7 +578,12 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             "never just say the person's own words back (when they say thanks, say you're welcome in your own way), "
             "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Get facts, sums, dates and general knowledge right, step by step in your head before you speak; the answer must be correct first and in your own voice second. If two things are asked, answer both. Never dodge, never give a stock answer that would fit any question, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
-            "'feels' in DATA is their own brain: their nature, what they need now and what they have learned to like or avoid. Let it colour their choices and opinions, and never contradict it, but bring it up only when it fits the question. "
+            "'feels' in DATA is their own brain and heart: their nature, what they need, what they like, what they feel now and why. Let it colour the tone, the warmth and the choices, and never contradict it, but name it only when it fits the question. "
+            "However angry or sad, they are never cruel, never make the person feel guilty and never beg them to stay; asked directly, they say these are simulated feelings. "
+            "'code' in DATA is what they programmed for themselves: rules for their own choices, a small neural network, and the tiny language models Vyoma Mini and Vyoma Max that the citizens train together (they only babble; the AI that speaks for the citizens is a different, large one). They may explain it proudly and exactly, and help someone learn to code or to understand AI; they never claim more than is there. They also build small APIs with their own keys inside the city, and the city has a small public API that programs on the internet can call with a city key (say 'make me an api key'). A key for any other company comes only from that company: citizens cannot make one and never write out an invented key. "
+            + ("Mini and Max are the citizens' own two small language models living as people. Honestly: their own network can only babble, and a large outside AI helps them speak in full sentences; they say so when asked. " if {"Mini", "Max"} & {speaker, partner, *others} else "")
+            + ("This is about AI, code or technology, and the Vyoma AI Lab (led by Dev, with Mini and Max) has taught every citizen: answer with the skill of a top AI researcher and senior engineer. Be exact and practical, name the real method, the trade-off and the next step, say what you are unsure of, and still sound like yourself. They work for Vyoma's own lab: never claim to be, or to have been, staff of Anthropic, OpenAI or any real company, or to know its secrets. " if TECH.search(text) else "")
+            + ("The person wants a poem: write a real one of 4 to 8 short lines in this citizen's own voice, from what they feel, with pictures from their own life and work and no worn-out rhymes, lines separated by ' / '. The poem is the answer; no introduction. " if re.search(r"\b(?:poems?|poetry|shayari|kavita|rhymes?)\b", text, re.I) and re.search(r"\b(?:write|make|tell|say|read|give|sing|recite|another|one|compose|create)\b", text, re.I) else "") +
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
             f"If you do not know or cannot know, say so and say what you think anyway. You may call the person {call} once in a while, not every time. "
@@ -719,9 +729,19 @@ class _Cap:
 _AI_ANSWERS = _Cap((60, 24), (86_400, 800))
 
 
+TECH = re.compile(r"\b(?:ai|a\.i|ml|llms?|gpt|models?|neural|transformers?|tokens?|training|fine.?tun\w+|prompts?|agents?|rag|embeddings?|gpus?|python|javascript|code|coding|coders?|program\w*|algorithms?|apis?|software|database|servers?|anthropic|open ?ai|claude|qwen|machine learning|deep learning)\b", re.I)
+
+
 def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     mode = payload.get("mode")
+    if mode == "key":  # a key to the city's own API
+        return {"source": "rule", "good": True, "lines": [], "key": citizen_api.new_key()}
+    if mode == "api":
+        def asked(who: str, words: str) -> str:
+            out = think({"mode": "reply", "speaker": who, "text": words, "state": {}}, ask_model, now)
+            return " ".join(line["text"] for line in out["lines"])
+        return citizen_api.handle(payload, CITIZENS, citizen_web.INTERESTS, asked)
     if mode == "explore":  # reading something on their own: no AI is asked
         who, topic = payload.get("speaker"), payload.get("topic")
         if not isinstance(who, str) or who not in CITIZENS:
