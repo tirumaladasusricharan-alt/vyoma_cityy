@@ -17,15 +17,16 @@
   <script src="homes.js?v=5"></script>
   <script src="farm.js?v=2"></script>
   <script src="growth.js?v=3"></script>
-  <script src="people.js?v=3"></script>
+  <script src="people.js?v=4"></script>
   <script src="graphics.js?v=20"></script>
   <script src="rooms.js?v=6"></script>
   <script src="brain.js?v=3"></script>
-  <script src="heart.js?v=1"></script>
+  <script src="heart.js?v=2"></script>
   <script src="code.js?v=1"></script>
-  <script src="lm.js?v=1"></script>
-  <script src="api.js?v=1"></script>
-  <script src="mind.js?v=32"></script>
+  <script src="family.js?v=1"></script>
+  <script src="lm.js?v=2"></script>
+  <script src="api.js?v=2"></script>
+  <script src="mind.js?v=33"></script>
   <style>
     :root {
       --bg: #050811;
@@ -132,6 +133,11 @@
       border-radius: 8px;
       backdrop-filter: blur(12px);
     }
+    #familyBox { max-height: 230px; overflow-y: auto; font-size: 0.74rem; line-height: 1.35; }
+    .fam-row { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+    .fam-row b { color: #e2e8f0; } .fam-row small { color: #94a3b8; font-size: 0.66rem; } .fam-row > b + small { grid-row: 2; } .fam-row span { color: #7dd3fc; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .fam-bar { grid-column: 1 / -1; height: 4px; margin: 3px 0; border-radius: 3px; background: rgba(148, 163, 184, 0.22); overflow: hidden; } .fam-bar i { display: block; height: 100%; background: #38bdf8; }
+    .fam-row > small:last-child { grid-column: 1 / -1; } .fam-note { color: #94a3b8; padding-top: 6px; }
     .chat-msg { font-size: 0.72rem; line-height: 1.35; padding: 5px 8px; border-radius: 8px; max-width: 92%; }
     .chat-msg.bot { align-self: flex-start; background: rgba(45, 18, 72, 0.78); border: 1px solid rgba(196, 168, 255, 0.35); color: #f3ebff; }
     .chat-msg.user { align-self: flex-end; background: rgba(85, 42, 138, 0.82); border: 1px solid rgba(255, 210, 122, 0.45); color: #fff; }
@@ -249,6 +255,14 @@
         </div>
         <button id="btnScrollAgent" onclick="jumpToBottom('agentChatter','btnScrollAgent')" style="display:none;position:absolute;right:8px;bottom:10px;padding:3px 8px;border-radius:999px;background:#38bdf8;color:#0f172a;font-weight:700;font-size:0.72rem;border:none;box-shadow:0 2px 8px rgba(0,0,0,0.4);">↓</button>
       </div>
+    </div>
+
+    <!-- 1c. The AI family: who built whom, and how well each model has learned -->
+    <div class="section">
+      <details id="familyDetails" open>
+        <summary class="section-title" style="cursor:pointer;">🌳 AI Family &amp; Learning</summary>
+        <div id="familyBox"><div class="fam-note">Loading the family…</div></div>
+      </details>
     </div>
 
     <!-- 2. Explore Earth & Indoor Access -->
@@ -3351,6 +3365,7 @@
 
     // Initialize Vyoma City immediately with all 51 named Citizens (including Cosmos!), City, Construction Zone, Animals & Landmarks
     for (let i = 0; i < 51; i++) spawnOrganism({ stage: 4, species: 'Human' });
+    window.VyomaFamily.arrive(spawnOrganism); // the AI models that Mini, Max and their children have built so far
     buildTown(0, -6);
     window.VyomaTrips.buildRoad();
     buildMonument('pyramid', -10.5, -14.0); // clear of the library's door

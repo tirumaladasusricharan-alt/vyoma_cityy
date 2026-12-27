@@ -201,8 +201,8 @@ class TestValidation(unittest.TestCase):
     def test_the_page_and_the_server_know_the_same_citizens(self):
         page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.html"), encoding="utf-8").read()
         names = re.findall(r"\{ name: '(\w+)', gender:", page)
-        self.assertEqual(names and sorted(names), sorted(mind.CITIZENS))
-        self.assertEqual(sorted(names), sorted(mind.LIVES))
+        self.assertEqual(names and sorted(names), sorted(set(mind.CITIZENS) - set(mind.FAMILY)))  # the AI children come later, from family.js
+        self.assertEqual(sorted(mind.CITIZENS), sorted(mind.LIVES))
         self.assertIn(f"i < {len(names)}; i++) spawnOrganism", page)
         for name in ("Satish", "Swaroop", "Hajith", "Harika", "Darshu"):
             hut = {"do": "build", "what": "hut", "name": "Test Hut"}
@@ -278,7 +278,9 @@ class TestValidation(unittest.TestCase):
     def test_he_and_she_match_the_page(self):
         with open("index.html", encoding="utf-8") as f:
             page = dict(re.findall(r"name: ?'(\w+)'[^}]*?gender: ?'(\w+)'", f.read()))
-        self.assertEqual({n for n, g in page.items() if g == "female"}, mind.SHE)
+        kids = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "family.js"), encoding="utf-8").read()
+        girls = set(re.findall(r"p\('(\w+)', '\w+', \d+, 'female'", kids))
+        self.assertEqual({n for n, g in page.items() if g == "female"} | girls, mind.SHE)
         self.assertTrue(mind.describe("Anell").startswith("Anell (he)"))
 
     def test_everyone_has_a_voice_of_their_own(self):
@@ -328,7 +330,7 @@ class TestValidation(unittest.TestCase):
 
     def test_garbage_from_the_model_becomes_no_thought(self):
         for raw in ("", "no json", "[]", "{", "{}", '{"lines": 5}', '{"lines":[{"who":"Nikki"}]}', "[" * 5000 + "{" * 5000 + "}", None):
-            self.assertEqual(run(raw)["source"], "none", raw and raw[:20])
+            self.assertNotEqual(run(raw)["source"], "ai", raw and raw[:20])  # the citizen may answer from their own head instead
 
     def test_bad_requests_are_rejected(self):
         for bad in ({"mode": "admin"}, {"speaker": "Hacker"}, {"speaker": ["Nikki"]}, {"text": ""}, {"mode": "talk", "partner": "Nikki"}):
@@ -532,7 +534,7 @@ class CityApi(unittest.TestCase):
 
     def test_services(self):
         key = mind.citizen_api.new_key()
-        self.assertEqual(len(self.call(key=key, call="/citizens")["data"]), len(mind.CITIZENS))
+        self.assertEqual(len(self.call(key=key, call="/citizens")["data"]), sum(map(mind.lives, mind.CITIZENS)))
         self.assertEqual(self.call(key=key, call="/citizens/max")["data"]["name"], "Max")
         self.assertEqual(self.call(key=key, call="/../groq.key")["status"], 404)
         self.assertEqual(self.call(key=key, call="/ask", who="Max")["status"], 400)
@@ -540,6 +542,47 @@ class CityApi(unittest.TestCase):
             said = mind.citizen_api.handle({"key": key, "call": "/ask", "who": "Max", "text": "hi"}, mind.CITIZENS, {}, lambda w, t: "Hello!")
         self.assertEqual(said["data"], {"who": "Max", "says": "Hello!"})
         self.assertIn(429, [self.call(key=key, call="/citizens")["status"] for _ in range(31)])
+
+
+class AiFamily(unittest.TestCase):
+    def test_same_list_on_both_sides(self):
+        with open("family.js", encoding="utf-8") as f:
+            page = {n: (m, int(d)) for n, m, d in re.findall(r"p\('(\w+)', '(\w+)', (\d+)", f.read())}
+        self.assertEqual(page, mind.FAMILY)
+        for name, (maker, day) in mind.FAMILY.items():
+            self.assertTrue(maker in ("Mini", "Max") or day - mind.FAMILY[maker][1] >= 14)
+
+    def test_generations_go_on(self):
+        tree = mind.citizen_lm.generations(mind.FAMILY, 4000)
+        names, day = [t[0] for t in tree], {t[0]: t[3] for t in tree}
+        self.assertEqual(len(names), len(set(names)))
+        self.assertGreater(tree[-1][2], 200)
+        for name, maker, gen, when in tree:
+            self.assertTrue(maker in ("Mini", "Max") or when - day[maker] >= 14, name)
+
+    def test_the_ai_family_needs_no_outside_ai(self):
+        def never(*a):
+            raise AssertionError("no outside AI")
+        for text, word in (("what is your work here", "Mini"), ("is mini your sister or your partner", "partner"), ("what is a volcano", "lava")):
+            out = mind.think({"mode": "reply", "speaker": "Max", "text": text}, never, "now")
+            self.assertIn(word, out["lines"][0]["text"])
+        out = mind.think({"mode": "reply", "speaker": "Ravi", "text": "what is your work"}, lambda *a: None, "now")
+        self.assertIn("Farmer", out["lines"][0]["text"])
+
+    def test_a_lesson(self):
+        with mock.patch.dict(mind.citizen_lm._state, {"last": 0.0}):
+            out = mind.think({"mode": "models", "name": "Mini"}, None, "now")
+        self.assertEqual(out["taught"]["name"], "Mini")
+        self.assertTrue(0 < out["models"]["Mini"]["right"] < 1)
+        self.assertNotIn("Nobody", mind.think({"mode": "models", "name": "Nobody"}, None, "now")["models"])
+
+    def test_they_come_with_time(self):
+        first = min(mind.FAMILY, key=lambda n: mind.FAMILY[n][1])
+        with mock.patch.object(mind, "FOUNDED", mind.datetime.datetime.now(mind.datetime.timezone.utc).date()):
+            self.assertFalse(mind.lives(first))
+            self.assertTrue(mind.lives("Mini"))
+        with mock.patch.object(mind, "FOUNDED", mind.datetime.date(2020, 1, 1)):
+            self.assertTrue(all(map(mind.lives, mind.CITIZENS)))
 
 
 if __name__ == "__main__":

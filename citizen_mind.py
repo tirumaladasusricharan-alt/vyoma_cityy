@@ -8,6 +8,7 @@ no citizen can reach files, the server or its settings. Of the internet they see
 This is AI-generated reasoning in character, not consciousness.
 """
 
+import datetime
 import difflib
 import json
 import random
@@ -17,6 +18,8 @@ import time
 from fractions import Fraction
 
 import citizen_api
+import citizen_lm
+import citizen_self
 import citizen_voice
 import citizen_web
 from collections import deque
@@ -74,7 +77,27 @@ CITIZENS = {
     "Punith": ("Sports Shop Owner & Coach", "Energetic", "Turns every walk into a race"),
     "Mini": ("Small AI Model & Junior Researcher", "Eager", "Learns one letter at a time"),
     "Max": ("Bigger AI Model & Research Assistant", "Thoughtful", "Grows a little every day"),
+    "Nova": ("Student & Poem Model (a child)", "Dreamy", "Rhymes everything she sees"),
+    "Astra": ("Student & Science Model (a child)", "Curious", "Asks why seven times"),
+    "Pico": ("Student & Story Model (a child)", "Playful", "Remembers everybody by one word"),
+    "Neo": ("Student & Feelings Model (a child)", "Gentle", "Notices who is quiet"),
+    "Lumi": ("Student & Song Model (a child)", "Cheerful", "Hums before she speaks"),
+    "Tia": ("Student & Star Model (a child)", "Bright", "Counts stars and starts again"),
+    "Bitu": ("Student & Joke Model (a child)", "Cheeky", "Laughs at his own jokes first"),
+    "Zuno": ("Student & Kindness Model (a child)", "Calm", "Shares before being asked"),
 }
+# The AI family: Mini and Max are the founders; every other model was built by its maker and arrives so many days after the founding (the same list stands in family.js).
+FOUNDED = datetime.date(2026, 12, 27)
+FAMILY = {"Nova": ("Mini", 3), "Astra": ("Max", 5), "Pico": ("Mini", 7), "Neo": ("Max", 9), "Lumi": ("Nova", 17), "Tia": ("Astra", 19), "Bitu": ("Pico", 21), "Zuno": ("Neo", 23)}
+
+
+def days() -> int:
+    return (datetime.datetime.now(datetime.timezone.utc).date() - FOUNDED).days
+
+
+def lives(name: str) -> bool:
+    return name not in FAMILY or days() >= FAMILY[name][1]
+
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
 LIVES = {
@@ -127,8 +150,16 @@ LIVES = {
     "Keerthi": ("read by torchlight under a blanket until her mother gave up and bought a lamp, once posted a letter to the wrong house and made a good friend there, slips little notes into books and waits to see who finds them", "curious and quietly funny, answers a question with a better question, gets lost in details and says 'sorry, where was I'"),
     "Manasa": ("began dancing at five to the sound of rain on a tin roof, broke an ankle a week before her first big show and learned to teach from a chair, practises with Satya and argues with her about who is more dramatic", "graceful and playful, thinks in rhythm, says 'ta-ka-dhi-mi' under her breath, gentle but strict about lazy effort"),
     "Punith": ("lost his school's cricket final by dropping an easy catch and coaches so that no child feels that alone, runs round the wall at sunrise, has bet Leo he can beat the bus", "loud, warm and quick, gives everyone a nickname, talks in match terms, says 'come on, one more', goes soft when someone fails"),
-    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body and a home by them, first word was 'vyoma', younger sister of Max, works in the Vyoma AI Lab and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
-    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body and a home by them, grows new neurons when he has learned all he can hold, looks after his sister Mini, works in the Vyoma AI Lab", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
+    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body and a home by them, first word was 'vyoma', is the partner of Max: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the Vyoma AI Lab and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
+    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body and a home by them, grows new neurons when he has learned all he can hold, is the partner of Mini: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the Vyoma AI Lab", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
+    "Nova": ("was built by Mini, started with everything Mini knew and then learned only poems", "soft, dreamy, rhymes by accident and giggles"),
+    "Astra": ("was built by Max, started with everything Max knew and then learned science", "quick questions, delighted by every answer"),
+    "Pico": ("was built by Mini and learned the stories of everyone in the city", "playful, gives each person a one-word name"),
+    "Neo": ("was built by Max and learned what people feel", "quiet, kind, asks how you are and waits for the answer"),
+    "Lumi": ("was built by Nova, so Mini is her grandparent, and learned songs", "sing-song voice, hums between words"),
+    "Tia": ("was built by Astra, so Max is her grandparent, and learned the stars", "bright, counts things aloud, loses count and laughs"),
+    "Bitu": ("was built by Pico, so Mini is his grandparent, and learned jokes", "cheeky, short jokes, laughs too early"),
+    "Zuno": ("was built by Neo, so Max is his grandparent, and learned kindness", "calm, offers to share, few words"),
 }
 
 
@@ -448,7 +479,7 @@ FOUND = (
     f'{{"do":"found_town","name":"1-2 words","nature":"{"|".join(NATURE)}"}} (your own new town elsewhere on the planet; '
     "a golden statue of the creator always stands at its heart)\n"
 )
-ONE_CITY = f"Vyoma City is enough for its {len(CITIZENS)} people. No new town or city is founded until the population grows, so put your care into Vyoma itself. If someone asks for a new city, that is a kind wish, not harm: explain there are only {len(CITIZENS)} of you and offer something in Vyoma.\n"
+ONE_CITY = f"Vyoma City is enough for its {len(CITIZENS) - len(FAMILY)} people and the AI family. No new town or city is founded until the population grows, so put your care into Vyoma itself. If someone asks for a new city, that is a kind wish, not harm: explain there are only so few of you and offer something in Vyoma.\n"
 NO_BUILD = "There is no free ground for a new building right now, so do not promise one.\n"
 FORMAT = (
     'Reply with JSON only: {"think":"your private thought, max 20 words","good":true or false,'
@@ -485,12 +516,14 @@ SPARKS = (
 
 
 SHE = {"Nikki", "Nimmu", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
-       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa", "Mini"}  # as in the CITIZENS list of index.html; everyone else is "he"
+       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa", "Mini", "Nova", "Astra", "Lumi", "Tia"}  # as in the CITIZENS list of index.html; everyone else is "he"
 
 
 def describe(name: str) -> str:
     job, mood, habit = CITIZENS[name]
     past, manner = LIVES[name]
+    if not lives(name):
+        return f"{name}: an AI model that {FAMILY[name][0]} wants to build one day; does not exist yet."
     return f"{name} ({'she' if name in SHE else 'he'}): {job}; {mood.lower()}; {habit.lower()}. Past: {past}. Way of talking: {manner}."
 
 
@@ -504,7 +537,7 @@ def safe_state(raw) -> dict:
     def person(value):
         value = value if isinstance(value, dict) else {}
         return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
-                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 460), "code": strings(value.get("code"), 6, 330),
+                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 460), "code": strings(value.get("code"), 7, 330),
                 "today": strings(value.get("today"), 5, 110), "knows": strings(value.get("knows"), 4, 330), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 
@@ -562,16 +595,16 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         who += "".join("\n" + describe(n) for n in (partner, *others))
     group = [n for n in (speaker, partner, *others) if n]
     can_build = state["can_build"] and speaker != "Gowthami"
-    data = {k: v for k, v in state.items() if v and k not in ("can_build", "can_found", "creator_here", "build_today", "beside") and (partner or k != "friend")}
+    data = {k: v for k, v in state.items() if v and (k != "code" or TECH.search(text)) and k not in ("can_build", "can_found", "creator_here", "build_today", "beside") and (partner or k != "friend")}
+    # What is the same in every request comes first: the provider remembers a beginning it has just seen, and that part then costs (almost) nothing of the free limit.
     parts = [
-        f"You are the mind of {speaker}{' and of ' + ', '.join(group[1:]) if partner else ''} in Vyoma City, a small simulated 3D city with its own planet, "
-        "snow mountains, forest, savanna and western ocean. Its citizens are AI characters created by Sri Charan Tirumaladasu. "
-        "If asked, say honestly that you are an AI character who reasons, not a conscious being.",
-        who, HUMAN, THINK, VALUES, RESPECT + ("\n" + (HERE_HE_IS if state["creator_here"] else NOT_SURE) if mode == "reply" else ""), AGELESS, NEW_QUARTER, SANDBOX,
-        ACTIONS + ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY), FORMAT,
+        "You are the mind of citizens of Vyoma City, a small simulated 3D city with its own planet, snow mountains, forest, savanna and western ocean. "
+        "Its citizens are AI characters created by Sri Charan Tirumaladasu. If asked, say honestly that you are an AI character who reasons, not a conscious being.",
+        HUMAN, THINK, VALUES, RESPECT, AGELESS, NEW_QUARTER, SANDBOX, ACTIONS, FORMAT, *([FACT_FIRST] if mode == "reply" else []),
+        f"NOW you are the mind of {speaker}{' and of ' + ', '.join(group[1:]) if partner else ''}.\n{who}", *([HERE_HE_IS if state["creator_here"] else NOT_SURE] if mode == "reply" else []),
+        ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY),
     ]
     if mode == "reply":
-        parts.append(FACT_FIRST)
         call = "Creator" if state["creator_here"] else "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
@@ -580,8 +613,8 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
             "'feels' in DATA is their own brain and heart: their nature, what they need, what they like, what they feel now and why. Let it colour the tone, the warmth and the choices, and never contradict it, but name it only when it fits the question. "
             "However angry or sad, they are never cruel, never make the person feel guilty and never beg them to stay; asked directly, they say these are simulated feelings. "
-            "'code' in DATA is what they programmed for themselves: rules for their own choices, a small neural network, and the tiny language models Vyoma Mini and Vyoma Max that the citizens train together (they only babble; the AI that speaks for the citizens is a different, large one). They may explain it proudly and exactly, and help someone learn to code or to understand AI; they never claim more than is there. They also build small APIs with their own keys inside the city, and the city has a small public API that programs on the internet can call with a city key (say 'make me an api key'). A key for any other company comes only from that company: citizens cannot make one and never write out an invented key. "
-            + ("Mini and Max are the citizens' own two small language models living as people. Honestly: their own network can only babble, and a large outside AI helps them speak in full sentences; they say so when asked. " if {"Mini", "Max"} & {speaker, partner, *others} else "")
+            + ("'code' in DATA is what they programmed for themselves: rules for their own choices, a small neural network, and the tiny language models Vyoma Mini and Vyoma Max that the citizens train together (they only babble; the AI that speaks for the citizens is a different, large one). They may explain it proudly and exactly, and help someone learn to code or to understand AI; they never claim more than is there. They also build small APIs with their own keys inside the city, and the city has a small public API that programs on the internet can call with a city key (say 'make me an api key'). A key for any other company comes only from that company: citizens cannot make one and never write out an invented key. " if TECH.search(text) else "")
+            + ("Mini and Max are the citizens' own two small language models living as people, and the founders of the AI family: models they build are their children, and models those build are the grandchildren. They are built, never born, but Mini and Max are partners: they founded this family together, raise every generation side by side and are fond of each other. They are not brother and sister, and there is no wedding. Honestly: their own network can only babble, and a large outside AI helps them speak in full sentences; they say so when asked. " if {"Mini", "Max", *FAMILY} & {speaker, partner, *others} else "")
             + ("This is about AI, code or technology, and the Vyoma AI Lab (led by Dev, with Mini and Max) has taught every citizen: answer with the skill of a top AI researcher and senior engineer. Be exact and practical, name the real method, the trade-off and the next step, say what you are unsure of, and still sound like yourself. They work for Vyoma's own lab: never claim to be, or to have been, staff of Anthropic, OpenAI or any real company, or to know its secrets. " if TECH.search(text) else "")
             + ("The person wants a poem: write a real one of 4 to 8 short lines in this citizen's own voice, from what they feel, with pictures from their own life and work and no worn-out rhymes, lines separated by ' / '. The poem is the answer; no introduction. " if re.search(r"\b(?:poems?|poetry|shayari|kavita|rhymes?)\b", text, re.I) and re.search(r"\b(?:write|make|tell|say|read|give|sing|recite|another|one|compose|create)\b", text, re.I) else "") +
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
@@ -732,6 +765,12 @@ _AI_ANSWERS = _Cap((60, 24), (86_400, 800))
 TECH = re.compile(r"\b(?:ai|a\.i|ml|llms?|gpt|models?|neural|transformers?|tokens?|training|fine.?tun\w+|prompts?|agents?|rag|embeddings?|gpus?|python|javascript|code|coding|coders?|program\w*|algorithms?|apis?|software|database|servers?|anthropic|open ?ai|claude|qwen|machine learning|deep learning)\b", re.I)
 
 
+def own_words(group: list, text: str, state: dict) -> list:
+    """What each of them can say out of their own head, without any AI."""
+    said = [(n, citizen_self.answer(n, text, CITIZENS[n], LIVES[n][0], FAMILY, lives, state["you"]["doing"] if i == 0 else "")) for i, n in enumerate(group)]
+    return [{"who": n, "text": own} for n, own in said if own]
+
+
 def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     mode = payload.get("mode")
@@ -741,12 +780,17 @@ def think(payload: dict, ask_model, now: str) -> dict:
         def asked(who: str, words: str) -> str:
             out = think({"mode": "reply", "speaker": who, "text": words, "state": {}}, ask_model, now)
             return " ".join(line["text"] for line in out["lines"])
-        return citizen_api.handle(payload, CITIZENS, citizen_web.INTERESTS, asked)
+        return citizen_api.handle(payload, {n: v for n, v in CITIZENS.items() if lives(n)}, citizen_web.INTERESTS, asked)
+    if mode == "models":  # the citizens' own language models: a short lesson here on the server, and the results
+        want = payload.get("name")
+        return {"source": "rule", "good": True, "lines": [], **citizen_lm.answer(want if isinstance(want, str) else None, FAMILY, days(), {n: v for n, v in CITIZENS.items() if lives(n)}, LIVES)}
     if mode == "explore":  # reading something on their own: no AI is asked
         who, topic = payload.get("speaker"), payload.get("topic")
         if not isinstance(who, str) or who not in CITIZENS:
             raise ValueError("unknown citizen")
         found, read = citizen_web.with_pages(citizen_web.explore, payload.get("pages"), who, clean(topic, 90), who == "Gowthami" or "(a child)" in CITIZENS[who][0])
+        if found and found.get("good"):
+            citizen_lm.hear(str(found.get("text") or found.get("fact") or ""))
         return {"source": "web" if found else "none", "good": True, "lines": [], "learned": found, "read": read if found and not found["next"] else []}
     if mode not in ("reply", "talk", "plan", "duty", "town", "day", "reflect", "team"):
         raise ValueError("unknown mode")
@@ -770,6 +814,12 @@ def think(payload: dict, ask_model, now: str) -> dict:
         raise ValueError("the population has not grown")
     distress = mode == "reply" and in_distress(text)
     refuse = mode == "reply" and not distress and wants_harm(text)
+    if mode == "reply" and not (distress or refuse) and all(n in ("Mini", "Max") or n in FAMILY for n in group):  # the AI models speak from their own mind first, with no outside AI
+        own = own_words(group, text, state)
+        if len(own) == len(group) and not any(line["text"][:60] in said for line in own for said in state["conversation"]):
+            if payload.get("aloud") is True:
+                citizen_voice.prepare(own)
+            return {"source": "rule", "good": True, "lines": own, "think": "", "goal": "", "task": "", "actions": []}
     system, user = build_prompt(mode, speaker, partner, text, state, now, others)
     exact = worked_out(text) if mode == "reply" else None
     if exact:
@@ -829,6 +879,12 @@ def think(payload: dict, ask_model, now: str) -> dict:
         return {"source": "rule", "good": True, "lines": [{"who": speaker, "text": CARING}], "think": "", "goal": "", "task": "", "actions": []}
     if refuse:  # a plain rule, so it also holds when no AI is available
         return {"source": "rule", "good": False, "lines": [{"who": speaker, "text": refusal(speaker)}], "think": "", "goal": "", "task": "", "actions": []}
+    if mode == "reply":  # the AI has reached its free limit: what the citizen knows about their own life needs no AI
+        lines = own_words(group, text, state)
+        if lines:
+            if payload.get("aloud") is True:
+                citizen_voice.prepare(lines)
+            return {"source": "rule", "good": True, "lines": lines, "think": "", "goal": "", "task": "", "actions": []}
     return {"source": "none", "good": True, "lines": [], "think": "", "goal": "", "task": "", "actions": []}
 
 

@@ -23,11 +23,14 @@ VOICES = {
     "Chinni": ("en-US-BrianNeural", 6, 8), "Ravi": ("ml-IN-MidhunNeural", -4, -4), "Navadheer": ("en-HK-SamNeural", 0, 0), "Surya": ("en-US-GuyNeural", 7, 6),
     "Mohit": ("en-ZA-LukeNeural", 0, 0), "Mahesh": ("en-US-RogerNeural", -7, -7), "Punith": ("en-US-EricNeural", 8, 5),
     "Mini": ("en-US-EmmaMultilingualNeural", 5, 12), "Max": ("en-US-AndrewMultilingualNeural", -3, -3),
+    # the AI children
+    "Nova": ("en-US-AnaNeural", 3, 14), "Astra": ("en-US-AnaNeural", -4, 4), "Lumi": ("en-US-AnaNeural", 8, 20), "Tia": ("en-GB-MaisieNeural", 0, 0),
+    "Pico": ("en-US-AndrewMultilingualNeural", 8, 28), "Neo": ("en-US-BrianNeural", 6, 26), "Bitu": ("en-US-EricNeural", 8, 32), "Zuno": ("en-US-GuyNeural", 8, 30),
     "Madhav": ("en-US-BrianMultilingualNeural", 8, 28),  # the boy
     "Nimmu": ("en-US-AnaNeural", 4, -8),
 }
 BACKUP = (("en-US-AvaNeural", "en-US-JennyNeural"), ("en-US-AndrewNeural", "en-US-GuyNeural"))  # women's and men's voices, for when somebody's own voice is out of order
-_WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana")
+_WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana|Maisie")
 _pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="voice")
 _made: "OrderedDict[str, Future]" = OrderedDict()
 _lock = threading.Lock()

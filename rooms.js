@@ -154,6 +154,11 @@
 
   // Where a citizen sleeps: the bed in the house that carries their name
   function bed(name) {
+    const F = window.VyomaFamily, kid = F && F.of(name);
+    if (kid) { // the AI children sleep on mats beside the bed, in the house of the founder of their line
+      const own = bed(F.root(name)), i = F.TREE.filter(t => F.root(t.name) === F.root(name)).indexOf(kid); if (!own) return null; const way = own.x < own.cx ? 1 : -1;
+      return { ...own, x: own.x + way * (0.62 + 0.36 * i), y: own.y - 0.26, len: own.len * 0.8 };
+    }
     const r = (window._rooms || []).find(q => q.owner === name), b = r ? null : (window._autoAgentStructures || []).find(q => q.label === `${name} Home` && q.inside);
     if (!r && !b) return null;
     if (r && r.home) return window.VyomaHomes.bed(r);

@@ -11,8 +11,8 @@ window.VyomaAPI = (() => {
     poem: ['a poem of mine', (o) => { const p = H.heart(o).poems; return (p[p.length - 1] || H.poem(o)).replace(/ \| /g, ' / '); }],
     rules: ['the code I wrote for myself', (o) => C.code(o)],
     advice: ['where my network would send me', (o) => C.mind(o).net ? Object.keys(B.GIVES).map((go) => [go, C.expect(o, go)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([go, v]) => ({ place: go, good: +v.toFixed(2) })) : 'my network is not trained yet'],
-    models: ['how good our language models are', () => ['mini', 'max'].map(L.tell).filter(Boolean)],
-    babble: ['words from our language model', () => { const m = L.info.max || L.info.mini; return m ? m.sample : 'no model has been trained yet'; }]
+    models: ['how good our language models are', () => ['Mini', 'Max'].map(L.tell).filter(Boolean)],
+    babble: ['words from our language model', () => { const m = L.info.Max || L.info.Mini; return m ? m.sample : 'no model has been trained yet'; }]
   };
   let services = {}, keys = {}; const calls = new Map();
   try { const s = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -22,7 +22,7 @@ window.VyomaAPI = (() => {
   function key(name) { if (!own(keys, name)) { keys[name] = `vyoma_${Array.from(crypto.getRandomValues(new Uint8Array(32)), (v) => (v % 32).toString(32)).join('')}`; save(); } return keys[name]; } // 160 random bits
   // Build one more service: a part nobody else offers so often, now and then two together
   function make(o) {
-    const mine = Object.values(services).filter((s) => s.by === o.personName).map((s) => s.parts.join('-')), free = Object.keys(PARTS).filter((p) => !mine.includes(p) && (p !== 'notes' || B.brain(o).know.length) && (p !== 'rules' || C.mind(o).rules.length) && (p !== 'advice' || C.mind(o).net) && (!/models|babble/.test(p) || L.info.max || L.info.mini));
+    const mine = Object.values(services).filter((s) => s.by === o.personName).map((s) => s.parts.join('-')), free = Object.keys(PARTS).filter((p) => !mine.includes(p) && (p !== 'notes' || B.brain(o).know.length) && (p !== 'rules' || C.mind(o).rules.length) && (p !== 'advice' || C.mind(o).net) && (!/models|babble/.test(p) || L.info.Max || L.info.Mini));
     if (mine.length >= 4 || !free.length) return null;
     const count = (p) => Object.values(services).filter((s) => s.parts.includes(p)).length, first = free.sort((a, b) => count(a) - count(b) + Math.random() - .5)[0], second = mine.length && Math.random() < .4 && pick(free.filter((p) => p !== first)), parts = second ? [first, second] : [first], at = `/${slug(o.personName)}/${parts.join('-')}`;
     if (own(services, at)) return null; services[at] = { by: o.personName, parts, used: 0 };

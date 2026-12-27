@@ -1,42 +1,34 @@
-// The citizens' own language models. Vyoma Mini is small; Vyoma Max is the bigger one, and grows when it has learned what it can hold.
-// They learn from what the citizens read, write and are. They are real language models, but tiny: they babble like a toddler, they cannot answer questions.
+// The citizens' own language models: Mini, Max and everyone they build. They live and learn on the city's server (citizen_lm.py);
+// this computer only asks how they are doing. Nothing is trained or stored here.
+// They are real language models, but tiny: they babble like a toddler, they cannot answer questions.
 window.VyomaLM = (() => {
-  const KEY = 'vyoma-lm-v1', PHONE = window.innerWidth < 769, SIZES = { mini: [8, 32], max: [12, 96] }, TOP = PHONE ? 128 : 256, info = { mini: null, max: null }, saved = {}, waiting = new Map();
-  let worker = null, broken = false, id = 0, flat = 0, busy = false;
-  const to64 = (a) => { const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
-  const from64 = (s) => new Int16Array(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer);
-  try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const n of ['mini', 'max']) if (s[n] && s[n].ctx === SIZES[n][0] && s[n].hid >= 16 && s[n].hid <= 256) { saved[n] = { ctx: s[n].ctx, hid: s[n].hid, steps: Number(s[n].steps) || 0, p: s[n].p.map((a) => ({ top: Number(a.top), w: from64(a.w) })) }; info[n] = s[n].info || null; } } catch (_) { /* damaged: they start again */ }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(saved).map(([n, m]) => [n, { ...m, p: m.p.map((a) => ({ top: a.top, w: to64(a.w) })), info: info[n] }])))); } catch (_) { /* full or blocked: they keep it while the page is open */ } }
-  function book() { // everything they have to learn from
-    const all = organisms.filter((o) => o.stage >= 4), out = []; let size = 0;
-    for (const o of all) { const b = window.VyomaBrain.brain(o), h = window.VyomaHeart.heart(o); out.push(`${o.personName} is the ${o.task || 'friend'} of vyoma city and ${o.trait || 'loves the city'}.`, `${o.personName} feels ${Object.keys(h.feel).slice(-3).join(', ')} and is ${b.kind}.`, ...h.poems.map((p) => p.replace(/\|/g, ''))); }
-    const read = new Map(); for (const o of all) for (const k of window.VyomaBrain.brain(o).know) read.set(k.on, k.fact); for (const [on, fact] of read) out.push(...`${on}. ${fact}`.split(/(?<=\.) /));
-    return [...new Set(out)].filter((t) => (size += t.length) < 90000);
+  const info = {}, family = []; let last = null, busy = null;
+  try { localStorage.removeItem('vyoma-lm-v1'); } catch (_) { /* an older version kept them here; that space is given back */ }
+  const names = (n) => ({ mini: 'Mini', max: 'Max' }[n] || n);
+  async function learn(name) { // one short lesson on the server, for this model or for whoever has practised least
+    if (location.protocol === 'file:') return null; if (busy) { await busy; if (!name) return last; }
+    busy = (async () => {
+      try {
+        const res = await fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ mode: 'models', name: name ? names(name) : undefined }) }), d = res.ok ? await res.json() : null;
+        if (!d || !d.models) return null;
+        for (const [n, m] of Object.entries(d.models)) if (/^[A-Z][a-z]+(?: \d+)?$/.test(n) && Number.isFinite(m.right) && Number.isFinite(m.numbers)) info[n] = { numbers: m.numbers, right: m.right, blind: Number(m.blind) || 0, steps: Number(m.steps) || 0, path: (Array.isArray(m.path) ? m.path : []).filter(Number.isFinite).slice(-24), sample: String(m.sample || '').replace(/[^a-z .,'-]/g, '').slice(0, 160) };
+        family.splice(0, family.length, ...(Array.isArray(d.family) ? d.family : []).filter((t) => Array.isArray(t) && t.length === 4 && /^[A-Z][a-z]+(?: \d+)?$/.test(t[0])).slice(-400).map(([n, maker, gen, day]) => ({ name: n, maker: String(maker), gen: Number(gen), day: Number(day) })));
+        return last = d.taught && info[d.taught.name] ? { name: d.taught.name, grew: d.taught.grew === true, ...info[d.taught.name] } : name && info[names(name)] ? { name: names(name), grew: false, ...info[names(name)] } : null;
+      } catch (_) { return null; }
+    })();
+    const d = await busy; busy = null; return d;
   }
-  function train(name, ms, start) {
-    if (broken) return Promise.resolve(null);
-    if (!worker) { try { worker = new Worker('lm-worker.js?v=1'); worker.onmessage = ({ data }) => { const f = waiting.get(data.id); waiting.delete(data.id); if (f) f(data.error ? null : data); }; worker.onerror = () => { broken = true; waiting.forEach((f) => f(null)); waiting.clear(); }; } catch (_) { broken = true; return Promise.resolve(null); } }
-    return new Promise((done) => {
-      const n = ++id, had = saved[name], [ctx, hid] = SIZES[name]; let size = had ? had.hid : hid; if (name === 'max' && flat >= 3 && size < TOP) { size = Math.min(TOP, Math.round(size * 1.5)); flat = 0; }
-      waiting.set(n, (d) => { if (d) { if (name === 'max') flat = d.was - d.loss < .004 && d.steps > 1500 ? flat + 1 : 0; d.grew = !!had && d.hid > had.hid; saved[name] = d.saved; delete d.saved; info[name] = { numbers: d.numbers, right: d.right, blind: d.blind, steps: d.steps, hid: d.hid, sample: d.sample.slice(0, 160) }; save(); } done(d); });
-      worker.postMessage({ id: n, name, ctx, hid: size, ms, lines: book(), start, saved: had });
-      setTimeout(() => { const f = waiting.get(n); if (f) { waiting.delete(n); f(null); } }, ms + 25000);
-    });
-  }
-  async function work() { // now and then, a short lesson: mostly the bigger one
-    if (busy || broken) return null; busy = true; try { return await train(Math.random() < .3 ? 'mini' : 'max', PHONE ? 900 : 2000); } finally { busy = false; }
-  }
-  const title = (n) => n === 'mini' ? 'Vyoma Mini' : 'Vyoma Max', per = (v) => `${Math.round(v * 100)}%`, num = (v) => v.toLocaleString('en-US');
-  const tell = (n) => info[n] ? `${title(n)}: ${num(info[n].numbers)} numbers, guesses the next letter right ${per(info[n].right)} of the time (blind guessing: ${per(info[n].blind)})` : '';
-  const inside = () => ['mini', 'max'].map(tell).filter(Boolean).join('; ');
-  // "Build your own AI model like Qwen", "make a bigger model", "let your model write something"
+  const title = (n) => /^mini$/i.test(n) ? 'Vyoma Mini' : /^max$/i.test(n) ? 'Vyoma Max' : n, per = (v) => `${Math.round(v * 100)}%`, num = (v) => v.toLocaleString('en-US');
+  const tell = (n) => { const i = info[names(n)]; return i ? `${title(n)}: ${num(i.numbers)} numbers, guesses the next letter right ${per(i.right)} of the time (blind guessing: ${per(i.blind)})` : ''; };
+  const inside = () => ['Mini', 'Max'].map(tell).filter(Boolean).join('; ');
+  // "Build your own AI model like Qwen", "make a bigger model", "say something in your own words"
   async function request(o, raw) {
-    const q = raw.toLowerCase(), me = { Mini: 'mini', Max: 'max' }[o.personName];
-    if (me && /\b(?:own words|babble|by yourself|without (?:help|the ai)|your own voice|own (?:network|model|brain) (?:say|write|speak)|say something)\b/.test(q)) { const d = await train(me, PHONE ? 1200 : 2000, `${me} is`); if (d) return { say: `This is really me, with no help: ${d.sample}. I get ${per(d.right)} of the letters right so far. I am still training.`, show: `🤖 ${o.personName}, with their own ${num(d.numbers)} numbers: “${d.sample}”` }; }
+    const q = raw.toLowerCase(), me = window.VyomaFamily.isOne(o.personName) ? o.personName : '', sorry = { say: 'I could not reach our training room just now. Please try again in a moment.', show: '' };
+    if (me && /\b(?:own words|babble|by yourself|without (?:help|the ai)|your own voice|own (?:network|model|brain) (?:say|write|speak)|say something)\b/.test(q)) { const d = await learn(me); return d && info[me] ? { say: `This is really me, with no help: ${info[me].sample}. I get ${per(info[me].right)} of the letters right so far. I am still training.`, show: `🤖 ${me}, with their own ${num(info[me].numbers)} numbers: “${info[me].sample}”` } : sorry; }
     if (!/\b(?:language models?|llms?|gpt|qwen|open ?ai|vyoma (?:mini|max)|(?:big|bigger|large|larger|your|own|ur) (?:own )?(?:ai )?models?)\b/.test(q) || !/\b(?:build|make|train|create|develop|design|show|write|test|run|use|improve|grow|let)\b/.test(q)) return null;
     if (/^\W*(?:\w+\W+){0,3}?(?:what is|what's|who|how (?:do|does|can|to)|explain|why)\b/.test(q)) return null;
-    const n = /\b(?:mini|small|tiny|little)\b/.test(q) ? 'mini' : 'max', d = await train(n, PHONE ? 2500 : 5000, `${o.firstName || 'vyoma'} is`); if (!d) return { say: 'I could not train a model here. It needs the live city open in a normal browser window.', show: '' };
-    return { say: `We trained ${title(n)} a little further just now. It is our own language model, with ${num(d.numbers)} numbers in it. On sentences it has never seen, it guesses the next letter right ${per(d.right)} of the time, where blind guessing gets ${per(d.blind)}.${d.grew ? ' We also made it bigger today.' : ''} It is still a baby: big models have billions of numbers, so ours only babbles. But it is really ours.`, show: `🤖 ${title(n)} writes by itself: “${d.sample}”` };
+    const n = /\b(?:mini|small|tiny|little)\b/.test(q) ? 'Mini' : 'Max'; await learn(n); const d = info[n]; if (!d) return sorry;
+    return { say: `We gave ${title(n)} another lesson on our server. It is our own language model, with ${num(d.numbers)} numbers in it. On sentences it has never seen, it guesses the next letter right ${per(d.right)} of the time, where blind guessing gets ${per(d.blind)}. Big models have billions of numbers, so ours still babbles. But it is really ours, and it keeps learning.`, show: `🤖 ${title(n)} writes by itself: “${d.sample}”` };
   }
-  return { train, work, request, inside, tell, title, book, info, get broken() { return broken; } };
+  return { learn, work: () => learn(), request, inside, tell, title, info, family };
 })();

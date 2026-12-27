@@ -269,7 +269,7 @@ INTERESTS = {
     "Yeshu": "Carnatic music|flute|melody", "Cosmos": "friendship|galaxy|kindness", "Jaswanth": "ISRO|astronaut|Moon", "Satish": "bricklaying|concrete|dome", "Swaroop": "woodworking|bamboo construction|joinery", "Hajith": "bridge|suspension bridge|road",
     "Harika": "landscape architecture|forest|rain garden", "Darshu": "mural|colour theory|interior design", "Sooraj": "cinema of India|animation|movie projector", "Varshini": "shopping mall|market|handicraft", "Bhavani": "marigold|saffron|spice",
     "Chinni": "tomato|compost|vegetable farming", "Ravi": "rice|millet|monsoon", "Satya": "theatre|Kathakali|acting", "Navadheer": "hospitality industry|magic trick|board game", "Surya": "toy|humour|shopkeeping", "Mohit": "playing card|chess|probability",
-    "Mahesh": "mango|orchard|honey bee", "Keerthi": "book|library|Telugu literature", "Manasa": "Kuchipudi|Bharatanatyam|rhythm", "Punith": "cricket|kabaddi|marathon", "Mini": "alphabet|toy robot|language model", "Max": "neural network|machine learning|artificial intelligence",
+    "Mahesh": "mango|orchard|honey bee", "Keerthi": "book|library|Telugu literature", "Manasa": "Kuchipudi|Bharatanatyam|rhythm", "Punith": "cricket|kabaddi|marathon", "Mini": "alphabet|toy robot|language model", "Max": "neural network|machine learning|artificial intelligence", "Nova": "nursery rhyme|haiku|rainbow", "Astra": "magnet|volcano|water cycle", "Pico": "fable|Panchatantra|puppet", "Neo": "friendship|smile|kindness", "Lumi": "lullaby|flute|song", "Tia": "star|Moon|constellation", "Bitu": "riddle|clown|pun", "Zuno": "sharing|volunteering|garden",
 }
 
 

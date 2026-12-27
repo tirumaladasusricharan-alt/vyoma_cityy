@@ -520,7 +520,7 @@
     if (p.asleep) return `In bed at home since 11 PM, asleep ${long}, mumbling an answer half asleep`;
     return p.currentActivity || p.trait;
   }
-  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: `${window.VyomaBrain.inside(p, label)}; ${window.VyomaHeart.inside(p)}`, code: [window.VyomaLM.inside() && `the city's own language models, trained by all of us: ${window.VyomaLM.inside()}`, window.VyomaAPI.inside(p), ...window.VyomaCode.inside(p)].filter(Boolean).slice(0, 6), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
+  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: `${window.VyomaBrain.inside(p, label)}; ${window.VyomaHeart.inside(p)}`, code: [window.VyomaLM.inside() && `the city's own language models, trained by all of us: ${window.VyomaLM.inside()}`, window.VyomaFamily.inside(p.personName), window.VyomaAPI.inside(p), ...window.VyomaCode.inside(p)].filter(Boolean).slice(0, 7), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
     plan: m.plan.map(s => `${s.when}: ${label(s.go)}${s.with ? ' with ' + s.with : ''}${s.why ? ', ' + s.why.slice(0, 60) : ''} (${s.state === 'done' ? 'done' : s.state === 'doing' ? 'doing it now' : s.state === 'missed' ? 'did not happen' : 'still to do'})`),
     opinions: m.views.slice(-4).map(v => `${v.on}: ${v.view}`),
     friends: Object.entries(m.bonds).sort((a, b) => Math.abs(b[1].n) - Math.abs(a[1].n)).slice(0, 5).map(([n, b]) => `${n}: ${closeness(b.n)}${b.why ? ', ' + b.why.slice(0, 60) : ''}`) }; };
@@ -592,7 +592,7 @@
     lastTouch = performance.now(); hearCreator(raw);
     const said = window.VyomaHeart.heard(raw); for (const p of group) window.VyomaHeart.stir(p, said || 'called', { praised: 'the visitor was kind to me', scolded: 'the visitor was hard on me', comfort: 'the visitor is not well' }[said] || 'the visitor came to talk to me');
     if (/\bmodels?\b|\bllm/i.test(raw)) showSpeechBubble(who, '🤖 training…');
-    const made = group.length < 3 && (await window.VyomaAPI.request(who, raw) || await window.VyomaLM.request(who, raw) || window.VyomaCode.request(who, raw)); // their own code and networks are really made here, not talked about
+    const made = group.length < 3 && (window.VyomaFamily.request(who, raw) || await window.VyomaAPI.request(who, raw) || await window.VyomaLM.request(who, raw) || window.VyomaCode.request(who, raw)); // their own code and networks are really made here, not talked about
     if (made) { if (made.show) made.show.split('\n').forEach(t => appendChat(t, 'bot')); window.VyomaHeart.stir(who, 'made', 'I made something myself'); return { lines: [{ who: who.personName, text: made.say }], raw: [], built: [], audio: null }; }
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
@@ -657,11 +657,11 @@
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.
   function offline(raw, p) {
     const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
-      : "my thinking (the AI) isn't available right now, so I can't give you a proper answer. Please ask me again in a little while.";
+      : "that one is beyond what I know by myself. The big AI that helps me has reached its free limit for now. Ask me about my work, my life, our city or our AI models, or ask for a fact, the weather or a poem: I can do those myself.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
     const own = window.VyomaHeart.answer(p, q) || window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
-    return `Sorry, I heard you, but ${sorry}`;
+    return noServer ? `Sorry, I heard you, but ${sorry}` : sorry[0].toUpperCase() + sorry.slice(1);
   }
 
   // ---------------------------------------------------------------- their own life
@@ -736,7 +736,7 @@
   async function teach() { // all of them together, on their own language models
     if (document.hidden || timeScale === 0) return;
     const d = await window.VyomaLM.work(), L = window.VyomaLM; if (!d) return; const n = d.name;
-    const self = byName(n === 'mini' ? 'Mini' : 'Max'); if (self && !self.asleep && d.before < d.right) window.VyomaHeart.stir(self, 'made', 'I have just learned a little more');
+    const self = byName(n); if (self && !self.asleep) window.VyomaHeart.stir(self, 'made', 'I have just learned a little more');
     if (d.grew) appendAgentChat(`🤖 The citizens made ${L.title(n)} bigger: ${d.numbers.toLocaleString('en-US')} numbers now`);
     if (d.grew || (teach.n = (teach.n || 0) + 1) % 4 === 1) appendAgentChat(`🤖 ${L.tell(n)}. ${self ? self.personName : 'It'} babbles: “${d.sample.slice(0, 90)}”`);
   }
@@ -837,7 +837,10 @@
       schedule(9000);
       keepExploring(35000);
       setInterval(create, 50000);
-      setInterval(teach, 45000);
+      setTimeout(teach, 9000);
+      setInterval(() => window.VyomaFamily.box(document.getElementById('familyBox')), 2500);
+      setInterval(teach, 100000);
+      setTimeout(() => window.VyomaFamily.welcome(appendAgentChat), 20000);
     }
   };
 })();
