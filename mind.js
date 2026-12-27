@@ -421,9 +421,26 @@
       if (!s || !setOff(p, s.go, { pal: s.with, why: s.why, over: (done) => { s.state = done ? 'done' : ''; save(); } })) continue;
       if (!s.state) s.state = 'doing'; started++;
     }
-    if (started) save(); else wander(h);
+    if (started) save();
+    decide(h, started);
   }
-  // Small habits fill the quiet hours: not AI, just someone who has not been out today and fancies it, with the friend they like best
+  // In between, everyone's own brain (brain.js) decides what they feel like doing. No AI is asked
+  let quiet = 0;
+  function decide(h, started) {
+    const all = people(), B = window.VyomaBrain, at = (go) => own(CARE, go) ? PLACES[CARE[go][0]] : own(PLACES, go) ? PLACES[go] : null;
+    const gone = B.think({ people: all, h, at, label, rain: !!window._isGlobalRaining, beach: window.VyomaTrips.count('beach'), idle: (o) => started < 2 && idle(o) && !(o.treat && o.treat.s && h < 12),
+      busy: (go) => { const p = at(go); return p ? all.filter((q) => q.mindTrip && Math.hypot(q.mindTrip.x - p[0], q.mindTrip.z - p[1]) < 3).length : 0; },
+      go: (o, go, why, over) => {
+        const pals = go === 'beach' ? all.filter((q) => q !== o && idle(q)).sort((a, b) => liking(o.personName, b.personName) - liking(o.personName, a.personName) || Math.random() - .5) : [];
+        if (!setOff(o, go, { why, over, pal: pals[0] && Math.random() < .65 ? pals[0].personName : '' })) return false;
+        if (o.mindTrip) o.mindTrip.until += Math.hypot(o.mindTrip.x - o.x, o.mindTrip.z - o.z) * 1400; // time to walk there as well
+        o.mindTask = ''; return true;
+      },
+      felt: (o, go, how) => { note(o.personName, `went to ${label(go)}: ${how}`); remember(o.personName, `I chose ${label(go)} myself: ${how}`); if (/love|not|too|rain/.test(how)) appendAgentChat(`🧠 ${o.personName} after ${label(go)}: ${how}`); save(); },
+      say: (o, thought) => { showSpeechBubble(o, `💭 ${thought}`); if (performance.now() > quiet) { quiet = performance.now() + 25000; appendAgentChat(`🧠 ${o.personName} (deciding): ${thought}`); } } });
+    if (!gone && !started) wander(h);
+  }
+  // Now and then someone who has not been out today fancies the beach, with the friend they like best
   let nextWander = performance.now() + 50000;
   function wander(h) {
     if (performance.now() < nextWander || h < 12 || h >= 15 || window._isGlobalRaining || window.VyomaTrips.count('beach') > 2) return;
@@ -503,7 +520,7 @@
     if (p.asleep) return `In bed at home since 11 PM, asleep ${long}, mumbling an answer half asleep`;
     return p.currentActivity || p.trait;
   }
-  const person = (p) => { const m = dayOf(p.personName); return { doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', goal: m.goal, today: m.today, memories: m.mem.slice(-5),
+  const person = (p) => { const m = dayOf(p.personName); return { doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: window.VyomaBrain.inside(p, label), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
     plan: m.plan.map(s => `${s.when}: ${label(s.go)}${s.with ? ' with ' + s.with : ''}${s.why ? ', ' + s.why.slice(0, 60) : ''} (${s.state === 'done' ? 'done' : s.state === 'doing' ? 'doing it now' : s.state === 'missed' ? 'did not happen' : 'still to do'})`),
     opinions: m.views.slice(-4).map(v => `${v.on}: ${v.view}`),
     friends: Object.entries(m.bonds).sort((a, b) => Math.abs(b[1].n) - Math.abs(a[1].n)).slice(0, 5).map(([n, b]) => `${n}: ${closeness(b.n)}${b.why ? ', ' + b.why.slice(0, 60) : ''}`) }; };
@@ -604,6 +621,7 @@
     const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
       : "my thinking (the AI) isn't available right now, so I can't give you a proper answer. Please ask me again in a little while.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
+    const own = window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
     return `Sorry, I heard you, but ${sorry}`;
   }

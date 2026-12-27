@@ -495,7 +495,7 @@ def safe_state(raw) -> dict:
     def person(value):
         value = value if isinstance(value, dict) else {}
         return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
-                "why": clean(value.get("why"), 90),
+                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 180),
                 "today": strings(value.get("today"), 5, 110), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 
@@ -569,6 +569,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
             "never just say the person's own words back (when they say thanks, say you're welcome in your own way), "
             "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Get facts, sums, dates and general knowledge right, step by step in your head before you speak; the answer must be correct first and in your own voice second. If two things are asked, answer both. Never dodge, never give a stock answer that would fit any question, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
+            "'feels' in DATA is their own brain: their nature, what they need now and what they have learned to like or avoid. Let it colour their choices and opinions, and never contradict it, but bring it up only when it fits the question. "
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "
             f"For a hard or many-sided question, reason it through and cover each part, up to 6 sentences and 120 words, always finishing your last sentence; for small talk one or two are enough. "
             f"If you do not know or cannot know, say so and say what you think anyway. You may call the person {call} once in a while, not every time. "
