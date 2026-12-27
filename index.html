@@ -15,7 +15,8 @@
   <script src="homes.js?v=3"></script>
   <script src="farm.js?v=1"></script>
   <script src="growth.js?v=2"></script>
-  <script src="graphics.js?v=17"></script>
+  <script src="people.js?v=1"></script>
+  <script src="graphics.js?v=18"></script>
   <script src="rooms.js?v=4"></script>
   <script src="mind.js?v=25"></script>
   <style>
@@ -2869,15 +2870,28 @@
     let rec = null;
 
     // Natural voices come from the server as sound. They are played one after another, brought to the same clear loudness.
-    let audioCtx = null, loud = null, voiceLine = Promise.resolve(), voiceTurn = 0, playing = null;
+    let audioCtx = null, loud = null, ear = null, heard = null, talker = null, voiceLine = Promise.resolve(), voiceTurn = 0, playing = null;
     function voiceOut() {
       if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); return; }
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       loud = audioCtx.createDynamicsCompressor(); // catches the peaks, so louder never crackles
       loud.threshold.value = -9; loud.knee.value = 6; loud.ratio.value = 12; loud.attack.value = 0.002; loud.release.value = 0.15;
       const last = audioCtx.createGain(); last.gain.value = 0.98; loud.connect(last); last.connect(audioCtx.destination);
+      ear = audioCtx.createAnalyser(); ear.fftSize = 512; loud.connect(ear);
     }
+    // Whose lips are moving, and how wide: follows the real sound, or a steady speaking rhythm for the browser's own voice
+    function talks(p) {
+      if (talker && talker.worldMesh) talker.worldMesh.userData.talking = false;
+      talker = p; if (p && p.worldMesh) p.worldMesh.userData.talking = true;
+    }
+    window.VyomaVoiceLevel = (t) => {
+      if (!playing || !ear) return Math.max(0, Math.sin(t * 17) * 0.45 + Math.sin(t * 7.3) * 0.35 + 0.1);
+      heard = heard || new Uint8Array(ear.fftSize); ear.getByteTimeDomainData(heard);
+      let sum = 0; for (let i = 0; i < heard.length; i++) sum += (heard[i] - 128) ** 2;
+      return Math.sqrt(sum / heard.length) / 55;
+    };
     function hush() {
+      talks(null);
       voiceTurn++; voiceLine = Promise.resolve();
       if (playing) { try { playing.stop(); } catch (_) {} playing = null; }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -2914,6 +2928,7 @@
         u.pitch = match ? 1.0 : (p.gender === 'female' ? 1.15 : 0.8);
         u.rate = p.rate || 0.98;
       }
+      u.onstart = () => talks(p); u.onend = u.onerror = () => { if (talker === p) talks(null); };
       window.speechSynthesis.speak(u);
     }
     // sound: a promise of base64 mp3, or null when this line has no natural voice
@@ -2928,7 +2943,7 @@
         if (turn !== voiceTurn) return; // a newer question was asked meanwhile
         if (!b64) return speakPlain(text, speakerObj);
         if (queue && speakerObj) showSpeechBubble(speakerObj, text);
-        try { await playSound(b64); } catch (_) { if (turn === voiceTurn) speakPlain(text, speakerObj); }
+        try { talks(speakerObj); await playSound(b64); if (turn === voiceTurn) talks(null); } catch (_) { talks(null); if (turn === voiceTurn) speakPlain(text, speakerObj); }
       });
     }
 
