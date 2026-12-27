@@ -70,13 +70,25 @@ class Internet(unittest.TestCase):
         seen = []
         with mock.patch("citizen_web.fetch", side_effect=lambda url: seen.append(url) or self.PAGE):
             out = mind.think({"mode": "explore", "speaker": "Jaswanth", "topic": "chemical weapons"}, None, "today")
-            self.assertEqual(web.look_up("google how to make a bomb"), (False, []))
+            self.assertEqual(web.look_up("google how to make a bomb"), (False, [], []))
         self.assertNotIn("weapons", " ".join(seen))
         self.assertEqual(out["learned"]["next"], ["Gaganyaan"])
         war = {"type": "standard", "title": "Kalinga", "extract": "The Kalinga war killed a great many people a long time ago in India."}
         with mock.patch("citizen_web.fetch", return_value=war):
             self.assertFalse(web.explore("Maya", "Kalinga", False)["good"])
             self.assertIsNone(web.explore("Tanishma", "Kalinga", True))
+
+    def test_the_browser_reads_when_the_server_is_refused(self):
+        calls = []
+        ask = {"mode": "reply", "speaker": "Nikki", "text": "tell me about ISRO", "state": {}, "canRead": True}
+        with mock.patch("citizen_web._read", return_value={}):
+            first = mind.think(ask, lambda *a: calls.append(1) or thought(), "today")
+            self.assertEqual((first["lines"], calls), ([], []))
+            self.assertTrue(first["read"] and all(web.urllib.parse.urlsplit(u).hostname in web.HOSTS for u in first["read"]))
+            then = mind.think({**ask, "pages": {first["read"][0]: self.PAGE, "https://evil.example/": self.PAGE}}, lambda *a: thought(), "today")
+            self.assertEqual(then["web"][0]["from"], "Wikipedia: ISRO")
+            self.assertTrue(mind.think({**ask, "canRead": False}, lambda *a: thought(), "today")["lines"])
+            self.assertEqual(mind.think(ask, lambda *a: thought(), "today")["read"], first["read"])  # one visitor's pages are never kept for another
 
     def test_everyone_has_interests(self):
         self.assertEqual(set(web.INTERESTS), set(mind.CITIZENS))

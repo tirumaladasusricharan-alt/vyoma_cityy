@@ -25,7 +25,7 @@ MONEY = {"dollar": "USD", "dollars": "USD", "usd": "USD", "rupee": "INR", "rupee
          "dirham": "AED", "dirhams": "AED", "aed": "AED", "yuan": "CNY", "riyal": "SAR", "aud": "AUD", "cad": "CAD", "sgd": "SGD"}
 COINS = {"bitcoin": "bitcoin", "btc": "bitcoin", "ethereum": "ethereum", "eth": "ethereum", "dogecoin": "dogecoin", "solana": "solana"}
 
-_ASKED = re.compile(r"\b(?:google|search|look(?:ed|ing)? (?:it |this |that )?up|internet|online|wikipedia|browse|find out)\b", re.I)
+_ASKED = re.compile(r"\b(?:google|search|look (?:it |this |that )?up|(?:on|from) (?:the )?(?:internet|web|wikipedia)|find out)\b", re.I)
 _NEWS = re.compile(r"\b(?:news|headlines?|happening in the world|going on in the world)\b", re.I)
 _WEATHER = re.compile(r"\b(?:weather|temperature|forecast|raining|rain|hot|cold|humid)\b", re.I)
 _FRESH = re.compile(r"\b(?:latest|current(?:ly)?|today|yesterday|this (?:year|month|week)|last (?:year|month|week|night)|recent(?:ly)?|right now|price|score|won|winner|champions?|president|prime minister|ceo|captain|20[2-9]\d)\b", re.I)
@@ -53,8 +53,38 @@ class _SameHosts(urllib.request.HTTPRedirectHandler):
 _open = urllib.request.build_opener(_SameHosts).open
 
 
+class Pages(threading.local):
+    """For one question: pages the visitor's own browser read for it, and pages this server was refused. The free server shares its address with
+    many others, so sites often turn it away. What a browser brings is used for that visitor's question only and never kept for others."""
+    def __init__(self):
+        self.given: dict = {}
+        self.refused: list = []
+
+
+_pages = Pages()
+
+
+def with_pages(job, given, *args):
+    """Run job with the pages a browser brought. Returns (its result, the addresses the browser may still read for it)."""
+    _pages.given = {k: v for k, v in list(given.items())[:6] if isinstance(k, str) and isinstance(v, dict)} if isinstance(given, dict) else {}
+    _pages.refused = []
+    try:
+        return job(*args), [u for u in dict.fromkeys(_pages.refused) if u not in _pages.given][:3]
+    finally:
+        _pages.given, _pages.refused = {}, []
+
+
 def fetch(url: str) -> dict:
     """JSON from one of the listed sites, or an empty dict."""
+    if url in _pages.given:
+        return _pages.given[url]
+    data = _read(url)
+    if not data:
+        _pages.refused.append(url)
+    return data
+
+
+def _read(url: str) -> dict:
     to = urllib.parse.urlsplit(url)
     if to.scheme != "https" or to.hostname not in HOSTS:
         return {}
@@ -143,7 +173,8 @@ def wiki(about: str) -> list:
     if not pages and " " in about:  # every word must be on the page: with one odd word there is nothing, so any of them will do
         pages = (fetch(WIKI + urllib.parse.urlencode({**q, "gsrsearch": " OR ".join(about.split())})).get("query") or {}).get("pages") or {}
     if not pages:
-        page = summary(about[:1].upper() + about[1:])
+        _pages.refused = _pages.refused[:1]
+        page = {} if _pages.refused and not _pages.given else summary(about[:1].upper() + about[1:])  # refused, not unknown: the browser may search
         return [(f"Wikipedia: {plain(page.get('title'), 60)}", plain(page["extract"], 1000))] if page else []
     found = sorted((p for p in pages.values() if isinstance(p, dict) and p.get("extract")), key=lambda p: p.get("index", 9))
     return [(f"Wikipedia: {plain(p.get('title'), 60)}", plain(p["extract"], 1000 if not i else 380)) for i, p in enumerate(found[:3])]
@@ -205,16 +236,17 @@ def coin(name: str) -> list:
 KINDS = {"wiki": wiki, "news": news, "weather": weather, "money": money, "coin": coin}
 
 
-def look_up(text: str, names=()) -> tuple[bool, list]:
-    """(was there something to look up, [(site, what it says)]). Never raises and never keeps anyone waiting for long."""
+def look_up(text: str, names=(), given=None) -> tuple[bool, list, list]:
+    """(was there something to look up, [(site, what it says)], addresses to read in the browser instead). Never raises and never keeps anyone waiting for long."""
     want = wanted(text, names)
     if not want or judge(text) == "never":
-        return False, []
-    job = _pool.submit(KINDS[want[0]], want[1])
+        return False, [], []
+    job = _pool.submit(with_pages, KINDS[want[0]], given, want[1])
     try:
-        return True, [(site, said) for site, said in job.result(timeout=PATIENCE) if judge(f"{site} {said}") != "never"]
+        found, refused = job.result(timeout=PATIENCE)
+        return True, [(site, said) for site, said in found if judge(f"{site} {said}") != "never"], [] if found else refused
     except Exception:
-        return True, []
+        return True, [], []
 
 
 # ---------------------------------------------------------------------------
@@ -261,6 +293,6 @@ def explore(who: str, topic: str, child: bool) -> dict | None:
         return None
     with _lock:
         calm = len(_asked) < 6
-    more = {} if not calm else fetch(WIKI + urllib.parse.urlencode({"action": "query", "format": "json", "list": "search", "srsearch": f"morelike:{page.get('title')}", "srlimit": 8, "srprop": ""}))
+    more = {} if not calm and not _pages.given else fetch(WIKI + urllib.parse.urlencode({"action": "query", "format": "json", "list": "search", "srsearch": f"morelike:{page.get('title')}", "srlimit": 8, "srprop": ""}))
     links = [plain(x.get("title"), 60) for x in (more.get("query") or {}).get("search") or [] if isinstance(x, dict)]
     return {"title": title, "fact": plain(text, 260), "good": verdict == "good", "next": [t for t in links if judge(t) == "good" and not t.startswith("List of")][:4]}

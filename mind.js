@@ -574,19 +574,39 @@
     const said = bare(raw), known = POLITE.find(([r]) => r.test(said) && said.split(' ').length < 5); let n = Math.floor(Math.random() * 12);
     d.lines.forEach((l, i) => { if (bare(l.text) !== said) return; l.text = known ? known[1][n++ % known[1].length] : 'I heard you. Tell me a little more, so that I can answer you properly.'; if (!i) d.audio_b64 = null; });
   }
+  // Only these open sites, only reading, and only text
+  const SITES = new Set(['en.wikipedia.org', 'api.open-meteo.com', 'geocoding-api.open-meteo.com', 'open.er-api.com', 'api.coingecko.com']);
+  async function readFor(urls) {
+    const out = {}, short = (v) => typeof v === 'string' ? v.slice(0, 9000) : Array.isArray(v) ? v.slice(0, 20).map(short) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).slice(0, 200).map(([k, x]) => [k, short(x)])) : v;
+    await Promise.all(urls.slice(0, 3).map(async (u) => {
+      try {
+        const at = new URL(u); if (at.protocol !== 'https:' || !SITES.has(at.hostname)) return;
+        const res = await fetch(at.hostname === 'en.wikipedia.org' && at.pathname === '/w/api.php' ? u + '&origin=*' : u, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(6000) });
+        if (res.ok) out[u] = short(await res.json());
+      } catch (_) { /* that site is not to be had */ }
+    }));
+    return out;
+  }
   async function reply(raw, group, beside = []) {
     const [who, partner, ...others] = group;
     lastTouch = performance.now(); hearCreator(raw);
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
     showSpeechBubble(who, '💭 thinking…');
-    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), aloud: true, others: others.map(p => p.personName), state: { ...state(who, partner, raw), beside: beside.map(p => p.personName).slice(0, 12) } };
+    const body = { mode: 'reply', speaker: who.personName, partner: partner ? partner.personName : undefined, text: raw.slice(0, 500), aloud: true, canRead: true, others: others.map(p => p.personName), state: { ...state(who, partner, raw), beside: beside.map(p => p.personName).slice(0, 12) } };
     talk = talk.filter(l => performance.now() - l.at < 600000).slice(-6);
     if ((partner || beside.length) && talk.length) body.state.history = talk.map(l => l.text);
     let d = null; // the free server may be waking up (up to a minute) or the AI busy for some seconds: keep trying before giving up
     for (const [rest, wait] of [[0, 60000], [5000, 30000], [12000, 25000]]) {
       if (rest) { showSpeechBubble(who, '💭 one moment, still thinking…'); await new Promise(r => setTimeout(r, rest)); }
-      d = await ask(body, wait); if (d && d.lines.length) break;
+      d = await ask(body, wait);
+      for (let n = 0; n < 3 && d && !d.lines.length && Array.isArray(d.read) && d.read.length; n++) { // the server was turned away by a site: read it from here
+        if (!n) showSpeechBubble(who, '🌐 looking it up…');
+        const had = Object.keys(body.pages || {}).length; body.pages = { ...body.pages, ...await readFor(d.read) };
+        if (n === 2 || Object.keys(body.pages).length === had) body.canRead = false; // no luck: answer without
+        d = await ask(body, wait);
+      }
+      if (d && d.lines.length) break;
     }
     if (!d || !d.lines.length) return null;
     unecho(raw, d);
@@ -677,8 +697,9 @@
     if (document.hidden || noServer || timeScale === 0) return;
     const B = window.VyomaBrain, turn = B.reader(people()); if (!turn) return;
     try {
-      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ mode: 'explore', speaker: turn.o.personName, topic: turn.topic }) });
-      const d = res.ok ? await res.json() : null, k = d && d.learned; if (!k) return;
+      const look = async (topic, pages) => { const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ mode: 'explore', speaker: turn.o.personName, topic, pages }) }); return res.ok ? res.json() : null; };
+      const d = await look(turn.topic); let k = d && d.learned; if (!k) return;
+      if (Array.isArray(d.read) && d.read.length) { const more = await look(k.title, await readFor(d.read)); if (more && more.learned && more.learned.title === k.title) k = more.learned; } // where to go from here, when the server could not ask
       const o = turn.o, note = { on: plain(k.title, 60), fact: plain(k.fact, 270), good: k.good !== false };
       if (!B.learned(o, note)) return;
       B.curious(B.brain(o), Array.isArray(k.next) ? k.next.map(t => plain(t, 60)).filter(Boolean) : []);
