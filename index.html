@@ -2885,7 +2885,7 @@
     let rec = null;
 
     // Natural voices come from the server as sound. They are played one after another, brought to the same clear loudness.
-    let audioCtx = null, loud = null, ear = null, heard = null, talker = null, voiceLine = Promise.resolve(), voiceTurn = 0, playing = null;
+    let audioCtx = null, loud = null, ear = null, heard = null, talker = null, voiceLine = Promise.resolve(), voiceTurn = 0, playing = null, unsaid = [];
     function voiceOut() {
       if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {}); return; }
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -2907,7 +2907,7 @@
     };
     function hush() {
       talks(null);
-      voiceTurn++; voiceLine = Promise.resolve();
+      voiceTurn++; voiceLine = Promise.resolve(); unsaid.forEach(show => show()); // what was still waiting for its voice is at least shown
       if (playing) { try { playing.stop(); } catch (_) {} playing = null; }
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     }
@@ -2942,21 +2942,27 @@
       u.onstart = () => talks(p); u.onend = u.onerror = () => { if (talker === p) talks(null); };
       window.speechSynthesis.speak(u);
     }
-    // sound: a promise of base64 mp3, or null when this line has no natural voice
+    // The words appear together with the voice, line by line. Should a voice be very late, the words come first and the voice follows.
+    // sound: a promise of base64 mp3, or null when this line still has to be voiced
     function speakAsHuman(text, speakerObj = null, queue = false, sound = null) {
-      appendChat(`🧑 ${text}`, 'bot');
-      if (speakerObj) showSpeechBubble(speakerObj, text);
       if (isListening && rec) { try { rec.stop(); } catch (_) {} }
       if (!queue) hush();
-      const turn = voiceTurn;
+      const turn = voiceTurn, words = text.replace(/^[A-Za-z]+:\s*/, '');
+      let shown = false;
+      const show = () => { if (shown) return; shown = true; unsaid = unsaid.filter(f => f !== show); appendChat(`🧑 ${text}`, 'bot'); if (speakerObj) showSpeechBubble(speakerObj, text); };
+      unsaid.push(show);
       voiceLine = voiceLine.then(async () => {
-        let b64 = sound && await Promise.race([sound, new Promise(r => setTimeout(r, 18000, null))]);
-        if (!b64 && turn === voiceTurn && window.VyomaMind) b64 = await window.VyomaMind.say(speakerObj ? speakerObj.personName : 'Cosmos', text.replace(/^[A-Za-z]+:\s*/, ''));
         if (turn !== voiceTurn) return; // a newer question was asked meanwhile
+        if (speakerObj) showSpeechBubble(speakerObj, '💬 …');
+        const late = setTimeout(() => { if (turn === voiceTurn) show(); }, 12000);
+        let b64 = sound && await Promise.race([sound, new Promise(r => setTimeout(r, 18000, null))]);
+        for (let n = 0; n < 2 && !b64 && turn === voiceTurn && window.VyomaMind; n++) b64 = await window.VyomaMind.say(speakerObj ? speakerObj.personName : 'Cosmos', words);
+        clearTimeout(late);
+        if (turn !== voiceTurn) return;
+        show();
         if (!b64) return speakPlain(text, speakerObj);
-        if (queue && speakerObj) showSpeechBubble(speakerObj, text);
         try { talks(speakerObj); await playSound(b64); if (turn === voiceTurn) talks(null); } catch (_) { talks(null); if (turn === voiceTurn) speakPlain(text, speakerObj); }
-      });
+      }).catch(() => show());
     }
 
     let awaitingSpeciesTraits = false;
@@ -3057,7 +3063,7 @@
         if (bubble) o.worldMesh.remove(bubble);
       });
       if (stay.length) { const t = window._talkedWith, left = t.answering.filter(p => stay.includes(p)); window._talkedWith = { ...t, who: stay, answering: left.length ? left : stay }; } else { window._talkedWith = null; sentAway++; }
-      hush();
+      unsaid = []; hush();
       appendChat(named.length ? `✓ ${named.map(p => p.personName).join(', ')} left.` : '✓ Everyone left and went back to their day.', 'bot');
     }
     function converseWithCitizens(raw, cmd) { const now = sentAway; talkQueue = talkQueue.then(() => now === sentAway && answerAsCitizens(raw, cmd)).catch(e => console.error(e)); }
