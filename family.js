@@ -24,7 +24,7 @@ window.VyomaFamily = (() => {
       const d = window.VyomaLM.info[t.name]; if (!d) return;
       built.add(t.name); try { localStorage.setItem(KEY, JSON.stringify([...built])); } catch (_) { /* blocked */ }
       if (bring && t.profile) bring({ stage: 4, species: 'Human', customProfile: t.profile });
-      tell(`👶 ${t.maker} and ${pair(t.maker)} built a new AI model: ${t.name}, a ${kin(gen(t.name))} of Mini and Max, with ${d.numbers.toLocaleString('en-US')} numbers. Welcome to Vyoma!`);
+      tell(`👶 ${t.maker} and ${pair(t.maker)} built a new AI model: ${t.name}, a ${kin(gen(t.name))} of Mini and Max, with ${d.numbers.toLocaleString('en-US')} numbers. Welcome to Indraprastha!`);
     }
   }
   // The family box in the dashboard: who built whom, how big each one is and how well it reads sentences it has never seen

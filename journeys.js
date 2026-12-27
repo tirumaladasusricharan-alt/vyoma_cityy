@@ -324,5 +324,5 @@ window.VyomaTrips = (() => {
   }
   const leave = (o) => { if (o.trip) { o.trip.leave = true; return true; } return false; };
 
-  return { zAt, onRoad, surface, ground, buildRoad, canReach, doorOf, route, walkTo, step, cancel: (o) => end(o, false), leave, toBeach, toBuilding, backHome, free, count, get seats() { return SPOTS; }, END, WEST, HALF };
+  return { zAt, onRoad, surface, ground, buildRoad, canReach, doorOf, route, walkTo, step, begin, cancel: (o) => end(o, false), leave, toBeach, toBuilding, backHome, free, count, get seats() { return SPOTS; }, END, WEST, HALF };
 })();

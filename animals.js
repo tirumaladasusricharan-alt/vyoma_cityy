@@ -44,13 +44,30 @@
     Giraffe: { H: .6, len: .86, dep: .40, waist: .31, cw: .135, hw: .115, leg: [.062, .038, .027], neck: [.92, 63, .125, .052], head: [.074, .15, .050, .036, 30], ear: ['side', .105], tail: ['whip', .42, .014], hoof: 1 },
     Elephant: { H: .9, len: 1.08, dep: .60, waist: .58, cw: .25, hw: .235, leg: [.115, .098, .088, .094], neck: [.10, 8, .21, .19], head: [.17, .02, .10, .09, 60], ear: ['fan', .34], tail: ['whip', .45, .016], bend: .25 },
     Rhinoceros: { H: .92, len: 1.5, dep: .58, waist: .55, cw: .235, hw: .225, leg: [.105, .088, .074, .088], neck: [.20, -6, .21, .155], head: [.135, .22, .10, .082, 30], ear: ['side', .11], tail: ['whip', .4, .018], bend: .5, hump: .05 },
-    Hippopotamus: { H: .95, len: 1.72, dep: .70, waist: .70, cw: .30, hw: .30, leg: [.10, .088, .08, .09], neck: [.16, 4, .26, .20], head: [.17, .20, .15, .175, 12], ear: ['round', .045], tail: ['stub', .14, .03], bend: .4, sink: .62 }
+    Hippopotamus: { H: .95, len: 1.72, dep: .70, waist: .70, cw: .30, hw: .30, leg: [.10, .088, .08, .09], neck: [.16, 4, .26, .20], head: [.17, .20, .15, .175, 12], ear: ['round', .045], tail: ['stub', .14, .03], bend: .4, sink: .62 },
+    // the new lands of Mayuri
+    Camel: { H: .82, len: 1.06, dep: .42, waist: .32, cw: .15, hw: .13, leg: [.062, .046, .032, .052], neck: [.62, 42, .12, .068], head: [.082, .15, .055, .042, 14], ear: ['round', .05], tail: ['whip', .34, .018] },
+    Oryx: { H: .88, len: 1.18, dep: .44, waist: .36, cw: .14, hw: .13, leg: [.062, .036, .027], neck: [.34, 48, .125, .08], head: [.085, .16, .058, .038, 30], ear: ['side', .13], tail: ['whip', .5, .018], hoof: 1 },
+    'Fennec Fox': { H: .95, len: 1.2, dep: .40, waist: .33, cw: .13, hw: .12, leg: [.062, .04, .03, .04], neck: [.18, 42, .13, .11], head: [.17, .13, .062, .028, 14], ear: ['point', .42], tail: ['brush', .74, .085], slit: 0x3a2a1a },
+    Meerkat: { H: .95, len: 1.5, dep: .46, waist: .40, cw: .16, hw: .15, leg: [.075, .05, .04, .05], neck: [.34, 66, .15, .13], head: [.17, .13, .075, .035, 12], ear: ['round', .06], tail: ['cat', .8, .04] },
+    Bison: { H: .9, len: 1.36, dep: .58, waist: .42, cw: .21, hw: .155, leg: [.08, .054, .042], neck: [.16, -8, .25, .19], head: [.15, .17, .105, .085, 48], ear: ['side', .10], tail: ['tuft', .5, .016], hoof: 1, hump: .15 },
+    Bighorn: { H: .92, len: 1.22, dep: .48, waist: .42, cw: .175, hw: .16, leg: [.075, .05, .038], neck: [.26, 44, .15, .11], head: [.105, .14, .07, .046, 30], ear: ['side', .10], tail: ['stub', .10, .035], hoof: 1 },
+    Puma: { H: .9, len: 1.42, dep: .42, waist: .34, cw: .15, hw: .14, leg: [.09, .062, .05, .07], neck: [.19, 26, .145, .13], head: [.13, .06, .085, .068, 14], ear: ['round', .075], tail: ['cat', .95, .034], slit: 0xb0a040 },
+    'Polar Bear': { H: .9, len: 1.48, dep: .54, waist: .52, cw: .235, hw: .24, leg: [.13, .105, .095, .115], neck: [.27, 8, .20, .145], head: [.145, .16, .08, .058, 14], ear: ['round', .055], tail: ['stub', .08, .05] },
+    Reindeer: { H: .88, len: 1.2, dep: .46, waist: .38, cw: .15, hw: .135, leg: [.068, .042, .034], neck: [.34, 34, .14, .095], head: [.09, .16, .062, .048, 28], ear: ['side', .12], tail: ['stub', .13, .035], hoof: 1 },
+    'Arctic Fox': { H: .95, len: 1.2, dep: .46, waist: .40, cw: .155, hw: .145, leg: [.07, .048, .038, .05], neck: [.18, 34, .16, .135], head: [.15, .12, .066, .034, 14], ear: ['round', .11], tail: ['brush', .76, .11], slit: 0xa8742a },
+    'Giant Panda': { H: .9, len: 1.3, dep: .58, waist: .58, cw: .27, hw: .27, leg: [.135, .108, .095, .105], neck: [.14, 12, .24, .21], head: [.205, .10, .10, .072, 16], ear: ['round', .085], tail: ['stub', .10, .06] },
+    'Red Panda': { H: .95, len: 1.4, dep: .46, waist: .44, cw: .18, hw: .175, leg: [.092, .07, .058, .07], neck: [.14, 30, .17, .15], head: [.19, .07, .08, .044, 12], ear: ['point', .15], tail: ['brush', .95, .10] },
+    Capybara: { H: .9, len: 1.56, dep: .62, waist: .64, cw: .25, hw: .27, leg: [.075, .055, .045, .055], neck: [.18, 22, .21, .165], head: [.14, .19, .115, .105, 14], ear: ['round', .05], tail: ['stub', .03, .02] },
+    Chital: { H: .88, len: 1.14, dep: .40, waist: .32, cw: .125, hw: .115, leg: [.062, .035, .026], neck: [.40, 56, .10, .064], head: [.08, .145, .053, .033, 26], ear: ['side', .15], tail: ['stub', .17, .03], hoof: 1 }
   };
   // main coat, belly, muzzle, feet, and how strongly the coat's own pattern shows
   const COLORS = {
     Wolf: [0x75716a, 0xb5aea2, 0x9c958a, 0x8e877c], Fox: [0xb0602a, 0xcfc4b4, 0xc8b9a6, 0x1d1512], Tiger: [0xc0692a, 0xd6cbb8, 0xd2c5b0, 0xc08a58], Lion: [0xb98d58, 0xc9ad84, 0xc9ad84, 0xb08a5a], Cheetah: [0xcfa468, 0xd8ccb4, 0xd0bd9c, 0xcfa468],
     'Snow Leopard': [0xc4beb2, 0xd6d1c6, 0xcfc9bd, 0xc4beb2], Bear: [0x43291a, 0x3a2417, 0x8a6544, 0x2a1a11], Sheep: [0xd9cfbd, 0xcfc4b0, 0x3a322b, 0x2f2823], Deer: [0x94633c, 0xc9b79c, 0x6d4a30, 0x7a5233], Gazelle: [0xb9844f, 0xdcd2be, 0xc9a67c, 0xb08a5c], Wildebeest: [0x5a4f45, 0x4a4038, 0x1c1714, 0x3c332b],
-    'Mountain Goat': [0xd8d1c4, 0xcfc7b8, 0xc4baa8, 0xcfc6b6], Giraffe: [0xe0c592, 0xdccbaa, 0xb79a70, 0xdccbaa], Elephant: [0x8a837b, 0x7d766f, 0x8a837b, 0x7a736c], Rhinoceros: [0x7d766d, 0x716a62, 0x766f66, 0x6a645c], Hippopotamus: [0x75615c, 0x9a7a70, 0x8c6c64, 0x66534f]
+    'Mountain Goat': [0xd8d1c4, 0xcfc7b8, 0xc4baa8, 0xcfc6b6], Giraffe: [0xe0c592, 0xdccbaa, 0xb79a70, 0xdccbaa], Elephant: [0x8a837b, 0x7d766f, 0x8a837b, 0x7a736c], Rhinoceros: [0x7d766d, 0x716a62, 0x766f66, 0x6a645c], Hippopotamus: [0x75615c, 0x9a7a70, 0x8c6c64, 0x66534f],
+    Camel: [0xbb9360, 0xc7a677, 0xb08a5c, 0xb48d5e], Oryx: [0xcfc5b2, 0xe0d9cb, 0x2b2420, 0x2f2722], 'Fennec Fox': [0xd2ab78, 0xe8dcc6, 0xe6d8c0, 0xcfab7c], Meerkat: [0xa88c62, 0xcdb994, 0xc2ab84, 0xa38a64], Bison: [0x5a3f2a, 0x3c2a1d, 0x2a1d15, 0x2c2018], Bighorn: [0x8d7356, 0xd6cbb8, 0xd2c6b2, 0x5c4a38],
+    Puma: [0xb08658, 0xdccdb2, 0xd8c8ae, 0xb08a60], 'Polar Bear': [0xddd6c4, 0xd6cebc, 0xd0c7b4, 0xd6cebc], Reindeer: [0x7a6450, 0xcfc6b6, 0x5a4a3c, 0x4e4034], 'Arctic Fox': [0xe2e0da, 0xe8e6e0, 0xe0ddd6, 0xdedbd4], 'Giant Panda': [0xe0dbcf, 0xddd7ca, 0xe2ddd2, 0x15130f], 'Red Panda': [0x9a4520, 0x1e1410, 0xe6d9c6, 0x1e1410], Capybara: [0x80603f, 0x937450, 0x5e4630, 0x5e4630], Chital: [0xa5683a, 0xdccdb2, 0x8a6240, 0xa8784e]
   };
   const VARIANT = { // pets and cattle come in several coats, told apart by the colour the simulation gives them
     Dog: { 0xd97706: [0xc08a48, 0xd2b48a, 0xc9a676, 0xcaa77a, 'FUR', 1], 0x78350f: [0x4a2c1b, 0x6a4530, 0x7a5236, 0x7a5236, 'FUR', 1], 0xf8fafc: [0xd8d3c9, 0xd8d3c9, 0xd8d3c9, 0xd8d3c9, 'COW', 1] },
@@ -123,7 +140,7 @@
       const d = [e * ed[0], ed[1], ed[2]];
       if (q.slit && !hoofed) { crisp(SPH, X, [eye, eye, eye], q.slit, 'SLICK', { snap: snap(d, .45) }); crisp(SPH, X, [eye * .6, eye * .72, eye * .6], BLACK, 'SLICK', { snap: snap(d, -.12), fine: 1 }); }
       else crisp(SPH, X, [eye, eye, eye], BLACK, 'SLICK', { snap: snap(d, .35) });
-      const [type, size] = q.ear, z = size * H, inner = is(/Elephant|Hippo|Rhino/) ? main : PINK, tint = is(/Fox|Cheetah/) ? C(0x2a1c14) : is(/Sheep/) ? MZ : M, ek = o.coat === 'HIDE' ? 'HIDE' : 'FUR';
+      const [type, size] = q.ear, z = size * H, inner = is(/Elephant|Hippo|Rhino/) ? main : PINK, tint = is(/Giant Panda/) ? C(0x15130f) : is(/Red Panda/) ? C(0xe9dfd0) : is(/Fennec|Arctic/) ? M : is(/Fox|Cheetah/) ? C(0x2a1c14) : is(/Sheep/) ? MZ : M, ek = o.coat === 'HIDE' ? 'HIDE' : 'FUR';
       const ear = (rot, w, h, t, dir) => { crisp(EAR, X, [w, h, t], tint, ek, { rot, snap: snap(dir, .18) }); crisp(EAR, X, [w * .68, h * .80, t * .7], inner, ek, { rot, snap: snap(dir, .16), push: [0, 0, t * .75], fine: 1 }); };
       if (type === 'point') ear([.05, 0, -e * .24], z * .42, z, z * .16, [e * .62, 1, -.05]);
       else if (type === 'round') ear([.05, 0, -e * .5], z * .95, z * 1.45, z * .30, [e * .85, 1, -.10]);
@@ -137,12 +154,17 @@
     const P = (x, y, z) => [x * s, X[1] + y * s, X[2] + z * s]; // around the skull
     pair((e) => {
       if (is(/^Cow/)) tube([P(e * .5, .75, -.1), P(e * 1.25, 1.05, 0), P(e * 1.55, 1.65, .2)], s * .19, s * .05, IVORY);
-      if (is(/^Deer/)) {
+      if (is(/^Deer|Reindeer|Chital/)) {
         tube([P(e * .35, .7, 0), P(e * 1.1, 2.2, -.9), P(e * 1.9, 3.8, -.6), P(e * 1.5, 5.2, .3)], s * .20, s * .07, HORN);
         tube([P(e * .55, 1.1, -.2), P(e * .75, 2.0, .9)], s * .13, s * .04, HORN); tube([P(e * 1.3, 2.6, -.85), P(e * 1.4, 3.7, .4)], s * .13, s * .04, HORN); tube([P(e * 1.88, 3.9, -.5), P(e * 2.5, 4.9, -.6)], s * .12, s * .04, HORN);
       }
       if (is(/Gazelle/)) tube([P(e * .35, .7, 0), P(e * .6, 1.9, -.7), P(e * 1.1, 3.0, -1.1), P(e * .85, 4.2, -.6)], s * .19, s * .05, 0x2a221c);
       if (is(/Wilde/)) tube([P(e * .3, .75, 0), P(e * 1.5, .5, .1), P(e * 1.9, 1.2, .2), P(e * 1.3, 1.9, .2)], s * .24, s * .06, 0x2a231d);
+      if (is(/Oryx/)) tube([P(e * .28, .7, 0), P(e * .42, 2.4, -.9), P(e * .6, 5.6, -2.6)], s * .15, s * .035, 0x1c1714);
+      if (is(/Bison/)) tube([P(e * .62, .55, -.1), P(e * 1.12, .75, 0), P(e * 1.18, 1.35, .1)], s * .20, s * .05, 0x1c1714);
+      if (is(/Bighorn/)) tube([P(e * .35, .7, 0), P(e * .8, 1.45, -.9), P(e * 1.35, .7, -1.7), P(e * 1.6, -.5, -.9), P(e * 1.75, -.35, .35)], s * .36, s * .08, 0x8a7355);
+      if (is(/Giant Panda/)) crisp(SPH, X, [s * .30, s * .34, s * .16], 0x14110e, 'FUR', { rot: [0, e * .4, e * .5], snap: snap([e * .52, .24, .95], .82) });
+      if (is(/Red Panda/)) crisp(SPH, X, [s * .24, s * .20, s * .10], 0xe9dfd0, 'FUR', { snap: snap([e * .62, -.10, .9], .7), fine: 1 });
       if (is(/Goat/)) tube([P(e * .35, .7, 0), P(e * .55, 1.9, -.5), P(e * .75, 2.4, -1.6), P(e * .95, 2.0, -2.4)], s * .25, s * .06, 0x3a322a);
       if (is(/Giraffe/)) { tube([P(e * .4, .7, -.1), P(e * .5, 1.6, -.3)], s * .16, s * .14, main); crisp(SPH, P(e * .5, 1.66, -.3), [s * .2, s * .2, s * .2], 0x2a1c14, 'FUR'); }
       if (is(/Elephant/)) tube([[e * s * .42, X[1] - s * .55, X[2] + s * .75], [e * s * .55, X[1] - s * 1.35, X[2] + s * 1.25], [e * s * .50, X[1] - s * 1.55, X[2] + s * 2.1]], s * .13, s * .04, IVORY, 'SLICK');
@@ -155,6 +177,10 @@
       t.forEach((d, i) => { const n = p.map((v, j) => v + d[j]); limb(i ? body : head, p, n, rr[i], rr[i + 1]); p = n; });
       ball(head, 0, X[1] + s * .35, X[2] + s * .05, s * .72, s * .72, s * .80);
     }
+    if (is(/Camel/)) { ball(body, 0, H * 1.10, -L * .02, cw * .62, H * .20, L * .17); ball(body, 0, H * 1.0, -L * .02, cw * .82, H * .12, L * .25); }
+    if (is(/Bison/)) { const dark = C(0x2a1c13); ball(body, 0, N0[1] + H * .02, N0[2] - H * .02, cw * 1.05, H * .27, H * .22, dark); ball(body, 0, b[1] - m1 * 1.1, b[2] - m1 * 1.6, m1 * .7, m1 * 1.5, m1 * .8, dark); pair((e) => ball(body, e * cw * .6, H * .52, L * .32, cw * .42, H * .17, H * .11, dark)); }
+    if (is(/Giant Panda/)) { const dark = C(0x15130f); pair((e) => { limb(body, [e * cw * .72, H * .86, zf], [e * fx, H * .12, zf], leg[0] * 1.22, leg[2] * 1.16, dark, top); limb(body, [e * hx * 1.05, H * .5, zh + H * .05], [e * hx, H * .10, zh - H * .04], leg[0] * 1.16, leg[2] * 1.14, dark, top); }); ball(body, 0, H * .84, zf - H * .02, cw * .98, H * .17, H * .13, dark); }
+    if (is(/Chital/)) for (let i = 0; i < 44; i++) { const e = i % 2 ? 1 : -1, u = (i * .618) % 1, v = (i * .381) % 1, y = H - dep * (.10 + .52 * v), z = L * (.36 - .74 * u), k = (y - H + dep / 2) / (dep / 2); crisp(SPH, [e * cw * .97 * Math.sqrt(Math.max(.1, 1 - k * k)), y, z], [H * .007, H * .013, H * .017], 0xe8dcc6, 'FUR', { fine: 1 }); }
     if (is(/Rhino/)) { const h1 = on(s * .70 + ml, m1 * .5), h2 = on(s * .45 + ml * .35, m0 * .85); crisp(CONE, h1, [m1 * .62, s * 1.75, m1 * .70], HORN, 'HIDE', { rot: [-.12, 0, 0] }); crisp(CONE, h2, [m1 * .55, s * .85, m1 * .60], HORN, 'HIDE', { rot: [-.05, 0, 0] }); }
     if (is(/Lion/)) { // the mane
       const dark = C(0x4a2a16), warm = C(0x7d4c26), nz = N1[2] - s * .25, ny = N1[1];

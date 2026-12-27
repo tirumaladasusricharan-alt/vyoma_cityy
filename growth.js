@@ -183,7 +183,7 @@
   const HOMES = [ // [who, x, z, walls, roof, the second room]
     ['Ravi', -9.4, 37.3, 0xfde68a, 0x9a3412, 'kitchen'], ['Mahesh', -5, 37.3, 0xdcfce7, 0x166534, 'work'], ['Chinni', -9.4, 42.7, 0xfed7aa, 0x7c2d12, 'play'], ['Bhavani', -5, 46.2, 0xfce7f3, 0x9d174d, 'garden'],
     ['Sooraj', -5, -49.7, 0xdbeafe, 0x1e3a8a, 'stars'], ['Varshini', -9.45, -49.7, 0xfae8ff, 0x86198f, 'art'], ['Satya', -5, -57.2, 0xfecdd3, 0x9f1239, 'music'], ['Navadheer', 9.45, -49.7, 0xe0e7ff, 0x312e81, 'office'], ['Surya', 9.45, -57.2, 0xffedd5, 0xc2410c, 'calm'], ['Mohit', 5, -57.2, 0xe2e8f0, 0x334155, 'books'],
-    ['Keerthi', -7, -70, 0xccfbf1, 0x115e59, 'books'], ['Manasa', 7, -70, 0xffe4e6, 0x9f1239, 'music'], ['Punith', 19.2, -70, 0xdbeafe, 0x1e40af, 'play'], ['Mini', -44.2, -66, 0xcffafe, 0x0e7490, 'stars'], ['Max', 37.6, -74.4, 0xe0e7ff, 0x3730a3, 'office']];
+    ['Keerthi', -7, -70, 0xccfbf1, 0x115e59, 'books'], ['Manasa', 7, -70, 0xffe4e6, 0x9f1239, 'music'], ['Punith', 19.2, -70, 0xdbeafe, 0x1e40af, 'play']];
   const within = (s, x, z, m = 0) => Math.abs(x - s.x) < s.w / 2 + m && Math.abs(z - s.z) < s.d / 2 + m;
   const siteAt = (x, z, m) => SITES.find(s => within(s, x, z, m));
   function free(s, dx, dz) { // where one can stand, measured from the middle of the building

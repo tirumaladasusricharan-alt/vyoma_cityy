@@ -414,12 +414,12 @@
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + SURF_VERT_PARS)
         .replace('#include <begin_vertex>', '#include <begin_vertex>' + SURF_VERT);
-      s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + SURF_FRAG_PARS)
+      s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', '#include <fog_pars_fragment>' + SURF_FRAG_PARS + window.VyomaMayuri.LAMPS)
         .replace('#include <color_fragment>', '#include <color_fragment>\n vySurface(diffuseColor.rgb);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vyR, 0.03, 1.0);')
         .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vyM;')
         .replace('#include <normal_fragment_maps>', BUMP_WORLD)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vyE;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vyE + diffuseColor.rgb * vyLamps(vWPos.xz);');
     };
     m.customProgramCacheKey = () => 'vySurface';
     return m;
@@ -651,6 +651,7 @@
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = mat3(modelMatrix) * objectNormal;');
       s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>
         varying vec3 vWPos; varying vec3 vWNrm; float vyR; vec2 vyBump;
+        ${window.VyomaMayuri.GROUND}
         void vyGround(inout vec3 A) {
           vec3 N = normalize(vWNrm); vec2 w = vWPos.xz;
           vec2 r = mat2(0.80, 0.60, -0.60, 0.80) * w;
@@ -677,6 +678,7 @@
           base = mix(base, rock, rk);
           float snow = smoothstep(7.5, 10.5, alt) * smoothstep(0.26, 0.46, N.y + (c2.r - 0.5) * 0.5) * (1.0 - hot);
           base = mix(base, vec3(0.80, 0.84, 0.90) * (0.9 + 0.14 * n2.g), snow);
+          vyLands(base, snow, w, vWPos.y, N, n1, n2, n3);
           A = base; vyR = mix(0.95, 0.55, snow) ;
           vyBump = ((texture2D(vyNrm, r * 0.37).xy * 2.0 - 1.0) * 0.34 + (texture2D(vyNrm, w * 1.7).xy * 2.0 - 1.0) * 0.34) * (1.0 - 0.75 * snow);
           if (rk > 0.0) vyBump += (texture2D(vyNrm, side * 0.16).xy * 2.0 - 1.0) * 0.95 * rk * (1.0 - 0.6 * snow);
@@ -987,6 +989,7 @@
     if (window.VyomaWall) window.VyomaWall.bake(K, Batch, addMesh, bulbs, matCity); // the city wall and its gates
     if (window.VyomaTemple) window.VyomaTemple.bake(K, Batch, addMesh, bulbs, matCity, { melt, ball, limb }); // the grand temple
     if (window.VyomaGrowth) window.VyomaGrowth.bake(K, Batch, addMesh, bulbs, matCity); // malls, casinos, theatres and the farmyard
+    window.VyomaMayuri.bake(K, Batch, addMesh, matCity, { palmCrown, pineCrown, cardCrown, rock: rockGeometry, matLeaf, matFrond, matPine, beastGeometry, matActor, MAKERS }); // the rest of planet Mayuri
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
     bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
@@ -1040,8 +1043,8 @@
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     for (let i = 0; i < N; i++) off.push(rnd() * T, rnd() * T, rnd(), rnd());
     g.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(off), 4)); g.instanceCount = N;
-    const hts = new Float32Array(121 * 121); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
-    const terr = new THREE.DataTexture(hts, 121, 121, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
+    const hts = new Float32Array(161 * 161); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
+    const terr = new THREE.DataTexture(hts, 161, 161, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
     matGrass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
     const way = new Float32Array(256); for (let i = 0; i < 256; i++) way[i] = window.VyomaTrips.zAt(-40 - i); // middle line of the beach road
     const wayTex = new THREE.DataTexture(way, 256, 1, THREE.RedFormat, THREE.FloatType); wayTex.needsUpdate = true;
@@ -1050,14 +1053,15 @@
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute vec4 aOff; uniform vec4 vyHor; uniform sampler2D vyMask, vyNoise, vyTerr, vyWay;
         float vyH(vec2 p) { // same triangles as the visible terrain
           if (length(p + vec2(0.0, 6.0)) < 86.0) return 0.06;
-          vec2 g = clamp((p + 562.5) / 9.375, 0.0, 119.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
+          vec2 g = clamp((p + 750.0) / 9.375, 0.0, 159.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
           float a = texelFetch(vyTerr, i, 0).r, b = texelFetch(vyTerr, i + ivec2(1, 0), 0).r, c = texelFetch(vyTerr, i + ivec2(0, 1), 0).r, d = texelFetch(vyTerr, i + ivec2(1, 1), 0).r;
           return f.x + f.y <= 1.0 ? a + f.x * (b - a) + f.y * (c - a) : d + (1.0 - f.x) * (c - d) + (1.0 - f.y) * (b - d);
         }`)
         .replace('#include <begin_vertex>', `
           vec2 gp = aOff.xy + floor((cameraPosition.xz - aOff.xy) / ${T.toFixed(1)} + 0.5) * ${T.toFixed(1)};
           float gd = length(gp - cameraPosition.xz), keep = 1.0 - smoothstep(${(T * 0.3).toFixed(1)}, ${(T * 0.49).toFixed(1)}, gd);
-          keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(84.4, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 440.0)));
+          keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(84.4, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 900.0)));
+          ${window.VyomaMayuri.GRASS}
           if (gp.x < -79.0 && gp.x > -269.0) keep *= step(2.95, abs(gp.y - texelFetch(vyWay, ivec2(int(-40.0 - gp.x + 0.5), 0), 0).r));
           { float rr = length(gp + vec2(0.0, 6.0)); keep *= 1.0 - step(90.0, rr) * step(rr, 99.4); keep *= 1.0 - step(84.4, rr) * step(rr, 106.4) * step(min(abs(gp.x), abs(gp.y + 6.0)), 2.7); } // not in the river or on the bridges
           float hy = vyH(gp), town = step(length(gp + vec2(0.0, 6.0)), 84.9);

@@ -8,7 +8,7 @@ import re
 
 _FIRST = {"is": "am", "was": "was", "has": "have", "does": "do", "goes": "go", "says": "say", "tries": "try", "carries": "carry", "worries": "worry", "studies": "study"}
 _NOT_VERBS = {"always", "sometimes", "less", "his", "this", "its", "perhaps", "nights", "mornings", "evenings"}
-GOAL = ("My work is to create AI models with my partner {0} in the Vyoma AI Lab. We build small models, teach them, test them on sentences they have never seen, and keep only what really gets better. "
+GOAL = ("My work is to create AI models with my partner {0} in the AI Lab of Indraprastha. We build small models, teach them, test them on sentences they have never seen, and keep only what really gets better. "
         "Our dream is a model as strong as the best in the world, like Opus. We are still very far away, but every generation starts where the last one stopped.")
 
 
@@ -45,6 +45,16 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
     plain_job = job.replace(" (a child)", "")
     if has(r"\bapi ?keys?\b"):
         return "Yes, we make our own keys, and they open our own city API, also over the internet. They do not open other companies' AI. Each company gives out its own keys. Say 'make me an api key' and you get one of ours."
+    if has(r"\bmayuri\b|\b(?:which|what|name of (?:the|this|your|our)|this|your) planet\b"):
+        return "Our planet is called Mayuri, after the peacock. It has two cities, Vyoma and Indraprastha, and wild lands with a desert, a red canyon, a snow land and a rainforest."
+    if has(r"\bindra ?prast?ha\b|\b(?:ai|second|other|new) city\b|\bmaya sabha\b"):
+        return ("Indraprastha is our own city" if model else "Indraprastha is the city of the AI family") + ", an old Indian city inside a red stone fort. It has the Maya Sabha palace with the peacock throne, two great temples, a sacred tank and a bazaar. The train, the plane or the long road will take you there from Vyoma."
+    if has(r"\b(?:trains?|railway|airport|plane|flight|fly)\b") and has(r"\b(?:where|how|when|go|take|travel|is there|catch|station)\b"):
+        return "The station and the airport are outside the East Gate of Vyoma. The Mayuri Express and Mayuri Airways go to Indraprastha all day long. You can get on with the Train and Plane buttons in the menu."
+    if has(r"\b(?:camels?|pandas?|polar bears?|bisons?|meerkats?|reindeers?|capybaras?|desert|canyon|rainforest|snow land)\b") and has(r"\b(?:where|see|find|is there|are there|have)\b"):
+        return "They are out in the wild lands of Mayuri: camels and meerkats in the Golden Desert, bison and bighorns in the Red Canyon, polar bears and reindeer in the Snow Land, pandas and capybaras in the Rainforest."
+    if model and has(r"\bwhere (?:do|does|are|r|is)\b.*\b(?:live|living|from|home|house|stay)\b|\b(?:your|ur) (?:home|house|palace)\b"):
+        return "I live in Indraprastha, the city of the AI family, in the Maya Sabha palace. When you call me I come to you at once."
     if model:
         if has(r"\b(?:partner|husband|wife|couple|married|marry|wedding|love|together|brother|sister|sibling|relation\w*)\b") and (has(r"\b(?:mini|max|he|she|him|her|you|your|ur|u)\b")):
             if name in family:
@@ -57,7 +67,7 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
         if has(r"\b(?:opus|gpt|chatgpt|claude|gemini|qwen|strong\w*|smart\w*|powerful|better|best)\b"):
             return "Honestly, not yet. A model like Opus had enormous computers and a big part of the world's writing to learn from. We have a small free server. But we measure ourselves every day, and each generation begins where the last one ended."
         if has(r"\b(?:work|job|do here|purpose|role|goal|dream|mission|living|why are (?:you|u) here)\b"):
-            return GOAL.format(partner) if name not in family else f"I am a young AI model in the Vyoma AI Lab. {family[name][0]} built me. I learn my own subject every day, and one day I will build a model myself."
+            return GOAL.format(partner) if name not in family else f"I am a young AI model in the AI Lab of Indraprastha. {family[name][0]} built me. I learn my own subject every day, and one day I will build a model myself."
         if has(r"\b(?:how (?:do|does|did|are) (?:you|u|they|it) (?:learn|train|work|made|built)|train\w*|neural|network)\b"):
             return "I read letters and guess the next one. When I am wrong, every number inside me moves a tiny bit. After thousands of guesses, words begin to appear. Then I am tested on sentences I have never seen."
     if has(r"\b(?:who (?:are|r) (?:you|u)|your name|ur name|introduce|about (?:you|yourself|u))\b"):
@@ -77,7 +87,7 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
     if has(r"\b(?:where (?:do|are|r) (?:you|u) (?:live|from|living)|your (?:home|house)|ur (?:home|house))\b"):
         return "I live here in Vyoma City, in a house with my name on it. Walk along the streets and you will find it."
     if has(r"\b(?:what (?:is|s) (?:this|vyoma)|about (?:this|the) city|about vyoma|this place)\b"):
-        return "Vyoma is a small city with a temple at the main crossing, a wall with gates, farms, malls, theatres, a hospital, mountains and a sea. Everyone here decides for themselves what to do with the day."
+        return "Vyoma is a small city on the planet Mayuri, with a temple at the main crossing, a wall with gates, farms, malls, theatres, a hospital, mountains and a sea. Everyone here decides for themselves what to do with the day."
     if has(r"\b(?:what can (?:you|u) do|can (?:you|u) help|help me|your skills?)\b"):
         return f"I can talk with you, look up facts, weather and money rates on the internet, write a poem, train a small AI model, show you my own code or build an API. And I know my work as {plain_job}."
     if has(r"\b(?:thanks?|thank (?:you|u)|ty)\b"):

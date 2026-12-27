@@ -6,7 +6,7 @@
   const HUNTERS = { // top speed, how long the breath lasts, how close it creeps before running, and prey of its own size (herds: 0 wildebeest, 1 deer, 2 gazelles)
     Cheetah: { run: .200, breath: 260, near: 13, herds: [2] }, Lion: { run: .150, breath: 230, near: 9, herds: [0, 1] }, Tiger: { run: .150, breath: 210, near: 8, herds: [1] }, Wolf: { run: .135, breath: 420, near: 12, herds: [2], prey: /^(Sheep|Rabbit)$/ }, Fox: { run: .105, breath: 200, near: 6, herds: [], prey: /^Rabbit$/ }
   };
-  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 425 && x > -272 && y >= .12 && y < 2.2; };
+  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 425 && x > -272 && y >= .12 && y < 2.2 && !window.VyomaMayuri.blocked(x, z, 5); };
   const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
 
   // ---------------------------------------------------------------- legs and body
@@ -68,7 +68,7 @@
           const v = go ? Math.min(.034 + Math.max(0, d - 8) * .003, .08) : 0; m.speed = (m.speed || 0) + (v - (m.speed || 0)) * .08; m.vx = dx / d * m.speed; m.vz = dz / d * m.speed;
         }
         for (const o of g.list) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 1.7 && d2 > 1e-4) { const k = (1.3 - Math.sqrt(d2)) * .02 * n; m.x += dx * k; m.z += dz * k; } }
-        if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 164) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
+        if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 164 && !window.VyomaMayuri.blocked(x, z, 3)) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
         m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
       }
       return true;

@@ -48,9 +48,9 @@ window.VyomaSea = (() => {
 
   function build(U, head, base) {
     const flat = surfWater.geometry.clone().rotateX(-Math.PI / 2), xs = [], zs = [], fine = PHONE ? 1.0 : .55; // the sheet that was there keeps the ponds and the river
-    flat.dispose(); surfWater.geometry = new THREE.PlaneGeometry(562.5 - WEST, 1125).translate((562.5 + WEST) / 2, 0, 0);
-    for (let x = WEST; x > -326; x -= fine) xs.push(x); for (let x = -326; x > -420; x -= fine * 3.4) xs.push(x); for (let x = -420; x >= -562.5; x -= 23.75) xs.push(x);
-    const dz = PHONE ? 5.625 : 3.75; for (let z = -562.5; z <= 562.5; z += dz) zs.push(z);
+    flat.dispose(); surfWater.geometry = new THREE.PlaneGeometry(750 - WEST, 1500).translate((750 + WEST) / 2, 0, 0);
+    for (let x = WEST; x > -326; x -= fine) xs.push(x); for (let x = -326; x > -420; x -= fine * 3.4) xs.push(x); for (let x = -420; x >= -752; x -= 23.75) xs.push(x);
+    const dz = PHONE ? 5.625 : 3.75; for (let z = -750; z < -562.5; z += 18.75) zs.push(z); for (let z = -562.5; z <= 562.5; z += dz) zs.push(z); for (let z = 581.25; z <= 750; z += 18.75) zs.push(z);
     const pos = [], nor = [], bed = [], idx = [], W = xs.length; for (const z of zs) for (const x of xs) { pos.push(x, 0, z); nor.push(0, 1, 0); bed.push(lawnY(x, z)); }
     for (let j = 0; j < zs.length - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; idx.push(a, a + 1, a + W, a + 1, a + W + 1, a + W); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aBed', new THREE.Float32BufferAttribute(bed, 1)); g.setIndex(idx);

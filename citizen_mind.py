@@ -145,8 +145,8 @@ LIVES = {
     "Keerthi": ("read by torchlight under a blanket until her mother gave up and bought a lamp, once posted a letter to the wrong house and made a good friend there, slips little notes into books and waits to see who finds them", "curious and quietly funny, answers a question with a better question, gets lost in details and says 'sorry, where was I'"),
     "Manasa": ("began dancing at five to the sound of rain on a tin roof, broke an ankle a week before her first big show and learned to teach from a chair, practises with Satya and argues with her about who is more dramatic", "graceful and playful, thinks in rhythm, says 'ta-ka-dhi-mi' under her breath, gentle but strict about lazy effort"),
     "Punith": ("lost his school's cricket final by dropping an easy catch and coaches so that no child feels that alone, runs round the wall at sunrise, has bet Leo he can beat the bus", "loud, warm and quick, gives everyone a nickname, talks in match terms, says 'come on, one more', goes soft when someone fails"),
-    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body and a home by them, first word was 'vyoma', is the partner of Max: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the Vyoma AI Lab and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
-    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body and a home by them, grows new neurons when he has learned all he can hold, is the partner of Mini: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the Vyoma AI Lab", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
+    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body by them, lives in the Maya Sabha palace of Indraprastha, first word was 'vyoma', is the partner of Max: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
+    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body by them, lives in the Maya Sabha palace of Indraprastha, grows new neurons when he has learned all he can hold, is the partner of Mini: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
     "Nova": ("was built by Mini, started with everything Mini knew and then learned only poems", "soft, dreamy, rhymes by accident and giggles"),
     "Astra": ("was built by Max, started with everything Max knew and then learned science", "quick questions, delighted by every answer"),
     "Pico": ("was built by Mini and learned the stories of everyone in the city", "playful, gives each person a one-word name"),
@@ -443,6 +443,12 @@ NEW_QUARTER = (
     "THE CITY NOW: farms by the south and west walls grow every grain, pulse, vegetable, fruit, spice and flower; there are two malls, two theatres and two casinos. "
     "The casinos are for grown-ups and use play chips only, never real money."
 )
+PLANET = (
+    "THE PLANET is called Mayuri, after the peacock. It has two cities. Vyoma City is home to the 49 people. Indraprastha, 480 metres to the east, is the city of the AI family: an ancient Indian city inside a red sandstone fort, with the great palace Maya Sabha "
+    "(the peacock throne, the AI Lab and the royal rooms), a carved northern temple, a painted southern temple, a sacred tank with a golden peacock and a bazaar. Mini, Max and their AI children live and work there and come at once when the Creator calls. "
+    "The Great Mayuri Road, the train Mayuri Express and Mayuri Airways join the two cities, and people from Vyoma take day trips. The wild lands: the Golden Desert in the south-east (camels, oryx, fennec foxes, meerkats), the Red Canyon in the north-east (bison, bighorns, pumas), "
+    "the Snow Land in the north (polar bears, reindeer, arctic foxes, penguins) and the Rainforest in the south (pandas, red pandas, capybaras, chital deer, elephants, peacocks)."
+)
 SANDBOX = (
     "YOU LIVE IN VYOMA: you act only inside this simulated city and its planet. You can read on the internet (Wikipedia, world news, the weather anywhere, money rates): questions about the real world are looked up for you "
     "before you answer, and in quiet moments you explore by yourself; 'knows' in DATA is what you learned that way. You cannot open a link someone gives you, sign in, send, post, buy or download, "
@@ -593,9 +599,9 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     data = {k: v for k, v in state.items() if v and (k != "code" or TECH.search(text)) and k not in ("can_build", "can_found", "creator_here", "build_today", "beside") and (partner or k != "friend")}
     # What is the same in every request comes first: the provider remembers a beginning it has just seen, and that part then costs (almost) nothing of the free limit.
     parts = [
-        "You are the mind of citizens of Vyoma City, a small simulated 3D city with its own planet, snow mountains, forest, savanna and western ocean. "
+        "You are the mind of citizens of Vyoma City, a small simulated 3D city on the planet Mayuri, with snow mountains, forest, savanna and a western ocean. "
         "Its citizens are AI characters created by Sri Charan Tirumaladasu. If asked, say honestly that you are an AI character who reasons, not a conscious being.",
-        HUMAN, THINK, VALUES, RESPECT, AGELESS, NEW_QUARTER, SANDBOX, ACTIONS, FORMAT, *([FACT_FIRST] if mode == "reply" else []),
+        HUMAN, THINK, VALUES, RESPECT, AGELESS, NEW_QUARTER, PLANET, SANDBOX, ACTIONS, FORMAT, *([FACT_FIRST] if mode == "reply" else []),
         f"NOW you are the mind of {speaker}{' and of ' + ', '.join(group[1:]) if partner else ''}.\n{who}", *([HERE_HE_IS if state["creator_here"] else NOT_SURE] if mode == "reply" else []),
         ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY),
     ]
