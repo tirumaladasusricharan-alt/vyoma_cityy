@@ -23,10 +23,11 @@
   <script src="brain.js?v=3"></script>
   <script src="heart.js?v=2"></script>
   <script src="code.js?v=1"></script>
-  <script src="family.js?v=1"></script>
-  <script src="lm.js?v=2"></script>
+  <script src="family.js?v=2"></script>
+  <script src="lm.js?v=3"></script>
+  <script src="song.js?v=1"></script>
   <script src="api.js?v=2"></script>
-  <script src="mind.js?v=33"></script>
+  <script src="mind.js?v=34"></script>
   <style>
     :root {
       --bg: #050811;
@@ -127,17 +128,15 @@
       margin-bottom: 6px;
     }
     #agentChatter { max-height: 96px; }
-      padding: 6px;
-      background: rgba(18, 9, 34, 0.72);
-      border: 1px solid rgba(255, 210, 122, 0.3);
-      border-radius: 8px;
-      backdrop-filter: blur(12px);
-    }
+    #songWho { width: 100%; padding: 8px; margin: 6px 0; border-radius: 8px; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; font-size: 0.8rem; }
+    #songPlayer { width: 100%; height: 36px; margin-top: 8px; } #songState { color: #fbbf24; font-size: 0.7rem; min-height: 1em; }
+    #songWords { font-size: 0.72rem; line-height: 1.5; color: #94a3b8; } #songWords b { color: #e2e8f0; } #songWords .on { color: #7dd3fc; font-weight: 700; }
+    #songList { max-height: 200px; overflow-y: auto; margin-top: 4px; } .song-row { display: block; width: 100%; text-align: left; margin: 4px 0; padding: 7px 9px; } .song-row b, .song-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .song-row b { font-size: 0.74rem; } .song-row small { color: #94a3b8; font-size: 0.66rem; font-weight: 400; }
     #familyBox { max-height: 230px; overflow-y: auto; font-size: 0.74rem; line-height: 1.35; }
     .fam-row { display: grid; grid-template-columns: 1fr auto auto; gap: 0 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
     .fam-row b { color: #e2e8f0; } .fam-row small { color: #94a3b8; font-size: 0.66rem; } .fam-row > b + small { grid-row: 2; } .fam-row span { color: #7dd3fc; font-weight: 700; font-variant-numeric: tabular-nums; }
     .fam-bar { grid-column: 1 / -1; height: 4px; margin: 3px 0; border-radius: 3px; background: rgba(148, 163, 184, 0.22); overflow: hidden; } .fam-bar i { display: block; height: 100%; background: #38bdf8; }
-    .fam-row > small:last-child { grid-column: 1 / -1; } .fam-note { color: #94a3b8; padding-top: 6px; }
+    .fam-row > small:last-child { grid-column: 1 / -1; } .fam-note { color: #94a3b8; padding-top: 6px; font-size: 0.68rem; line-height: 1.4; }
     .chat-msg { font-size: 0.72rem; line-height: 1.35; padding: 5px 8px; border-radius: 8px; max-width: 92%; }
     .chat-msg.bot { align-self: flex-start; background: rgba(45, 18, 72, 0.78); border: 1px solid rgba(196, 168, 255, 0.35); color: #f3ebff; }
     .chat-msg.user { align-self: flex-end; background: rgba(85, 42, 138, 0.82); border: 1px solid rgba(255, 210, 122, 0.45); color: #fff; }
@@ -262,6 +261,19 @@
       <details id="familyDetails" open>
         <summary class="section-title" style="cursor:pointer;">🌳 AI Family &amp; Learning</summary>
         <div id="familyBox"><div class="fam-note">Loading the family…</div></div>
+      </details>
+    </div>
+
+    <!-- 1d. Songs they write and sing, and recordings of what they said -->
+    <div class="section">
+      <details id="songDetails" open>
+        <summary class="section-title" style="cursor:pointer;">🎵 Songs &amp; Voice Recordings</summary>
+        <select id="songWho" aria-label="Who sings or speaks"></select>
+        <div class="btn-row"><button id="songNew" onclick="VyomaSong.fresh()">🎵 New song</button><button id="songMsg" onclick="VyomaSong.message()">🎙️ Voice message</button></div>
+        <audio id="songPlayer" controls preload="none"></audio>
+        <div id="songState" role="status"></div>
+        <div id="songWords"></div>
+        <div id="songList"></div>
       </details>
     </div>
 
@@ -2967,6 +2979,7 @@
     function speakAsHuman(text, speakerObj = null, queue = false, sound = null) {
       if (isListening && rec) { try { rec.stop(); } catch (_) {} }
       if (!queue) hush();
+      window.VyomaSong.quiet();
       const turn = voiceTurn, words = text.replace(/^[A-Za-z]+:\s*/, '');
       let shown = false;
       const show = () => { if (shown) return; shown = true; unsaid = unsaid.filter(f => f !== show); appendChat(`🧑 ${text}`, 'bot'); if (speakerObj) showSpeechBubble(speakerObj, text); };
@@ -2981,6 +2994,7 @@
         if (turn !== voiceTurn) return;
         show();
         if (!b64) return speakPlain(text, speakerObj);
+        window.VyomaSong.record(speakerObj ? speakerObj.personName : 'Vyoma', words, b64);
         try { talks(speakerObj); await playSound(b64); if (turn === voiceTurn) talks(null); } catch (_) { talks(null); if (turn === voiceTurn) speakPlain(text, speakerObj); }
       }).catch(() => show());
     }

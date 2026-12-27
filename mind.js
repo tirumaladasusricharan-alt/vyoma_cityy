@@ -592,7 +592,7 @@
     lastTouch = performance.now(); hearCreator(raw);
     const said = window.VyomaHeart.heard(raw); for (const p of group) window.VyomaHeart.stir(p, said || 'called', { praised: 'the visitor was kind to me', scolded: 'the visitor was hard on me', comfort: 'the visitor is not well' }[said] || 'the visitor came to talk to me');
     if (/\bmodels?\b|\bllm/i.test(raw)) showSpeechBubble(who, '🤖 training…');
-    const made = group.length < 3 && (window.VyomaFamily.request(who, raw) || await window.VyomaAPI.request(who, raw) || await window.VyomaLM.request(who, raw) || window.VyomaCode.request(who, raw)); // their own code and networks are really made here, not talked about
+    const made = group.length < 3 && (window.VyomaSong.request(who, raw) || window.VyomaFamily.request(who, raw) || await window.VyomaAPI.request(who, raw) || await window.VyomaLM.request(who, raw) || window.VyomaCode.request(who, raw)); // their own code and networks are really made here, not talked about
     if (made) { if (made.show) made.show.split('\n').forEach(t => appendChat(t, 'bot')); window.VyomaHeart.stir(who, 'made', 'I made something myself'); return { lines: [{ who: who.personName, text: made.say }], raw: [], built: [], audio: null }; }
     if (noServer) await findServer(); // it may have been started since
     if (noServer) return null;
@@ -722,7 +722,7 @@
   function create() {
     if (document.hidden || timeScale === 0) return;
     const C = window.VyomaCode, H = window.VyomaHeart, o = C.coder(people()); if (!o) return; sitting++;
-    if (sitting % 5 === 3) { const f = people().filter(p => !p.asleep && p.ageGroup !== 'baby').sort((a, b) => ((H.strongest(b)[0] || [0, 0])[1] + Math.random() * .5) - ((H.strongest(a)[0] || [0, 0])[1] + Math.random() * .5))[0]; if (f) { appendAgentChat(`📜 ${f.personName} wrote a poem: ${H.poem(f).replace(/ \| /g, ' / ')}`); H.stir(f, 'made', 'I wrote a poem'); } return; }
+    if (sitting % 5 === 3) { const f = people().filter(p => !p.asleep && p.ageGroup !== 'baby').sort((a, b) => ((H.strongest(b)[0] || [0, 0])[1] + Math.random() * .5) - ((H.strongest(a)[0] || [0, 0])[1] + Math.random() * .5))[0]; if (f && sitting % 10 === 8) { const s = window.VyomaSong.write(f); appendAgentChat(`🎵 ${f.personName} wrote a song: “${s.title}”. You can hear it in Songs & Voice Recordings`); return; } if (f) { appendAgentChat(`📜 ${f.personName} wrote a poem: ${H.poem(f).replace(/ \| /g, ' / ')}`); H.stir(f, 'made', 'I wrote a poem'); } return; }
     if (sitting % 5 === 1) {
       const A = window.VyomaAPI, m = A.make(o), near = people().filter(p => p !== o && !p.asleep && p.ageGroup !== 'baby'), pal = near[Math.floor(Math.random() * near.length)], u = pal && Math.random() < .6 ? A.use(pal) : null;
       if (m) { appendAgentChat(`🔌 ${o.personName} built an API: ${m.at} tells ${m.does}`); H.stir(o, 'made', 'I built an API'); }
@@ -840,7 +840,7 @@
       setTimeout(teach, 9000);
       setInterval(() => window.VyomaFamily.box(document.getElementById('familyBox')), 2500);
       setInterval(teach, 100000);
-      setTimeout(() => window.VyomaFamily.welcome(appendAgentChat), 20000);
+      setTimeout(() => window.VyomaFamily.welcome(appendAgentChat), 20000); setInterval(() => window.VyomaFamily.welcome(appendAgentChat), 60000);
     }
   };
 })();

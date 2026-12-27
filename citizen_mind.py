@@ -86,17 +86,12 @@ CITIZENS = {
     "Bitu": ("Student & Joke Model (a child)", "Cheeky", "Laughs at his own jokes first"),
     "Zuno": ("Student & Kindness Model (a child)", "Calm", "Shares before being asked"),
 }
-# The AI family: Mini and Max are the founders; every other model was built by its maker and arrives so many days after the founding (the same list stands in family.js).
-FOUNDED = datetime.date(2026, 12, 27)
-FAMILY = {"Nova": ("Mini", 3), "Astra": ("Max", 5), "Pico": ("Mini", 7), "Neo": ("Max", 9), "Lumi": ("Nova", 17), "Tia": ("Astra", 19), "Bitu": ("Pico", 21), "Zuno": ("Neo", 23)}
-
-
-def days() -> int:
-    return (datetime.datetime.now(datetime.timezone.utc).date() - FOUNDED).days
+# The AI family: Mini and Max are the founders; every other model was built by its maker and arrives only when that maker is good enough: the number is the exam mark it needs (the same list stands in family.js).
+FAMILY = {"Nova": ("Mini", 46), "Astra": ("Max", 47), "Pico": ("Mini", 46.5), "Neo": ("Max", 48), "Lumi": ("Nova", 47), "Tia": ("Astra", 48), "Bitu": ("Pico", 47.5), "Zuno": ("Neo", 48.5)}
 
 
 def lives(name: str) -> bool:
-    return name not in FAMILY or days() >= FAMILY[name][1]
+    return name not in FAMILY or name in citizen_lm.born(FAMILY)
 
 
 # Each citizen's own past and way of talking (part of the story of Vyoma).
@@ -783,7 +778,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
         return citizen_api.handle(payload, {n: v for n, v in CITIZENS.items() if lives(n)}, citizen_web.INTERESTS, asked)
     if mode == "models":  # the citizens' own language models: a short lesson here on the server, and the results
         want = payload.get("name")
-        return {"source": "rule", "good": True, "lines": [], **citizen_lm.answer(want if isinstance(want, str) else None, FAMILY, days(), {n: v for n, v in CITIZENS.items() if lives(n)}, LIVES)}
+        return {"source": "rule", "good": True, "lines": [], **citizen_lm.answer(want if isinstance(want, str) else None, FAMILY, {n: v for n, v in CITIZENS.items() if lives(n)}, LIVES)}
     if mode == "explore":  # reading something on their own: no AI is asked
         who, topic = payload.get("speaker"), payload.get("topic")
         if not isinstance(who, str) or who not in CITIZENS:

@@ -547,18 +547,18 @@ class CityApi(unittest.TestCase):
 class AiFamily(unittest.TestCase):
     def test_same_list_on_both_sides(self):
         with open("family.js", encoding="utf-8") as f:
-            page = {n: (m, int(d)) for n, m, d in re.findall(r"p\('(\w+)', '(\w+)', (\d+)", f.read())}
+            page = {n: (m, float(d)) for n, m, d in re.findall(r"p\('(\w+)', '(\w+)', ([\d.]+)", f.read())}
         self.assertEqual(page, mind.FAMILY)
-        for name, (maker, day) in mind.FAMILY.items():
-            self.assertTrue(maker in ("Mini", "Max") or day - mind.FAMILY[maker][1] >= 14)
+        for name, (maker, goal) in mind.FAMILY.items():
+            self.assertTrue(maker in ("Mini", "Max") or goal > mind.FAMILY[maker][1])
 
     def test_generations_go_on(self):
         tree = mind.citizen_lm.generations(mind.FAMILY, 4000)
-        names, day = [t[0] for t in tree], {t[0]: t[3] for t in tree}
+        names, goal = [t[0] for t in tree], {t[0]: t[3] for t in tree}
         self.assertEqual(len(names), len(set(names)))
-        self.assertGreater(tree[-1][2], 200)
-        for name, maker, gen, when in tree:
-            self.assertTrue(maker in ("Mini", "Max") or when - day[maker] >= 14, name)
+        self.assertGreater(tree[-1][2], 900)
+        for name, maker, gen, need in tree:
+            self.assertTrue(maker in ("Mini", "Max") or need > goal[maker], name)
 
     def test_the_ai_family_needs_no_outside_ai(self):
         def never(*a):
@@ -576,13 +576,19 @@ class AiFamily(unittest.TestCase):
         self.assertTrue(0 < out["models"]["Mini"]["right"] < 1)
         self.assertNotIn("Nobody", mind.think({"mode": "models", "name": "Nobody"}, None, "now")["models"])
 
-    def test_they_come_with_time(self):
-        first = min(mind.FAMILY, key=lambda n: mind.FAMILY[n][1])
-        with mock.patch.object(mind, "FOUNDED", mind.datetime.datetime.now(mind.datetime.timezone.utc).date()):
-            self.assertFalse(mind.lives(first))
+    def test_a_child_waits_until_its_maker_is_good_enough(self):
+        lm = mind.citizen_lm
+        lm.family(mind.FAMILY)
+        with mock.patch.dict(lm._born, {}, clear=True):
+            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Nova")
+            self.assertFalse(mind.lives("Nova"))
             self.assertTrue(mind.lives("Mini"))
-        with mock.patch.object(mind, "FOUNDED", mind.datetime.date(2020, 1, 1)):
+            lm._born["Nova"] = 1
+            self.assertTrue(mind.lives("Nova"))
+            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Astra")
+            lm._born.update(dict.fromkeys(mind.FAMILY, 1))
             self.assertTrue(all(map(mind.lives, mind.CITIZENS)))
+            self.assertEqual(lm.family(mind.FAMILY)[1][2], 3)  # and so on, for ever
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@
 window.VyomaLM = (() => {
   const info = {}, family = []; let last = null, busy = null;
   try { localStorage.removeItem('vyoma-lm-v1'); } catch (_) { /* an older version kept them here; that space is given back */ }
+  const one = ([n, maker, gen, goal]) => ({ name: n, maker: String(maker).replace(/[^\w ]/g, ''), gen: Number(gen), goal: Number(goal) });
   const names = (n) => ({ mini: 'Mini', max: 'Max' }[n] || n);
   async function learn(name) { // one short lesson on the server, for this model or for whoever has practised least
     if (location.protocol === 'file:') return null; if (busy) { await busy; if (!name) return last; }
@@ -12,7 +13,7 @@ window.VyomaLM = (() => {
         const res = await fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ mode: 'models', name: name ? names(name) : undefined }) }), d = res.ok ? await res.json() : null;
         if (!d || !d.models) return null;
         for (const [n, m] of Object.entries(d.models)) if (/^[A-Z][a-z]+(?: \d+)?$/.test(n) && Number.isFinite(m.right) && Number.isFinite(m.numbers)) info[n] = { numbers: m.numbers, right: m.right, blind: Number(m.blind) || 0, steps: Number(m.steps) || 0, path: (Array.isArray(m.path) ? m.path : []).filter(Number.isFinite).slice(-24), sample: String(m.sample || '').replace(/[^a-z .,'-]/g, '').slice(0, 160) };
-        family.splice(0, family.length, ...(Array.isArray(d.family) ? d.family : []).filter((t) => Array.isArray(t) && t.length === 4 && /^[A-Z][a-z]+(?: \d+)?$/.test(t[0])).slice(-400).map(([n, maker, gen, day]) => ({ name: n, maker: String(maker), gen: Number(gen), day: Number(day) })));
+        family.splice(0, family.length, ...(Array.isArray(d.family) ? d.family : []).filter((t) => Array.isArray(t) && t.length === 4 && /^[A-Z][a-z]+(?: \d+)?$/.test(t[0])).slice(-400).map(one)); family.next = Array.isArray(d.next) && /^[A-Z][a-z]+(?: \d+)?$/.test(d.next[0]) ? one(d.next) : null;
         return last = d.taught && info[d.taught.name] ? { name: d.taught.name, grew: d.taught.grew === true, ...info[d.taught.name] } : name && info[names(name)] ? { name: names(name), grew: false, ...info[names(name)] } : null;
       } catch (_) { return null; }
     })();

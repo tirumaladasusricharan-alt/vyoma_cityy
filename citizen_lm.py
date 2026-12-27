@@ -4,7 +4,7 @@ A model reads the last letters and learns to tell the next one: letters -> small
 Lessons are short, one at a time, so the city stays quick. Nothing a visitor says is ever learned from: only lessons.txt, the citizens' own
 stories and what they read on Wikipedia. models.npz holds the starting point; what is learned after that lasts until the server restarts.
 
-    python citizen_lm.py 60      trains every model that lives today for so many seconds in all and writes models.npz
+    python citizen_lm.py 60      trains everyone for so many seconds in all, lets a maker who has passed its goal build the next model, and writes models.npz
 """
 import os
 import re
@@ -28,24 +28,38 @@ FILE = os.path.join(HERE, "models.npz")
 _lock = threading.Lock()
 _nets: dict = {}
 _info: dict = {}
+_born: dict = {}  # name: the day it was built, as a number
 _facts: deque = deque(maxlen=300)
 _state = {"loaded": False, "last": 0.0, "flat": 0}
 _WHO = "Ka Ri Vi So Ma Zi Ta Lo Ye Ni Du Ro Sha Be Ju Mi".split()
 _WHAT = "ra xi no vel mo zen li tron sha bit ren va qo dan pi lux".split()
 
 
-def generations(first: dict, days: int) -> list:
-    """The whole family that lives after so many days, and who comes next: [name, maker, generation, day]. first: {name: (maker, day)} of the children and grandchildren."""
-    tree = [[n, maker, 1 if maker in SIZE else 2, day] for n, (maker, day) in first.items()]
+def generations(first: dict, more: int) -> list:
+    """The whole family, so many after the grandchildren: [name, maker, generation, goal]. The goal is the exam mark, in percent, that the maker must reach
+    before it may build this one: nobody arrives by the calendar. first: {name: (maker, goal)} of the children and grandchildren."""
+    tree = [[n, maker, 1 if maker in SIZE else 2, goal] for n, (maker, goal) in first.items()]
     k = 0
-    while True:  # every fortnight a new generation, one from each of the four lines, for ever
-        line, gen = k % 4, 3 + k // 4
-        day = 17 + 14 * (gen - 2) + 2 * line
-        if k and tree[-1][3] > days:
-            return tree
+    while k < more:  # one from each of the four lines, for ever, and each generation has to be a little better
+        gen = 3 + k // 4
         n, turn = k * 37 % 256, k // 256
-        tree.append([_WHO[n >> 4] + _WHAT[n & 15] + (f" {turn + 1}" if turn else ""), tree[-4][0], gen, day])
+        tree.append([_WHO[n >> 4] + _WHAT[n & 15] + (f" {turn + 1}" if turn else ""), tree[-4][0], gen, round(tree[-4][3] + .25, 2)])
         k += 1
+    return tree
+
+
+def family(first: dict) -> tuple:
+    """Who has been built so far, and who comes next."""
+    with _lock:
+        if not _state["loaded"]:
+            _load()
+    tree = generations(first, max(8, len(_born) + 8))
+    here = [t for t in tree if t[0] in _born]
+    return here, next(t for t in tree if t[0] not in _born and (t[1] in SIZE or t[1] in _born))
+
+
+def born(first: dict) -> set:
+    return set() if np is None else {t[0] for t in family(first)[0]}
 
 
 def _clean(text: str) -> str:
@@ -136,6 +150,8 @@ def _load() -> None:
     _state["loaded"] = True
     try:
         with np.load(FILE, allow_pickle=False) as f:
+            if "born/names" in f.files:
+                _born.update(zip((str(n) for n in f["born/names"]), (int(d) for d in f["born/days"])))
             for key in f.files:
                 if key.endswith("/0"):
                     name = key[:-2]
@@ -148,7 +164,7 @@ def _load() -> None:
 
 
 def _save() -> None:
-    out = {}
+    out = {"born/names": np.array(list(_born), dtype="U24"), "born/days": np.array(list(_born.values()), dtype=np.int64)}
     for name, m in _nets.items():
         top = [float(np.abs(a).max()) or 1.0 for a in m["p"]]
         out[f"{name}/size"], out[f"{name}/top"] = np.array([m["ctx"], m["hid"], m["steps"]]), np.array(top)
@@ -211,18 +227,16 @@ def _lesson(name: str, tree: dict, book: tuple, seconds: float) -> dict:
     return {"name": name, "grew": grew, "before": before[1]}
 
 
-def answer(want, first: dict, days: int, citizens: dict, lives: dict) -> dict:
+def answer(want, first: dict, citizens: dict, lives: dict) -> dict:
     """The family and its results, after one short lesson when it is time for one. want: a name, or None for whoever has practised least."""
     if np is None:
-        return {"models": {}, "family": [], "taught": None}
-    all_of = generations(first, days)
+        return {"models": {}, "family": [], "next": None, "taught": None}
+    all_of, coming = family(first)
     tree = {t[0]: t for t in all_of}
-    alive = [*SIZE, *(t[0] for t in all_of if t[3] <= days)]
+    alive = [*SIZE, *tree]
     taught = None
     if _lock.acquire(blocking=False):  # one lesson at a time, for everyone who is visiting
         try:
-            if not _state["loaded"]:
-                _load()
             if time.time() - _state["last"] > (4 if want in alive else 20):
                 _state["last"] = time.time()
                 name = want if want in alive else next((n for n in alive if n not in _info), None) or min(alive, key=lambda n: _info[n]["steps"] / (3 if n == "Max" else 1))
@@ -231,20 +245,28 @@ def answer(want, first: dict, days: int, citizens: dict, lives: dict) -> dict:
                     _nets.pop(gone)
         finally:
             _lock.release()
-    return {"models": dict(_info), "family": [t for t in all_of if t[3] <= days] + [t for t in all_of if t[3] > days][:1], "taught": taught}
+    return {"models": dict(_info), "family": all_of, "next": coming, "taught": taught}
 
 
 if __name__ == "__main__":
     import sys
     import citizen_mind as mind
-    seconds, today = float(sys.argv[1]), mind.days()
-    _load()
-    kin = generations(mind.FAMILY, today)
-    book_, tree_ = _book(mind.CITIZENS, mind.LIVES), {t[0]: t for t in kin}
-    here = [*SIZE, *(t[0] for t in kin if t[3] <= today)]
+    seconds, today = float(sys.argv[1]), int(time.time() // 86400)
+    kin, coming_ = family(mind.FAMILY)
+    book_, tree_ = _book(mind.CITIZENS, mind.LIVES), {t[0]: t for t in [*kin, coming_]}
     print(len(book_[0]), "letters to learn from,", len(book_[1]), "for the exam", flush=True)
-    for name_ in here:
-        for _ in range(5):
-            _lesson(name_, tree_, book_, seconds / 5 * (.75 if name_ == "Max" else .25 / max(1, len(here) - 1)))
+
+    def school(names: list, secs: float) -> None:
+        for name_ in names:
+            for _ in range(5):
+                _lesson(name_, tree_, book_, secs / 5 * (.75 if name_ == "Max" else .25 / (len(names) - 1) if "Max" in names else 1 / len(names)))
             print(name_, {k: v for k, v in _info[name_].items() if k != "path"}, flush=True)
+
+    school([*SIZE, *(t[0] for t in kin)], seconds)
+    if _info[coming_[1]]["right"] * 100 >= coming_[3] and today - max(_born.values(), default=0) >= 2:  # good enough to teach, and the last one has had time to settle in
+        _born[coming_[0]] = today
+        school([coming_[0]], seconds / 4)
+        print(coming_[1], "has built", coming_[0])
+    else:
+        print("next:", coming_)
     _save()
