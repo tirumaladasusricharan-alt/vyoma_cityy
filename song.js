@@ -118,6 +118,12 @@ window.VyomaSong = (() => {
     for (const e of ['pause', 'ended']) player.addEventListener(e, () => lips(false)); return player;
   }
   function lips(on) { const p = now && byName(now.who); if (singer && (!on || singer !== p)) { if (singer.worldMesh) singer.worldMesh.userData.talking = false; singer = null; } if (on && p && p.worldMesh && !p.asleep) { singer = p; p.worldMesh.userData.talking = true; } }
+  const NOTES = 'vyoma-voice-notes-v1', keep = () => { try { localStorage.setItem(NOTES, JSON.stringify(notes.filter((n) => n.own).slice(0, 8).map(({ who, text, at }) => ({ who, text, at })))); } catch (_) { /* private window */ } }; // only what they recorded by themselves, never a talk with the visitor
+  try { const old = JSON.parse(localStorage.getItem(NOTES) || '[]'); if (Array.isArray(old)) for (const n of old.slice(0, 8)) if (n && /^[A-Z][a-z]+$/.test(n.who) && typeof n.text === 'string') notes.push({ who: n.who, text: n.text.slice(0, 400), b64: '', at: Number(n.at) || Date.now(), own: true }); } catch (_) { /* nothing kept */ }
+  async function hear(n) { // a recording: its sound is fetched the first time
+    if (busy) return; n.fresh = false; if (!n.b64) { busy = n.who; tell(`Opening ${n.who}'s message…`); draw(); try { n.b64 = (await fetchVoices(n.who, [n.text]))[0] || ''; } catch (_) { /* told below */ } busy = ''; }
+    if (n.b64) start(n, `data:audio/mpeg;base64,${n.b64}`); else tell('The voice could not be reached. Please try again.'); drawn = ''; draw();
+  }
   const quiet = () => { if (player && !player.paused) player.pause(); }; // someone starts to speak
   const tell = (t) => { const s = $('songState'); if (s) s.textContent = t; };
   async function start(item, url) { const a = sound(); if (!a) return; if (typeof hush === 'function') hush(); now = item; a.src = url; words(); try { await a.play(); tell(''); } catch (_) { tell('Ready. Press ▶ to listen.'); } }
@@ -133,9 +139,32 @@ window.VyomaSong = (() => {
   }
   function write(p, topic) { const s = compose(p, topic); songs.unshift(s); songs.length = Math.min(songs.length, 12); save(); window.VyomaHeart.stir(p, 'made', 'I wrote a song'); draw(); return s; }
   const chosen = () => { const s = $('songWho'); return byName(s && s.value) || organisms.find((o) => o.stage >= 4); };
-  const fresh = () => { if (!busy) play(write(chosen())); };
-  async function message() { // a short voice message: how they are and what they are doing, in their own words
-    const p = chosen(); if (!p || busy) return; const f = window.VyomaHeart.strongest(p)[0], h = new Date().getHours(), t = `${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, this is ${p.personName}. ${f ? `I feel ${(window.VyomaHeart.KNOWN[f[0]] || [0, 0, f[0]])[2]} today, because ${String(f[1].why || 'it is a good day').replace(/^the visitor/, 'you')}. ` : ''}Right now I am ${String(p.currentActivity || 'at home').replace(/^(?:Heading to|On the way:)/, 'on the way to').replace(/^[A-Z]/, (c) => c.toLowerCase())}. Come and see me soon.`;
+  const fresh = () => { if (!busy) play(write(chosen(), about())); };
+  // Who feels like it most, right now: strong feelings, a musical heart, and a while since the last time
+  const last = new Map(), awake = () => organisms.filter((o) => o.stage >= 4 && o.personName && !o.asleep && o.ageGroup !== 'baby');
+  const urge = (p) => { const f = window.VyomaHeart.strongest(p)[0]; return ((f ? f[1] : .1) + (/danc|music|sing|actor|theatre|poem|song|story/i.test(p.task || '') ? .35 : 0) + Math.random() * .5) * Math.min(1, (Date.now() - (last.get(p.personName) || 0)) / 900000); };
+  const eager = () => awake().map((p) => [urge(p), p]).sort((a, b) => b[0] - a[0])[0];
+  const surprise = () => { const e = eager(); if (busy || !e) return; last.set(e[1].personName, Date.now()); if ($('songWho')) $('songWho').value = e[1].personName; if (Math.random() < .5) play(write(e[1], about())); else message(e[1]); };
+  // Nobody asks them: now and then someone sings or records something because they feel like it. The sound is only made when it is played, so it costs nothing
+  function wish() {
+    if (document.hidden || busy || (typeof timeScale !== 'undefined' && timeScale === 0)) return; const e = eager(); if (!e || e[0] < .45 || Math.random() > .4) return; const p = e[1]; last.set(p.personName, Date.now());
+    if (Math.random() < .5) { const s = write(p); s.fresh = true; p.speechText = '🎵 ' + s.lines[0]; appendAgentChat(`🎵 ${p.personName} felt like singing and made “${s.title}”. Listen in Songs & Voice Recordings`); }
+    else { const n = record(p.personName, thought(p), ''); n.fresh = n.own = true; keep(); appendAgentChat(`🎙️ ${p.personName} left you a voice message. Listen in Songs & Voice Recordings`); }
+    draw();
+  }
+  setInterval(wish, 60000); setTimeout(wish, 25000);
+  const about = () => { const e = $('songAbout'), t = e ? e.value.trim().toLowerCase().replace(/[^a-z' ]/g, '').replace(/\s+/g, ' ').slice(0, 40) : ''; return t; };
+  const pick = (l) => l[Math.floor(Math.random() * l.length)];
+  // What someone would say into a recorder by themselves: how they feel and why, what they are doing, a thought, and a goodbye
+  function thought(p, topic) {
+    const f = window.VyomaHeart.strongest(p)[0], h = new Date().getHours(), K = window.VyomaHeart.KNOWN, low = f && (K[f[0]] || [1])[0] < 0, home = window.VyomaMayuri.owns(p) ? 'Indraprastha' : 'Vyoma';
+    const hello = pick([`${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}, this is ${p.personName}.`, `Hello, ${p.personName} here.`, `Hi, it's me, ${p.personName}.`]), doing = String(p.currentActivity || 'at home').replace(/^(?:Heading to|On the way:)/, 'on the way to').replace(/^[A-Z]/, (c) => c.toLowerCase());
+    const feel = f ? `I feel ${(K[f[0]] || [0, 0, f[0]])[2]} today, because ${String(f[1].why || 'it is a good day').replace(/^the visitor/, 'you')}.` : 'It is a calm day for me.';
+    const mind = topic ? pick([`You asked me about ${topic}. I think about it more often than people know, and it always brings me back to the ones I share it with.`, `About ${topic}: it means something to me. I would love to hear what you think of it too.`]) : low ? pick(['I think it will pass, it always does.', 'It helps a little to say it aloud.', 'Maybe a walk will do me good.']) : pick([`${home} is beautiful at this hour.`, 'I thought you might like to hear a voice.', 'I had a small idea today and I am still smiling about it.', 'I hope your day is kind to you.']);
+    return `${hello} ${feel} Right now I am ${doing}. ${mind} ${pick(['Come and see me soon.', 'Take care of yourself.', 'That was all. Bye for now.', 'Talk to you soon.'])}`;
+  }
+  async function message(q) { // a short voice message, in their own words
+    const p = q || chosen(); if (!p || busy) return; const t = thought(p, about());
     busy = p.personName; tell(`${p.personName} is recording…`); draw(); let v = null; try { v = (await fetchVoices(p.personName, [t]))[0]; } catch (_) { /* told below */ } busy = '';
     if (v) { const n = record(p.personName, t, v); start(n, `data:audio/mpeg;base64,${v}`); } else tell('The voice could not be reached. Please try again.'); draw();
   }
@@ -143,18 +172,19 @@ window.VyomaSong = (() => {
   function draw() {
     const box = $('songList'), sel = $('songWho'); if (!box || !sel) return; const names = organisms.filter((o) => o.stage >= 4 && o.personName).map((o) => o.personName).sort();
     if (sel.options.length !== names.length) { const was = sel.value || 'Mini'; sel.textContent = ''; names.forEach((n) => sel.add(new Option(n, n))); sel.value = names.includes(was) ? was : names[0]; }
-    for (const id of ['songNew', 'songMsg']) { const b = $(id); if (b) b.disabled = !!busy; }
+    for (const id of ['songNew', 'songMsg', 'songAny']) { const b = $(id); if (b) b.disabled = !!busy; }
     const sig = busy + songs.map((s) => s.at).join() + '|' + notes.map((n) => n.at).join(); if (sig === drawn) return; drawn = sig; box.textContent = '';
     const row = (icon, a, b, go) => { const e = document.createElement('button'); e.type = 'button'; e.className = 'song-row'; e.disabled = !!busy; const s = document.createElement('b'), t = document.createElement('small'); s.textContent = `${icon} ${a}`; t.textContent = b; e.append(s, t); e.onclick = go; box.append(e); }, head = (t) => { const d = document.createElement('div'); d.className = 'fam-note'; d.textContent = t; box.append(d); };
-    head('Songs'); if (!songs.length) head('No songs yet. Choose someone and press New song.'); for (const s of songs) row('▶ 🎵', s.title, `${s.who} · ${s.feel}`, () => play(s));
-    head('Voice recordings'); if (!notes.length) head('Everything they say aloud to you appears here.'); for (const n of notes) row('▶ 🎙️', n.who, n.text.length > 90 ? n.text.slice(0, 88) + '…' : n.text, () => { if (!busy) start(n, `data:audio/mpeg;base64,${n.b64}`); });
+    head('Songs'); if (!songs.length) head('No songs yet. Choose someone and press New song.'); for (const s of songs) row('▶ 🎵', s.title + (s.fresh ? ' · new' : ''), `${s.who} · ${s.feel}`, () => { s.fresh = false; play(s); });
+    head('Voice recordings'); if (!notes.length) head('Everything they say aloud to you appears here.'); for (const n of notes) row('▶ 🎙️', n.who + (n.fresh ? ' · new' : ''), n.text.length > 90 ? n.text.slice(0, 88) + '…' : n.text, () => hear(n));
   }
   // "Sing me a song about the rain"
   function request(p, raw) {
-    const q = raw.toLowerCase(); if (!/\b(?:sing|song|songs)\b/.test(q) || !/\b(?:sing|write|compose|make|create|perform|record)\b/.test(q) || /\b(?:who|did|do you like|can't|what is)\b/.test(q)) return null;
+    const q = raw.toLowerCase(); if (/\bvoice (?:note|message|msg|recording)s?\b/.test(q) && /\b(?:send|leave|record|make|give|want|share)\b/.test(q)) { const t = thought(p, (q.match(/\babout\s+([a-z' ]{2,28}?)\W*$/) || [])[1]); return { say: t, show: `🎙️ ${p.personName}: “${t}”` }; } // what they say aloud is recorded by itself
+    if (!/\b(?:sing|song|songs)\b/.test(q) || !/\b(?:sing|write|compose|make|create|perform|record)\b/.test(q) || /\b(?:who|did|do you like|can't|what is)\b/.test(q)) return null;
     const m = q.match(/\b(?:about|for|on)\s+([a-z ]{2,28}?)(?:\s+(?:please|now|for me))?\W*$/), topic = m && !/^(?:me|us|it|you|this|that)$/.test(m[1].trim()) ? m[1].trim().replace(/^my\b/, 'your') : '', s = write(p, topic);
     const go = () => { if (typeof playing !== 'undefined' && playing) return setTimeout(go, 400); play(s); }; setTimeout(go, 5200); return { say: `Here is a new song of mine. I call it ${s.title}. Listen.`, show: `🎵 ${p.personName} wrote “${s.title}”: ${s.lines.join(' / ')}` };
   }
   setInterval(draw, 2000);
-  return { request, write, play, fresh, message, record, quiet, songs, notes, _: { study, decode, sing, perform, fetchVoices } };
+  return { request, write, play, fresh, message, surprise, wish, hear, record, quiet, songs, notes, _: { study, decode, sing, perform, fetchVoices } };
 })();

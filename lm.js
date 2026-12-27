@@ -12,7 +12,7 @@ window.VyomaLM = (() => {
       try {
         const res = await fetch('/api/mind', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000), body: JSON.stringify({ mode: 'models', name: name ? names(name) : undefined }) }), d = res.ok ? await res.json() : null;
         if (!d || !d.models) return null;
-        for (const [n, m] of Object.entries(d.models)) if (/^[A-Z][a-z]+(?: \d+)?$/.test(n) && Number.isFinite(m.right) && Number.isFinite(m.numbers)) info[n] = { numbers: m.numbers, right: m.right, blind: Number(m.blind) || 0, steps: Number(m.steps) || 0, path: (Array.isArray(m.path) ? m.path : []).filter(Number.isFinite).slice(-24), sample: String(m.sample || '').replace(/[^a-z .,'-]/g, '').slice(0, 160) };
+        for (const [n, m] of Object.entries(d.models)) if (/^[A-Z][a-z]+(?: \d+)?$/.test(n) && Number.isFinite(m.right) && Number.isFinite(m.numbers)) info[n] = { numbers: m.numbers, right: m.right, blind: Number(m.blind) || 0, steps: Number(m.steps) || 0, trained: Math.max(0, Math.min(100, Math.round(Number(m.trained) || 0))), path: (Array.isArray(m.path) ? m.path : []).filter(Number.isFinite).slice(-24), sample: String(m.sample || '').replace(/[^a-z .,'-]/g, '').slice(0, 160) };
         family.splice(0, family.length, ...(Array.isArray(d.family) ? d.family : []).filter((t) => Array.isArray(t) && t.length === 4 && /^[A-Z][a-z]+(?: \d+)?$/.test(t[0])).slice(-400).map(one)); family.next = Array.isArray(d.next) && /^[A-Z][a-z]+(?: \d+)?$/.test(d.next[0]) ? one(d.next) : null;
         return last = d.taught && info[d.taught.name] ? { name: d.taught.name, grew: d.taught.grew === true, ...info[d.taught.name] } : name && info[names(name)] ? { name: names(name), grew: false, ...info[names(name)] } : null;
       } catch (_) { return null; }
@@ -20,7 +20,7 @@ window.VyomaLM = (() => {
     const d = await busy; busy = null; return d;
   }
   const title = (n) => /^mini$/i.test(n) ? 'Vyoma Mini' : /^max$/i.test(n) ? 'Vyoma Max' : n, per = (v) => `${Math.round(v * 100)}%`, num = (v) => v.toLocaleString('en-US');
-  const tell = (n) => { const i = info[names(n)]; return i ? `${title(n)}: ${num(i.numbers)} numbers, guesses the next letter right ${per(i.right)} of the time (blind guessing: ${per(i.blind)})` : ''; };
+  const tell = (n) => { const i = info[names(n)]; return i ? `${title(n)}: ${num(i.numbers)} numbers, ${i.trained}% trained, guesses the next letter right ${per(i.right)} of the time (blind guessing: ${per(i.blind)})` : ''; };
   const inside = () => ['Mini', 'Max'].map(tell).filter(Boolean).join('; ');
   // "Build your own AI model like Qwen", "make a bigger model", "say something in your own words"
   async function request(o, raw) {

@@ -23,7 +23,7 @@ window.VyomaPeople = function (kit) {
     Ravi: ['lungi', 'short', 'beard', 0, 0x6d5a35], Satya: ['saree', 'wavy', 'bindi', 0, 0x1f1a1a], Navadheer: ['blazer', 'quiff', 'beard', 0, 0x1b1716], Surya: ['shirt', 'quiff', 'stubble', 3, 0x2e3644], Mohit: ['blazer', 'short', 'clean', 0, 0x16181d],
     Mahesh: ['kurta', 'side', 'mous', 0, 0xe4dccb], Keerthi: ['kurti', 'long', 'bindi', 0, 0xf0e6d4], Manasa: ['saree', 'bun', 'bindi', 0, 0x7a5a10], Punith: ['tee', 'short', 'stubble', 2, 0x1f2530],
     Mini: ['coat', 'bob', 'plain', 0, 0x0e7490], Max: ['coat', 'quiff', 'clean', 0, 0x312e81],
-    Nova: ['skirt', 'long', 'plain', 3], Astra: ['skirt', 'pony', 'plain', 0], Pico: ['tee', 'curly', 'clean', 2, 0x31415c], Neo: ['tee', 'side', 'clean', 0, 0x27364d], Lumi: ['skirt', 'braid', 'plain', 3], Tia: ['skirt', 'bob', 'plain', 0], Bitu: ['tee', 'quiff', 'clean', 2, 0x7c2d12], Zuno: ['tee', 'short', 'clean', 0, 0x115e59]
+    Kavya: ['skirt', 'long', 'plain', 3], Vidya: ['skirt', 'pony', 'plain', 0], Vyasa: ['tee', 'curly', 'clean', 2, 0x31415c], Anand: ['tee', 'side', 'clean', 0, 0x27364d], Ragini: ['skirt', 'braid', 'plain', 3], Rohini: ['skirt', 'bob', 'plain', 0], Vinod: ['tee', 'quiff', 'clean', 2, 0x7c2d12], Mitra: ['tee', 'short', 'clean', 0, 0x115e59]
   };
   const lookOf = (name, female) => {
     const l = LOOK[name]; if (l) return { wear: l[0], hair: l[1], face: l[2], pattern: l[3], second: l[4] };

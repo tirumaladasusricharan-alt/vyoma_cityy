@@ -23,14 +23,14 @@ VOICES = {
     "Chinni": ("en-US-BrianNeural", 6, 8), "Ravi": ("ml-IN-MidhunNeural", -4, -4), "Navadheer": ("en-HK-SamNeural", 0, 0), "Surya": ("en-US-GuyNeural", 7, 6),
     "Mohit": ("en-ZA-LukeNeural", 0, 0), "Mahesh": ("en-US-RogerNeural", -7, -7), "Punith": ("en-US-EricNeural", 8, 5),
     "Mini": ("en-US-EmmaMultilingualNeural", 5, 12), "Max": ("en-US-AndrewMultilingualNeural", -3, -3),
-    # the AI children
-    "Nova": ("en-US-AnaNeural", 3, 14), "Astra": ("en-US-AnaNeural", -4, 4), "Lumi": ("en-US-AnaNeural", 8, 20), "Tia": ("en-GB-MaisieNeural", 0, 0),
-    "Pico": ("en-US-AndrewMultilingualNeural", 8, 28), "Neo": ("en-US-BrianNeural", 6, 26), "Bitu": ("en-US-EricNeural", 8, 32), "Zuno": ("en-US-GuyNeural", 8, 30),
+    # the models the AI family builds: grown-up human voices, Indian ones where there are any
+    "Kavya": ("en-IN-NeerjaExpressiveNeural", 2, 14), "Vidya": ("en-US-AvaMultilingualNeural", -3, -8), "Ragini": ("en-US-EmmaMultilingualNeural", -3, -8), "Rohini": ("en-GB-SoniaNeural", 0, 0),
+    "Vyasa": ("en-GB-RyanNeural", -4, -4), "Anand": ("en-US-BrianMultilingualNeural", 3, 7), "Vinod": ("en-GB-ThomasNeural", 5, 0), "Mitra": ("en-US-AndrewMultilingualNeural", 4, 8),
     "Madhav": ("en-US-BrianMultilingualNeural", 8, 28),  # the boy
     "Nimmu": ("en-US-AnaNeural", 4, -8),
 }
 BACKUP = (("en-US-AvaNeural", "en-US-JennyNeural"), ("en-US-AndrewNeural", "en-US-GuyNeural"))  # women's and men's voices, for when somebody's own voice is out of order
-_WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana|Maisie")
+_WOMEN = re.compile("Ava|Emma|Neerja|Jenny|Hollie|Aria|Luna|Leah|Natasha|Asilia|Michelle|Yan|Clara|Molly|Ana|Maisie|Sonia")
 _pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="voice")
 _made: "OrderedDict[str, Future]" = OrderedDict()
 _lock = threading.Lock()

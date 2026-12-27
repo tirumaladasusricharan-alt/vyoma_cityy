@@ -335,9 +335,9 @@ window.VyomaWall = (() => {
   let big = null, left = 0, look = 0;
   function beside(now) {
     if (now < look) return; look = now + 200;
-    const ground = viewMode === 'surface' && walkRoofY === null, far = Math.min(...GATES.map((g) => { const [x, z] = g.at(R); return Math.hypot(x - walkX, z - walkZ); }));
+    const ground = viewMode === 'surface' && walkRoofY === null, far = Math.min(...GATES.map((g) => { const [x, z] = g.at(R); return Math.hypot(x - walkX, z - walkZ); }), window.VyomaMayuri.gateDist() + 10);
     if (!big) { big = document.createElement('button'); big.id = 'btnGateNear'; big.type = 'button'; big.style.cssText = 'position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:47;display:none;padding:11px 20px;border-radius:12px;background:rgba(15,23,42,.94);border:2px solid #c9a24a;color:#fde9b8;font-size:1rem;font-weight:700;cursor:pointer;white-space:nowrap'; big.addEventListener('click', () => { set(!open); big.blur(); }); document.getElementById('viewport').appendChild(big); show(); }
-    big.style.display = ground && far < 24 ? 'block' : 'none';
+    big.style.display = ground && far < 24 && !window.VyomaMayuri._.ride ? 'block' : 'none';
     if (!open || (ground && far < 24)) left = now; else if (now - left > 15000) set(false, true);
   }
   let note = null, hide = 0;
@@ -361,5 +361,5 @@ window.VyomaWall = (() => {
   function visit() { visitSpot(-45 - OUTER, CZ, 'the West Gate on the beach road'); walkYaw = Math.PI / 2; walkPitch = .04; me.x = walkX; me.z = walkZ; }
   window.addEventListener('keydown', (e) => { if (e.key && e.key.toLowerCase() === 'g' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) set(!open); });
 
-  return { bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, outside, homeward, bringIn, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
+  return { say, bed, install, fauna, bake, CUT, WILD, RI, RO, guide, field, drive, streets, plan, keepOut, outside, homeward, bringIn, queue, blocked, escort, update, command, visit, toggle: () => set(!open), set, get open() { return open; }, GATES };
 })();

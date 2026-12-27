@@ -88,7 +88,7 @@
     if (/\b(?:not|isn't|ain't)\s+(?:really\s+)?(?:your|the|ur)\s+(?:creator|maker)\b/i.test(s)) { c.known = false; return; }
     if (/\b(?:i am|i'm|im|it's|its|this is)\s+(?:me,?\s+)?(?:(?:your|the|ur)\s+)?(?:only\s+|own\s+|real\s+)?(?:creator|maker|sri ?charan|tirumaladasu)\b|\bi (?:have )?(?:created|made) (?:you|vyoma|this (?:city|world))\b/i.test(s)) c.known = true;
     const t = plain(raw, 140); // questions, orders to harm and things said in distress are not passed around
-    if (c.known && t.split(' ').length > 3 && !t.includes('?') && !HARM.test(t) && !/\b(?:die|dying|suicid\w*|myself|password|key)\b/i.test(t) && !c.told.includes(t)) c.told = [...c.told, t].slice(-12);
+    if (c.known && t.split(' ').length > 3 && !t.includes('?') && !HARM.test(t) && !/\b(?:die|dying|suicid\w*|myself|password|passcode|otp|pin|cvv|aadhaa?r|account|card number|phone number|address|key)\b|\S+@\S+|\d[\d\s-]{7,}\d/i.test(t) && !c.told.includes(t)) c.told = [...c.told, t].slice(-12);
   }
 
   // ---------------------------------------------------------------- team projects: shared out, really done, and checked by each other
@@ -657,7 +657,7 @@
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.
   function offline(raw, p) {
     const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
-      : "that one is beyond what I know by myself. The big AI that helps me has reached its free limit for now. Ask me about my work, my life, our city or our AI models, or ask for a fact, the weather or a poem: I can do those myself.";
+      : "I can't answer that one right now. The outside AI I talk through has used up its free answers, so please ask me again a little later. Until then I can still tell you about my life, my work and our city, look up a fact or the weather, or make you a poem.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
     const own = window.VyomaHeart.answer(p, q) || window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
@@ -722,7 +722,7 @@
   function create() {
     if (document.hidden || timeScale === 0) return;
     const C = window.VyomaCode, H = window.VyomaHeart, o = C.coder(people()); if (!o) return; sitting++;
-    if (sitting % 5 === 3) { const f = people().filter(p => !p.asleep && p.ageGroup !== 'baby').sort((a, b) => ((H.strongest(b)[0] || [0, 0])[1] + Math.random() * .5) - ((H.strongest(a)[0] || [0, 0])[1] + Math.random() * .5))[0]; if (f && sitting % 10 === 8) { const s = window.VyomaSong.write(f); appendAgentChat(`🎵 ${f.personName} wrote a song: “${s.title}”. You can hear it in Songs & Voice Recordings`); return; } if (f) { appendAgentChat(`📜 ${f.personName} wrote a poem: ${H.poem(f).replace(/ \| /g, ' / ')}`); H.stir(f, 'made', 'I wrote a poem'); } return; }
+    if (sitting % 5 === 3) { const f = people().filter(p => !p.asleep && p.ageGroup !== 'baby').sort((a, b) => ((H.strongest(b)[0] || [0, 0])[1] + Math.random() * .5) - ((H.strongest(a)[0] || [0, 0])[1] + Math.random() * .5))[0]; if (f) { appendAgentChat(`📜 ${f.personName} wrote a poem: ${H.poem(f).replace(/ \| /g, ' / ')}`); H.stir(f, 'made', 'I wrote a poem'); } return; }
     if (sitting % 5 === 1) {
       const A = window.VyomaAPI, m = A.make(o), near = people().filter(p => p !== o && !p.asleep && p.ageGroup !== 'baby'), pal = near[Math.floor(Math.random() * near.length)], u = pal && Math.random() < .6 ? A.use(pal) : null;
       if (m) { appendAgentChat(`🔌 ${o.personName} built an API: ${m.at} tells ${m.does}`); H.stir(o, 'made', 'I built an API'); }

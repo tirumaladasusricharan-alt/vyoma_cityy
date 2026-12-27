@@ -167,7 +167,7 @@
     }
     for (let i = 0; i < 9; i++) { const x = (i - 4) * .20; gold(tube, x, A + .165, MURTI + .57, .045, .03, .045); lamp(x, A + .205, MURTI + .57, .017, 5); }
     for (let i = 0; i < 34; i++) { const a = i * 2.4, r = .03 + (i % 7) * .032; place(bead, (i % 2 ? .52 : -.52) + Math.cos(a) * r, A + .295 + (.2 - r) * .12, MURTI + .22 + Math.sin(a) * r * .7, .032, .022, .032, 0, K.PLAIN, C([0xf08a1c, 0xf6d34a, 0xe23e57, 0xffffff][i % 4]), .8, 0, .03); } // flowers
-    murti(L + .11);
+    const pen = put; idolParts = []; put = (g, m, d) => { idolParts.push([g, m, d]); pen(g, m, d); }; murti(L + .11); put = pen; figureY = L + .11;
   }
 
   // Krishna, standing with one foot crossed, playing the flute. One unit is the height of the figure.
@@ -223,6 +223,9 @@
     at(fine, [fx, fy, fz], [.030, .060, .004], C(0x1f7a3d), .6, 0, .10, fr); at(fine, [fx - .002, fy + .006, fz + .002], [.022, .036, .004], C(0xc9962c), .5, 0, .10, fr); at(fine, [fx - .002, fy + .004, fz + .004], [.015, .024, .004], C(0x1aa0b8), .4, 0, .12, fr); at(fine, [fx - .001, fy + .001, fz + .006], [.0085, .0135, .004], C(0x131a5c), .3, 0, .10, fr);
   }
 
+  // the same Krishna for the temples of Indraprastha: he stands at the origin and is 1.42 high
+  let idolParts = [], figureY = 0; function idol(pen) { const back = new THREE.Matrix4().makeTranslation(0, -figureY, -MURTI); for (const [g, m, d] of idolParts) pen(g, new THREE.Matrix4().multiplyMatrices(back, m), d); }
+
   // ---------------------------------------------------------------- putting it in the world
   const run = (fill, p, k, s) => { put = p; K = k; sculpt = s; fill(); };
   let basic = null, shrine = null;
@@ -260,5 +263,5 @@
   }
   const update = () => { if (shrine) shrine.visible = Math.hypot(walkX, walkZ - HALL) < 26 && walkZ > END - 4; }; // the hall is drawn only where its door can be seen
   function visit() { visitSpot(0, 1.2, 'Temple'); walkPitch = .36; }
-  window.VyomaTemple = { install, bake, update, hold, blocked: (x, z) => within(x, z, .2), visit, height, foot, hall: [0, (HALL + END) / 2, 2 * IN, HALL - END] };
+  window.VyomaTemple = { idol, install, bake, update, hold, blocked: (x, z) => within(x, z, .2), visit, height, foot, hall: [0, (HALL + END) / 2, 2 * IN, HALL - END] };
 })();

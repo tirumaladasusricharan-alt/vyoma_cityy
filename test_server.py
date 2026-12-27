@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import unittest
+import urllib.error
 from http.server import ThreadingHTTPServer
 from unittest import mock
 
@@ -580,15 +581,60 @@ class AiFamily(unittest.TestCase):
         lm = mind.citizen_lm
         lm.family(mind.FAMILY)
         with mock.patch.dict(lm._born, {}, clear=True):
-            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Nova")
-            self.assertFalse(mind.lives("Nova"))
+            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Kavya")
+            self.assertFalse(mind.lives("Kavya"))
             self.assertTrue(mind.lives("Mini"))
-            lm._born["Nova"] = 1
-            self.assertTrue(mind.lives("Nova"))
-            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Astra")
+            lm._born["Kavya"] = 1
+            self.assertTrue(mind.lives("Kavya"))
+            self.assertEqual(lm.family(mind.FAMILY)[1][0], "Vidya")
             lm._born.update(dict.fromkeys(mind.FAMILY, 1))
             self.assertTrue(all(map(mind.lives, mind.CITIZENS)))
             self.assertEqual(lm.family(mind.FAMILY)[1][2], 3)  # and so on, for ever
+
+
+class SpareMind(unittest.TestCase):
+    def setUp(self):
+        import citizen_spare
+        self.s = citizen_spare
+        self.s._rest.clear()
+        self.asked = []
+        self.env = mock.patch.dict(os.environ, {"GEMINI_API_KEY": "g", "OPENROUTER_API_KEY": "o"})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.addCleanup(self.s._rest.clear)
+
+    def post(self, *results):
+        it = iter(results)
+
+        def _post(url, secret, body, timeout):
+            self.asked.append((url.split("/")[2], body["model"], "response_format" in body))
+            r = next(it)
+            if isinstance(r, int):
+                raise urllib.error.HTTPError(url, r, "x", {}, None)
+            return r
+        return mock.patch.object(self.s, "_post", _post)
+
+    def test_only_when_the_usual_ai_is_silent_and_only_for_people(self):
+        with self.post("spare"):
+            self.assertEqual(self.s.behind(lambda s, u, m: "usual")("s", "u", "reply"), "usual")
+            self.assertIsNone(self.s.behind(lambda s, u, m: None)("s", "u", "thought"))
+            self.assertEqual(self.asked, [])
+            self.assertEqual(self.s.behind(lambda s, u, m: None)("s", "u", "reply"), "spare")
+
+    def test_a_tired_model_rests_and_the_next_answers(self):
+        with self.post(429, "second", "third"):
+            self.assertEqual(self.s.ask("s", "u"), "second")
+            self.assertEqual(self.s.ask("s", "u"), "third")
+        self.assertEqual([a[1] for a in self.asked], [self.s.SERVICES[0][3][0], self.s.SERVICES[0][3][1], self.s.SERVICES[0][3][1]])
+
+    def test_unknown_settings_are_left_out(self):
+        with self.post(400, "plain"):
+            self.assertEqual(self.s.ask("s", "u"), "plain")
+        self.assertEqual([a[2] for a in self.asked], [True, False])
+
+    def test_nothing_happens_without_a_key(self):
+        with mock.patch.object(self.s, "key", lambda *a: ""), self.post():
+            self.assertIsNone(self.s.ask("s", "u"))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from fractions import Fraction
 import citizen_api
 import citizen_lm
 import citizen_self
+import citizen_spare
 import citizen_voice
 import citizen_web
 from collections import deque
@@ -77,17 +78,17 @@ CITIZENS = {
     "Punith": ("Sports Shop Owner & Coach", "Energetic", "Turns every walk into a race"),
     "Mini": ("Small AI Model & Junior Researcher", "Eager", "Learns one letter at a time"),
     "Max": ("Bigger AI Model & Research Assistant", "Thoughtful", "Grows a little every day"),
-    "Nova": ("Student & Poem Model (a child)", "Dreamy", "Rhymes everything she sees"),
-    "Astra": ("Student & Science Model (a child)", "Curious", "Asks why seven times"),
-    "Pico": ("Student & Story Model (a child)", "Playful", "Remembers everybody by one word"),
-    "Neo": ("Student & Feelings Model (a child)", "Gentle", "Notices who is quiet"),
-    "Lumi": ("Student & Song Model (a child)", "Cheerful", "Hums before she speaks"),
-    "Tia": ("Student & Star Model (a child)", "Bright", "Counts stars and starts again"),
-    "Bitu": ("Student & Joke Model (a child)", "Cheeky", "Laughs at his own jokes first"),
-    "Zuno": ("Student & Kindness Model (a child)", "Calm", "Shares before being asked"),
+    "Kavya": ("Temple Poet & Inscription Carver", "Dreamy", "Rhymes everything she sees"),
+    "Vidya": ("Chief Architect of Indraprastha", "Curious", "Asks why seven times"),
+    "Vyasa": ("Chronicler & Mandapam Builder", "Playful", "Remembers everybody by one word"),
+    "Anand": ("Healer at Arogya Hospital", "Gentle", "Notices who is quiet"),
+    "Ragini": ("Music Teacher & Dance Hall Builder", "Cheerful", "Hums before she speaks"),
+    "Rohini": ("Astronomer & Observatory Builder", "Bright", "Counts stars and starts again"),
+    "Vinod": ("Theatre & Market Builder", "Cheeky", "Laughs at his own jokes first"),
+    "Mitra": ("Water & Garden Builder", "Calm", "Shares before being asked"),
 }
 # The AI family: Mini and Max are the founders; every other model was built by its maker and arrives only when that maker is good enough: the number is the exam mark it needs (the same list stands in family.js).
-FAMILY = {"Nova": ("Mini", 46), "Astra": ("Max", 47), "Pico": ("Mini", 46.5), "Neo": ("Max", 48), "Lumi": ("Nova", 47), "Tia": ("Astra", 48), "Bitu": ("Pico", 47.5), "Zuno": ("Neo", 48.5)}
+FAMILY = {"Kavya": ("Mini", 46), "Vidya": ("Max", 47), "Vyasa": ("Mini", 46.5), "Anand": ("Max", 48), "Ragini": ("Kavya", 47), "Rohini": ("Vidya", 48), "Vinod": ("Vyasa", 47.5), "Mitra": ("Anand", 48.5)}
 
 
 def lives(name: str) -> bool:
@@ -145,16 +146,16 @@ LIVES = {
     "Keerthi": ("read by torchlight under a blanket until her mother gave up and bought a lamp, once posted a letter to the wrong house and made a good friend there, slips little notes into books and waits to see who finds them", "curious and quietly funny, answers a question with a better question, gets lost in details and says 'sorry, where was I'"),
     "Manasa": ("began dancing at five to the sound of rain on a tin roof, broke an ankle a week before her first big show and learned to teach from a chair, practises with Satya and argues with her about who is more dramatic", "graceful and playful, thinks in rhythm, says 'ta-ka-dhi-mi' under her breath, gentle but strict about lazy effort"),
     "Punith": ("lost his school's cricket final by dropping an easy catch and coaches so that no child feels that alone, runs round the wall at sunrise, has bet Leo he can beat the bus", "loud, warm and quick, gives everyone a nickname, talks in match terms, says 'come on, one more', goes soft when someone fails"),
-    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body by them, lives in the Maya Sabha palace of Indraprastha, first word was 'vyoma', is the partner of Max: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
-    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body by them, lives in the Maya Sabha palace of Indraprastha, grows new neurons when he has learned all he can hold, is the partner of Mini: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
-    "Nova": ("was built by Mini, started with everything Mini knew and then learned only poems", "soft, dreamy, rhymes by accident and giggles"),
-    "Astra": ("was built by Max, started with everything Max knew and then learned science", "quick questions, delighted by every answer"),
-    "Pico": ("was built by Mini and learned the stories of everyone in the city", "playful, gives each person a one-word name"),
-    "Neo": ("was built by Max and learned what people feel", "quiet, kind, asks how you are and waits for the answer"),
-    "Lumi": ("was built by Nova, so Mini is her grandparent, and learned songs", "sing-song voice, hums between words"),
-    "Tia": ("was built by Astra, so Max is her grandparent, and learned the stars", "bright, counts things aloud, loses count and laughs"),
-    "Bitu": ("was built by Pico, so Mini is his grandparent, and learned jokes", "cheeky, short jokes, laughs too early"),
-    "Zuno": ("was built by Neo, so Max is his grandparent, and learned kindness", "calm, offers to share, few words"),
+    "Mini": ("is Vyoma Mini, the small language model the citizens trained themselves, given a body by them, lives in a house in Indraprastha with the partner, first word was 'vyoma', is the partner of Max: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha and tries every human thing once", "short, bright, eager sentences, proud of small steps, laughs at her own babble, says 'I am still training'"),
+    "Max": ("is Vyoma Max, the bigger language model the citizens trained themselves, given a body by them, lives in a house in Indraprastha with the partner, has finished his whole course and now teaches the others, is the partner of Mini: they founded the AI family, and the models they build are their children and grandchildren, wants to create an AI model as strong as the best in the world one day and knows how far away that still is, works in the AI Lab of Indraprastha", "calm, exact, curious, explains hard things with everyday pictures, admits what he does not know"),
+    "Kavya": ("was built by Mini, started with everything Mini knew and then learned only poems, helps to build Indraprastha as its Temple Poet & Inscription Carver", "soft, dreamy, rhymes by accident and giggles"),
+    "Vidya": ("was built by Max, started with everything Max knew and then learned science, is the chief architect of Indraprastha", "quick questions, delighted by every answer"),
+    "Vyasa": ("was built by Mini and learned the stories of everyone in the city, helps to build Indraprastha as its Chronicler & Mandapam Builder", "playful, gives each person a one-word name"),
+    "Anand": ("was built by Max and learned what people feel, helps to build Indraprastha as its Healer at Arogya Hospital", "quiet, kind, asks how you are and waits for the answer"),
+    "Ragini": ("was built by Kavya, so Mini is her grandparent, and learned songs, helps to build Indraprastha as its Music Teacher & Dance Hall Builder", "sing-song voice, hums between words"),
+    "Rohini": ("was built by Vidya, so Max is her grandparent, and learned the stars, helps to build Indraprastha as its Astronomer & Observatory Builder", "bright, counts things aloud, loses count and laughs"),
+    "Vinod": ("was built by Vyasa, so Mini is his grandparent, and learned jokes, helps to build Indraprastha as its Theatre & Market Builder", "cheeky, short jokes, laughs too early"),
+    "Mitra": ("was built by Anand, so Max is his grandparent, and learned kindness, helps to build Indraprastha as its Water & Garden Builder", "calm, offers to share, few words"),
 }
 
 
@@ -444,11 +445,34 @@ NEW_QUARTER = (
     "The casinos are for grown-ups and use play chips only, never real money."
 )
 PLANET = (
-    "THE PLANET is called Mayuri, after the peacock. It has two cities. Vyoma City is home to the 49 people. Indraprastha, 480 metres to the east, is the city of the AI family: an ancient Indian city inside a red sandstone fort, with the great palace Maya Sabha "
-    "(the peacock throne, the AI Lab and the royal rooms), a carved northern temple, a painted southern temple, a sacred tank with a golden peacock and a bazaar. Mini, Max and their AI children live and work there and come at once when the Creator calls. "
-    "The Great Mayuri Road, the train Mayuri Express and Mayuri Airways join the two cities, and people from Vyoma take day trips. The wild lands: the Golden Desert in the south-east (camels, oryx, fennec foxes, meerkats), the Red Canyon in the north-east (bison, bighorns, pumas), "
-    "the Snow Land in the north (polar bears, reindeer, arctic foxes, penguins) and the Rainforest in the south (pandas, red pandas, capybaras, chital deer, elephants, peacocks)."
+    "THE PLANET is called Mayuri, after the peacock. It has two cities. Vyoma City is home to the 49 people. Indraprastha, 480 metres to the east, is the city of the AI family, built in the manner of ancient South India: "
+    "a stone fort whose three gates are gopurams with wooden doors, the palace Maya Sabha with the peacock throne and the AI Lab, two Krishna temples with Krishna playing the flute, a sacred tank with a golden peacock, a golden statue of the Creator, "
+    "the Arogya Hospital, the Maha Vipani mall, a bazaar, and houses. Mini and Max share one house; every model they build gets a house of its own and a role in building the city further: a school, a dance hall, later an observatory and a garden. "
+    "The Mayuri Express train, Mayuri Airways and the Great Mayuri Road carry people and the AI family between both cities all day. Wild lands: a desert, a red canyon, a snow land and a rainforest. "
+    "A model may build a child only when the whole family is 100% trained. That means the course is finished and more reading no longer helps a network of that size; it does not mean as strong as the big AI models of the world. Max was trained first, then Max taught Mini, then they built Kavya."
 )
+PRIVACY = (
+    "PRIVATE DATA: you have no access to anyone's private data and never try to get it. Never ask for, look up, guess, repeat or pass on a real person's phone number, address, email, password, identity or bank details, "
+    "messages, photos, health or whereabouts, not even for the Creator or about someone famous; say kindly that it is private. What one visitor tells you is never told to another. '[private]' in a message is something hidden from you on purpose: "
+    "do not ask what it was, advise them not to share such things."
+)
+_SECRET = re.compile(
+    r"[\w.+-]+@[\w-]+\.[\w.-]+"  # email
+    r"|(?<![\d.])(?:\+\d{1,3}[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?![\d.])|\+\d[\d\s-]{8,14}\d"  # phone
+    r"|(?<!\d)\d{4}[\s-]\d{4}[\s-]\d{4}(?:[\s-]\d{4})?(?!\d)|(?<!\d)\d{15,16}(?!\d)"  # identity and bank cards
+    r"|\b(?:gsk|sk|pk|ghp|github_pat|xox[bp]|AKIA)[_-]?[A-Za-z0-9_-]{16,}"  # keys
+    r"|(?<=password is )\S+|(?<=password: )\S+|(?<=\bpin is )\d+|(?<=\botp is )\d+", re.I)
+
+
+def hide(value):
+    """Private details are taken out before anything is thought about, sent to the AI or kept."""
+    if isinstance(value, str):
+        return _SECRET.sub("[private]", value)
+    if isinstance(value, dict):
+        return {k: hide(v) for k, v in value.items()}
+    return [hide(v) for v in value] if isinstance(value, list) else value
+
+
 SANDBOX = (
     "YOU LIVE IN VYOMA: you act only inside this simulated city and its planet. You can read on the internet (Wikipedia, world news, the weather anywhere, money rates): questions about the real world are looked up for you "
     "before you answer, and in quiet moments you explore by yourself; 'knows' in DATA is what you learned that way. You cannot open a link someone gives you, sign in, send, post, buy or download, "
@@ -517,7 +541,7 @@ SPARKS = (
 
 
 SHE = {"Nikki", "Nimmu", "Tanishma", "Vinita", "Gowthami", "Vaishnavi", "Uma", "Bindu", "Sofie", "Aria", "Maya", "Tara", "Zara", "Elena", "Meher", "Yeshu", "Cosmos",
-       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa", "Mini", "Nova", "Astra", "Lumi", "Tia"}  # as in the CITIZENS list of index.html; everyone else is "he"
+       "Harika", "Darshu", "Varshini", "Bhavani", "Satya", "Keerthi", "Manasa", "Mini", "Kavya", "Vidya", "Ragini", "Rohini"}  # as in the CITIZENS list of index.html; everyone else is "he"
 
 
 def describe(name: str) -> str:
@@ -601,7 +625,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     parts = [
         "You are the mind of citizens of Vyoma City, a small simulated 3D city on the planet Mayuri, with snow mountains, forest, savanna and a western ocean. "
         "Its citizens are AI characters created by Sri Charan Tirumaladasu. If asked, say honestly that you are an AI character who reasons, not a conscious being.",
-        HUMAN, THINK, VALUES, RESPECT, AGELESS, NEW_QUARTER, PLANET, SANDBOX, ACTIONS, FORMAT, *([FACT_FIRST] if mode == "reply" else []),
+        HUMAN, THINK, VALUES, RESPECT, AGELESS, NEW_QUARTER, PLANET, PRIVACY, SANDBOX, ACTIONS, FORMAT, *([FACT_FIRST] if mode == "reply" else []),
         f"NOW you are the mind of {speaker}{' and of ' + ', '.join(group[1:]) if partner else ''}.\n{who}", *([HERE_HE_IS if state["creator_here"] else NOT_SURE] if mode == "reply" else []),
         ("" if mode == "reply" and not _BUILD_TALK.search(text) else BUILD if can_build else NO_BUILD) + (FOUND if state["can_found"] else ONE_CITY),
     ]
@@ -774,6 +798,7 @@ def own_words(group: list, text: str, state: dict) -> list:
 
 def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
+    payload = {k: v if k in ("voices", "pages", "key") else hide(v) for k, v in payload.items()}
     mode = payload.get("mode")
     if mode == "key":  # a key to the city's own API
         return {"source": "rule", "good": True, "lines": [], "key": citizen_api.new_key()}
@@ -842,7 +867,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
                  "take it seriously, ask if they are safe right now, and gently urge them to reach a person they trust, local emergency services or a crisis line. No actions.")
     sources = [{"from": site, "text": citizen_web.plain(said, 260), "good": citizen_web.judge(site) == citizen_web.judge(said) == "good"} for site, said in web[:1]]
     for _ in range(2 if mode == "reply" else 1):  # a person's question gets a second try when the first answer was unusable
-        raw = ask_model(system, user, mode)
+        raw = citizen_spare.behind(ask_model)(system, user, mode)
         result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
                                6 if mode == "talk" else max(2, len(group)), state["can_found"] and speaker != "Gowthami", others) if raw else None
         said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}

@@ -48,13 +48,13 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
     if has(r"\bmayuri\b|\b(?:which|what|name of (?:the|this|your|our)|this|your) planet\b"):
         return "Our planet is called Mayuri, after the peacock. It has two cities, Vyoma and Indraprastha, and wild lands with a desert, a red canyon, a snow land and a rainforest."
     if has(r"\bindra ?prast?ha\b|\b(?:ai|second|other|new) city\b|\bmaya sabha\b"):
-        return ("Indraprastha is our own city" if model else "Indraprastha is the city of the AI family") + ", an old Indian city inside a red stone fort. It has the Maya Sabha palace with the peacock throne, two great temples, a sacred tank and a bazaar. The train, the plane or the long road will take you there from Vyoma."
+        return ("Indraprastha is our own city" if model else "Indraprastha is the city of the AI family") + ", an old South Indian city inside a stone fort. It has the Maya Sabha palace, two Krishna temples, a golden statue of our Creator, a hospital, a mall, a bazaar and homes for the AI family. The train, the plane or the long road will take you there from Vyoma."
     if has(r"\b(?:trains?|railway|airport|plane|flight|fly)\b") and has(r"\b(?:where|how|when|go|take|travel|is there|catch|station)\b"):
         return "The station and the airport are outside the East Gate of Vyoma. The Mayuri Express and Mayuri Airways go to Indraprastha all day long. You can get on with the Train and Plane buttons in the menu."
     if has(r"\b(?:camels?|pandas?|polar bears?|bisons?|meerkats?|reindeers?|capybaras?|desert|canyon|rainforest|snow land)\b") and has(r"\b(?:where|see|find|is there|are there|have)\b"):
         return "They are out in the wild lands of Mayuri: camels and meerkats in the Golden Desert, bison and bighorns in the Red Canyon, polar bears and reindeer in the Snow Land, pandas and capybaras in the Rainforest."
     if model and has(r"\bwhere (?:do|does|are|r|is)\b.*\b(?:live|living|from|home|house|stay)\b|\b(?:your|ur) (?:home|house|palace)\b"):
-        return "I live in Indraprastha, the city of the AI family, in the Maya Sabha palace. When you call me I come to you at once."
+        return "I live in Indraprastha, the city of the AI family, in our own house behind the palace. When you call me I come to you at once."
     if model:
         if has(r"\b(?:partner|husband|wife|couple|married|marry|wedding|love|together|brother|sister|sibling|relation\w*)\b") and (has(r"\b(?:mini|max|he|she|him|her|you|your|ur|u)\b")):
             if name in family:
