@@ -1546,13 +1546,16 @@
   function updateActors() {
     const now = performance.now() / 1000, ex = camera.position.x, ez = camera.position.z;
     for (const r of people) folk.pose(r, now, (r.g.position.x - ex) ** 2 + (r.g.position.z - ez) ** 2 < 81);
-    if (building && building.next().done) building = null;
+    if (building) for (const t = performance.now(); building && performance.now() - t < 6;) if (building.next().done) building = null; // a few thousandths of a second per frame
     if (frame % 12) return;
     const cx = camera.position.x, cz = camera.position.z, near = (g, d) => (g.position.x - cx) ** 2 + (g.position.z - cz) ** 2 < d * d;
     const lod = (r, d) => { const n = near(r.g, d), c = near(r.g, 24); r.hi.forEach(m => { m.visible = n; m.castShadow = c; }); r.lo.forEach(m => { m.visible = !n; m.castShadow = c; }); };
     if (compiled && !building) { ahead = ahead || folk.prepare(organisms.filter(o => o.stage >= 4)); ahead.next(); }
+    if (!building) { // the nearest person gets the next close-up face
+      const far2 = (r) => (r.g.position.x - cx) ** 2 + (r.g.position.z - cz) ** 2, next = people.filter(r => !r.face && r.g.visible && far2(r) < 81).sort((a, b) => far2(a) - far2(b))[0];
+      if (next) building = folk.detail(next);
+    }
     people.forEach((r) => {
-      if (!r.face && !building && r.g.visible && near(r.g, 9)) building = folk.detail(r);
       const close = r.face && near(r.g, G.level > 2 ? 4.5 : 7), cast = near(r.g, 24), sit = r.g.userData.sitting; r.hi.forEach(m => { m.visible = close; m.castShadow = cast && !m.userData.light; }); r.lo.forEach(m => { m.visible = !close; m.castShadow = cast; });
       if (r.cloth && sit) r.cloth.forEach(m => { m.visible = false; }); if (r.skirt) r.skirt.castShadow = cast;
     });
