@@ -6,21 +6,21 @@
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script src="animals.js?v=3"></script>
-  <script src="facades.js?v=3"></script>
+  <script src="facades.js?v=4"></script>
   <script src="statue.js?v=2"></script>
   <script src="wild.js?v=3"></script>
   <script src="journeys.js?v=8"></script>
   <script src="work.js?v=1"></script>
   <script src="sea.js?v=1"></script>
-  <script src="wall.js?v=7"></script>
+  <script src="wall.js?v=8"></script>
   <script src="temple.js?v=1"></script>
-  <script src="homes.js?v=3"></script>
+  <script src="homes.js?v=4"></script>
   <script src="farm.js?v=2"></script>
   <script src="growth.js?v=2"></script>
   <script src="people.js?v=2"></script>
   <script src="graphics.js?v=20"></script>
-  <script src="rooms.js?v=5"></script>
-  <script src="mind.js?v=26"></script>
+  <script src="rooms.js?v=6"></script>
+  <script src="mind.js?v=27"></script>
   <style>
     :root {
       --bg: #050811;
@@ -1366,7 +1366,7 @@
       })(cx + 2.4, cz + 2.4);
 
       // Helper: Hollow Walkable Building Room with GTA V Storefront Windows, Entrance Canopy & Trim
-      const _roomGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.68 });
+      const _roomGlassMat = window._roomGlassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.12, metalness: 0.75, transparent: true, opacity: 0.68 });
       const _roomTrimMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.65 });
       function buildWalkableRoom({ x, y = 0, z, w, h, d, wallCol, floorCol = 0xe2e8f0, roofCol, sign = '', room, propsFn }) {
         if (room) window._rooms.push({ x, y, z, w, d, h, ...room }); // furnished by rooms.js when a visitor comes near
@@ -3000,7 +3000,7 @@
     }
     // Every building with a lift, tallest first
     function listTowers() {
-      fillMenu('enterTower', (window._elevators || []).map((b, i) => [b, i]).sort(([a], [b]) => b.floors.length - a.floors.length).map(([b, i]) => [`${b.name} · ${b.floors.length} upper floor${b.floors.length > 1 ? 's' : ''}${b.roofY ? ' + roof' : ''}`, String(i)]));
+      fillMenu('enterTower', (window._elevators || []).map((b, i) => [b, i]).filter(([b]) => b.kind !== 'home').sort(([a], [b]) => b.floors.length - a.floors.length).map(([b, i]) => [`${b.name} · ${b.floors.length} upper floor${b.floors.length > 1 ? 's' : ''}${b.roofY ? ' + roof' : ''}`, String(i)]));
     }
     function enterTower(i) {
       const b = i === '' ? null : (window._elevators || [])[Number(i)];
@@ -3099,8 +3099,7 @@
         for (let i = 0; i < answering.length; i += 6) rounds.push(answering.slice(i, i + 6));
         // Just calling a name brings them into the talk, so the next question is for everyone there; a question to one of them stays with that one
         window._talkedWith = { who, answering: call ? who : everyone, at: now };
-        // Citizens walk over only when called by name; otherwise they answer from where they are
-        everyone.forEach(p => { if (named.includes(p) || crowd.includes(p)) p.stayWithCreator = true; });
+        everyone.forEach(p => { p.stayWithCreator = true; }); // whoever answers you stands in front of you
         // Let them think for themselves; below is only for when no AI is available
         let spoken = 0;
         for (const round of window.VyomaMind ? rounds : []) { // six think together, then the next six hear them and go on

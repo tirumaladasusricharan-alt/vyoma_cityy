@@ -40,7 +40,7 @@
     const trim = TRIM[Math.floor(rnd() * 4)], frame = rnd() < .5 ? DARK : WHITE;
 
     const solid = (p) => p.kind === K.PANEL || p.kind === K.STUCCO || p.kind === K.BRICK || p.kind === K.CURTAIN;
-    const floor = parts.find(p => p.kind === K.FLOOR), bodies = parts.filter(p => p.box && solid(p) && p.sx > 1.3 && p.sz > 1.3 && p.sy > .8);
+    const floor = parts.find(p => p.kind === K.FLOOR), bodies = parts.filter(p => p.box && solid(p) && p.sx > 1.3 && p.sz > 1.3 && p.sy > .8 && !parts.some(q => q.kind === K.TILE)); // a tiled roof belongs to a house, not to a block
     const windows = parts.filter(p => p.box && p.kind === K.WINDOW && p.sy > .2), bands = windows.filter(p => p.sx > 1 && p.sz > 1), panes = windows.filter(p => Math.min(p.sx, p.sz) < .12);
     const wallH = parts.reduce((h, p) => p.wall ? Math.max(h, p.sy) : h, 0);
 

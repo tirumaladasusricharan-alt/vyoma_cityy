@@ -326,22 +326,32 @@ window.VyomaWall = (() => {
     me.x = walkX; me.z = walkZ;
   }
   function update() { // every frame
-    walls(); const now = performance.now();
+    walls(); const now = performance.now(); beside(now);
     for (const g of GATES) { const to = open || now < g.pass ? 1 : 0; if (g.t !== to) { g.t = clamp(g.t + Math.sign(to - g.t) * .016 * Math.max(1, Math.min(8, timeScale)), 0, 1); swing(g); } }
   }
 
   // ---------------------------------------------------------------- controls
+  // Beside a gate a plain button says what it will do; gates left open shut by themselves once you have walked away
+  let big = null, left = 0, look = 0;
+  function beside(now) {
+    if (now < look) return; look = now + 200;
+    const ground = viewMode === 'surface' && walkRoofY === null, far = Math.min(...GATES.map((g) => { const [x, z] = g.at(R); return Math.hypot(x - walkX, z - walkZ); }));
+    if (!big) { big = document.createElement('button'); big.id = 'btnGateNear'; big.type = 'button'; big.style.cssText = 'position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:47;display:none;padding:11px 20px;border-radius:12px;background:rgba(15,23,42,.94);border:2px solid #c9a24a;color:#fde9b8;font-size:1rem;font-weight:700;cursor:pointer;white-space:nowrap'; big.addEventListener('click', () => { set(!open); big.blur(); }); document.getElementById('viewport').appendChild(big); show(); }
+    big.style.display = ground && far < 24 ? 'block' : 'none';
+    if (!open || (ground && far < 24)) left = now; else if (now - left > 15000) set(false, true);
+  }
   let note = null, hide = 0;
   function say(text) {
     if (!note) { note = document.createElement('div'); note.style.cssText = 'position:absolute;left:50%;top:84px;transform:translateX(-50%);z-index:48;max-width:80vw;padding:8px 14px;border-radius:10px;background:rgba(15,23,42,.92);border:1px solid #c9a24a;color:#f8fafc;font-size:.82rem;font-weight:600;text-align:center;pointer-events:none;transition:opacity .4s'; document.getElementById('viewport').appendChild(note); }
     note.textContent = text; note.style.opacity = 1; clearTimeout(hide); hide = setTimeout(() => { note.style.opacity = 0; }, 3200);
   }
   function show() {
+    if (big) big.textContent = open ? '🔒 Close the gates' : '🔓 Open the gates';
     for (const id of ['btnGate', 'btnGates']) { const b = document.getElementById(id); if (!b) continue; b.textContent = id === 'btnGate' ? (open ? '🔓' : '🔒') : open ? '🔒 Close the gates' : '🔓 Open the gates'; b.title = open ? 'Close the city gates (G)' : 'Open the city gates (G)'; b.setAttribute('aria-label', b.title); }
   }
-  function set(v) {
+  function set(v, quiet) {
     open = v; try { localStorage.setItem('vyomaGates', v ? 'open' : 'closed'); } catch (e) { /* private window */ }
-    show(); say(v ? '🔓 The city gates are open' : '🔒 The city gates are closed');
+    show(); if (!quiet) say(v ? '🔓 The city gates are open' : '🔒 The city gates are closed');
   }
   function command(text) { // "open the gates", "close the gate"
     const t = text.toLowerCase(); if (!/\bgates?\b/.test(t) || /\b(how|why|what|who|when|where)\b/.test(t)) return false;

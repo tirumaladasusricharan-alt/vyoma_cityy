@@ -169,6 +169,7 @@
   let open = null, at = null, level = 0;
   function plan(b, n) { // what is on floor n
     if (b.kind === 'apartment') { const f = FLATS[(n - 1) % FLATS.length]; return [f[0], f[1] === 'Flat' ? `Flat ${n}` : f[1]]; }
+    if (b.kind === 'home') return [b.rooms[0], 'Upstairs'];
     if (b.rooms) { const k = b.rooms[(n - 1) % b.rooms.length]; return [k, ({ home: 'Living floor', office: 'Office', care: b.kind === 'hospital' ? 'Ward' : 'Health floor' })[k] || 'Upper floor']; }
     return TOWER[(n * 5 + Math.round(Math.abs(b.x + b.z))) % TOWER.length];
   }

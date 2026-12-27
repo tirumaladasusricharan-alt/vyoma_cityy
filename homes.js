@@ -2,7 +2,8 @@
 // a living room with a kitchen, a bedroom, a bathroom and, where the house is wide enough, a room for what its owner loves.
 (() => {
   'use strict';
-  const MAXW = 4.4, MAXD = 4.2, H = 1.85, WALL = 0.06;
+  const MAXW = 5.8, MAXD = 5.2, H = 1.85, WALL = 0.06, UP = 1.4; // UP: height of the upper storey
+  const scale = (w, d) => Math.max(1, Math.min(w / 4.4, d / 4.2, 1.24)); // a bigger house has higher rooms and bigger furniture, not just empty floor
   const BUILDERS = [['Satish', -17, 6, 0xf3d9c4, 0x9a3412, 'work'], ['Swaroop', 17, 6, 0xf1e3c4, 0x166534, 'office'], ['Hajith', 0, 18, 0xcdeeea, 0x0f766e, 'work'], ['Harika', -14, 14, 0xdcf1dc, 0x166534, 'garden'], ['Darshu', 14, 14, 0xfbdde4, 0x9f1239, 'art']];
   const LOVES = { Nikki: 'stars', Vinita: 'art', Gowthami: 'art', Vaishnavi: 'books', Anell: 'garden', Mitesh: 'office', Madhav: 'work', Shreyas: 'calm', Uma: 'books', Nimmu: 'books', Bindu: 'art', Charan: 'stars', Aria: 'music', Leo: 'play', Maya: 'garden', Cosmos: 'stars', Jaswanth: 'music' };
   const KINDS = ['books', 'office', 'music', 'art', 'stars', 'garden', 'work', 'calm'];
@@ -38,7 +39,7 @@
     for (const [owner, x, z, wall, roof, love] of BUILDERS) list.push({ owner, x, z, wall, roof, love, sign: window.claimName(`${owner} Home`) }); // the five builders live where they always did, as near as there is room
     const put = (s, x, z) => { s.q = start(x, z); placed.push(s); };
     const waiting = list.filter(s => { const q = start(s.x, s.z); if (!fits(q, null)) return true; put(s, s.x, s.z); return false; });
-    const settle = (who) => { for (const s of who) { const at = near(s.x, s.z, 2, 1.9); if (at) put(s, at[0], at[1]); else console.warn('no plot for', s.owner); } };
+    const settle = (who) => { for (const s of who) { const at = near(s.x, s.z, 2.75, 2.45) || near(s.x, s.z, 2.35, 2.2) || near(s.x, s.z, 2, 1.9) || s.last; if (at) put(s, at[0], at[1]); else console.warn('no plot for', s.owner); } };
     settle(waiting);
     const grow = () => { for (let moved = true; moved;) { // everyone takes a small step outwards in turn, so neighbours share fairly
       moved = false;
@@ -49,27 +50,37 @@
       }
     } };
     grow();
-    const tight = placed.filter(s => s.q[1] - s.q[0] < 3.55 || s.q[3] - s.q[2] < 3.15); // squeezed all the same: these move too
-    for (const s of tight) placed.splice(placed.indexOf(s), 1);
+    const tight = placed.filter(s => s.q[1] - s.q[0] < 5 || s.q[3] - s.q[2] < 4.6); // squeezed all the same: these move too
+    for (const s of tight) { s.last = [s.q[0] + START[0], s.q[2] + START[1]]; placed.splice(placed.indexOf(s), 1); }
     settle(tight); grow();
     for (const s of placed) [s.l, s.r, s.b, s.f] = s.q;
     for (const s of placed) house(s, room);
   }
   function house(s, room) {
-    const w = Math.round((s.r - s.l) * 100) / 100, d = Math.round((s.f - s.b) * 100) / 100, x = (s.l + s.r) / 2, z = (s.b + s.f) / 2;
+    const w = Math.round((s.r - s.l) * 100) / 100, d = Math.round((s.f - s.b) * 100) / 100, x = (s.l + s.r) / 2, z = (s.b + s.f) / 2, k = scale(w, d), h = H * k;
     const love = s.love || LOVES[s.owner] || KINDS[[...s.owner].reduce((a, c) => a + c.charCodeAt(0), 0) % KINDS.length];
     room({
-      x, z, w, d, h: H, wallCol: s.wall, floorCol: 0xd6c3a5, roofCol: s.roof, sign: s.sign, room: { kind: 'home', owner: s.owner, home: { sign: s.sign, love, flip: Math.round(Math.abs(x * 5 + z)) % 2 === 1 } },
+      x, z, w, d, h, wallCol: s.wall, floorCol: 0xd6c3a5, roofCol: s.roof, sign: s.sign, room: { kind: 'home', owner: s.owner, home: { sign: s.sign, love, flip: Math.round(Math.abs(x * 5 + z)) % 2 === 1 } },
       propsFn: (g) => {
         const roof = new THREE.MeshStandardMaterial({ color: new THREE.Color(s.roof).lerp(new THREE.Color(0x857468), 0.45), roughness: 0.7 }), add = (geo, mat, a, b, c, X, Y, Z, rx = 0, look = '') => { const q = new THREE.Mesh(geo, mat); q.scale.set(a, b, c); q.position.set(X, Y, Z); q.rotation.x = rx; if (look) q.userData.look = look; g.add(q); };
-        const cube = new THREE.BoxGeometry(1, 1, 1), up = 0.42, run = d / 2 + 0.22;
-        if (s.hip) { const k = 1.1, cone = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4); add(cone, roof, w + 0.34, k, d + 0.34, 0, H + 0.12 + k / 2, 0, 0, 'TILE'); }
-        else for (const q of [-1, 1]) add(cube, roof, w + 0.36, 0.09, run / Math.cos(up) + 0.04, 0, H + 0.14 + run / 2 * Math.tan(up), q * run / 2, q * up, 'TILE');
-        add(cube, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 }), 0.28, 0.8, 0.28, w * 0.3, H + 0.95, -d * 0.16);
+        const cube = new THREE.BoxGeometry(1, 1, 1), up = 0.42, w2 = w - 0.3, d2 = d - 0.3, run = d2 / 2 + 0.22, base = h + 0.12, top = base + UP, mid = base + UP * 0.54;
+        // the upper storey: windows all round, a glazed door and a balcony over the front door
+        const plaster = new THREE.MeshStandardMaterial({ color: s.wall, roughness: 0.6 }), trim = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.6 }), rail = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.4 });
+        add(cube, plaster, w2, UP, d2, 0, base + UP / 2, 0, 0, 'STUCCO'); add(cube, trim, w2 + 0.1, 0.07, d2 + 0.1, 0, top - 0.04, 0);
+        const pane = (sx, sy, X, Y, Z, side) => { add(cube, trim, side ? 0.05 : sx + 0.12, sy + 0.12, side ? sx + 0.12 : 0.05, X, Y, Z); add(cube, window._roomGlassMat, side ? 0.09 : sx, sy, side ? sx : 0.09, X, Y, Z); add(cube, trim, side ? 0.11 : 0.03, sy, side ? 0.03 : 0.11, X, Y, Z); add(cube, trim, side ? 0.12 : sx + 0.2, 0.05, side ? sx + 0.2 : 0.12, X, Y - sy / 2 - 0.06, Z); };
+        for (const q of [-1, 1]) { pane(0.8, 0.72, q * w2 * 0.33, mid, d2 / 2, false); pane(0.8, 0.72, q * w2 * 0.27, mid, -d2 / 2, false); for (const e of [-1, 1]) pane(0.75, 0.72, q * w2 / 2, mid, e * d2 * 0.25, true); }
+        pane(0.8, 1.0, 0, base + 0.58, d2 / 2, false);
+        const bw = Math.min(2.5, w * 0.46), bz = d / 2 + 0.24; add(cube, trim, bw, 0.1, 0.78, 0, base + 0.03, bz); for (const q of [-1, 1]) { add(cube, trim, 0.13, h, 0.13, q * (bw / 2 - 0.09), h / 2, d / 2 + 0.54); add(cube, rail, 0.03, 0.03, 0.62, q * (bw / 2 - 0.03), base + 0.42, bz + 0.05); }
+        add(cube, rail, bw, 0.03, 0.03, 0, base + 0.42, bz + 0.36); for (let i = 0; i <= 12; i++) add(cube, rail, 0.018, 0.36, 0.018, (i / 12 - 0.5) * (bw - 0.06), base + 0.25, bz + 0.36);
+        if (s.hip) { const k = 1.25, cone = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4); add(cone, roof, w2 + 0.44, k, d2 + 0.44, 0, top + k / 2, 0, 0, 'TILE'); }
+        else for (const q of [-1, 1]) { add(cube, roof, w2 + 0.4, 0.09, run / Math.cos(up) + 0.04, 0, top + 0.02 + run / 2 * Math.tan(up), q * run / 2, q * up, 'TILE'); for (let i = 0; i < 5; i++) add(cube, plaster, 0.1, run * Math.tan(up) / 5 + 0.01, d2 * (1 - i / 5) * 0.92, q * (w2 / 2 - 0.05), top + (i + 0.4) * run * Math.tan(up) / 5, 0, 0, 'STUCCO'); } // with gable ends
+        add(cube, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.65 }), 0.3, 1.0, 0.3, w * 0.28, top + 0.75, -d * 0.16);
         const white = new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: 0.6 }), leaf = new THREE.MeshStandardMaterial({ color: 0x3f8f4a, roughness: 0.9 }), ball = new THREE.SphereGeometry(1, 8, 6);
         if (w > 3) for (const q of [-1, 1]) { const m = (w / 2 + 0.75) / 2; add(cube, white, w / 2 - 1, 0.2, 0.2, q * m, 0.2, d / 2 + 0.17); for (let i = 0; i < 3; i++) add(ball, leaf, 0.12, 0.12, 0.1, q * m + (i - 1) * (w / 2 - 1.1) * 0.33, 0.36, d / 2 + 0.17); }
       }
     });
+    // upstairs: a whole floor for what the owner loves
+    window._elevators.push({ x, z, r: 1.3, half: d / 2, roofY: 0, name: s.sign, kind: 'home', rooms: [love === 'play' ? 'play' : love], floors: [{ y: h + 0.2, h: UP - 0.1, half: Math.min(w / 2 - 0.2, d / 2 - 0.2, 2.1) }] });
   }
 
   // ---------------------------------------------------------------- inside
@@ -79,7 +90,9 @@
     return { X, Z0, Z1, P, way, wide, bath, bed };
   }
   let geo;
-  function furnish(r, main, soft) {
+  const inner = (r) => { const k = scale(r.w, r.d); return [k, { ...r, w: r.w / k, d: r.d / k }]; };
+  function furnish(q, main, soft) { const [k, r] = inner(q), g = inside(r, main, soft); g.scale.setScalar(k); return g; }
+  function inside(r, main, soft) {
     geo = geo || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 16), ball: new THREE.SphereGeometry(1, 12, 9), cone: new THREE.ConeGeometry(1, 1, 14) };
     const g = new THREE.Group(), mats = {}, { X, Z0, Z1, P, way, wide, bath, bed } = layout(r), { box, cyl, ball, cone } = geo, top = H - 0.17;
     const put = (shape, hex, sx, sy, sz, x, y, z, o = {}) => { const key = hex + (o.lit ? 'l' : ''), m = new THREE.Mesh(shape, mats[key] = mats[key] || (o.lit ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65 }))); m.scale.set(sx, sy, sz); m.position.set(x * way, y, z); if (o.ry) m.rotation.y = o.ry * way; if (o.rx) m.rotation.x = o.rx; if (o.rz) m.rotation.z = o.rz * way; if (o.look) m.userData.look = o.look; g.add(m); return m; };
@@ -148,7 +161,7 @@
     if (X > 1.6) { const dx = X - 0.78, dz = Z1 - 0.42; table(dx, dz, 0.44, 0.36, 0.36); chair(dx - 0.34, dz, -1, 0); chair(dx + 0.34, dz, 1, 0); put(cyl, 0xe8e2d6, 0.07, 0.02, 0.07, dx, 0.39, dz); put(ball, 0xf0a63a, 0.035, 0.035, 0.035, dx, 0.42, dz); lampAt(dx, dz); } else plant(X - 0.16, Z1 - 0.17, 0.8);
     return g;
   }
-  const bed = (r) => { const { X, Z0, P, way } = layout(r), l = Math.min(1.16, P - Z0 - 0.06); return { cx: r.x, cz: r.z, x: r.x + (-X + 0.42) * way, y: r.y + 0.085 + 0.31 + 0.05, head: r.z + Z0 + 0.1, len: l - 0.08, door: r.d / 2 + 0.6 }; };
+  const bed = (q) => { const [k, r] = inner(q), { X, Z0, P, way } = layout(r), l = Math.min(1.16, P - Z0 - 0.06); return { cx: r.x, cz: r.z, x: r.x + (-X + 0.42) * way * k, y: r.y + 0.085 + 0.31 * k + 0.05, head: r.z + (Z0 + 0.1) * k, len: (l - 0.08) * k, door: q.d / 2 + 0.75 }; };
   const rooms = (r) => layout(r).wide ? 5 : 4;
   const doorway = (x, z) => (window._rooms || []).some(r => r.home && Math.abs(x - r.x) < 1 && z > r.z + r.d / 2 - 0.2 && z < r.z + r.d / 2 + 2.6); // no lamp post in front of a door
   window.VyomaHomes = { doorway, plan, build, furnish, bed, rooms };

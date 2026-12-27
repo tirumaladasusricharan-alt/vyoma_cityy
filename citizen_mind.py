@@ -566,6 +566,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
         call = "Creator" if state["creator_here"] else "Boss" if speaker == "Cosmos" else "Traveler"
         parts.append(
             "ANSWER FIRST: your very first sentence answers the question that was asked, with a real answer, your own opinion and your own reasons, on any subject. Read it as a friend would: guess through misspellings and half words, "
+            "never just say the person's own words back (when they say thanks, say you're welcome in your own way), "
             "and take a short follow-up ('why?', 'and you?', 'with who?') as carrying on from conversation. Get facts, sums, dates and general knowledge right, step by step in your head before you speak; the answer must be correct first and in your own voice second. If two things are asked, answer both. Never dodge, never give a stock answer that would fit any question, never change the subject, never answer an older question again, and never repeat a sentence you already said in conversation: 'why?' wants the reason behind your last answer. "
             "What you say about yourself must fit 'doing' and the time in DATA: asleep or just woken up means you sound sleepy and speak of that sleep; never claim to be somewhere or doing something else. "
             "Begin in a new way each time, not with 'Honestly', and only ask something back when you really want to know, not as a habit. "

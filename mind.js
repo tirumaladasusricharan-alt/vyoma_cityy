@@ -549,6 +549,14 @@
 
   // A person talks to one or two citizens. Resolves to null when no AI is there, so the page can use its simple replies.
   let talk = []; // what was said in front of everyone who stands with you
+  // Saying the visitor's own words back is no answer
+  const bare = (t) => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+  const POLITE = [[/^(?:ok(?:ay)? )?(?:thanks?|thank you|thx|ty|thank u)\b/, ["You're most welcome! Call me any time you need me.", "Always happy to help. That's what we're here for!", "No need to thank me, it was a pleasure talking with you.", "Anytime! It makes my day when you come and talk to us."]],
+    [/^(?:hi+|hello|hey|namaste|good \w+)\b/, ['Hello! So good to see you. How is your day going?', 'Hi there! I was hoping you would come by. What shall we talk about?', 'Namaste! I am glad you came. How are you?']], [/^(?:bye|good ?night|see you)\b/, ['Bye! Come back soon, we will be right here.', 'Take care! See you again soon.']]];
+  function unecho(raw, d) {
+    const said = bare(raw), known = POLITE.find(([r]) => r.test(said) && said.split(' ').length < 5); let n = Math.floor(Math.random() * 12);
+    d.lines.forEach((l, i) => { if (bare(l.text) !== said) return; l.text = known ? known[1][n++ % known[1].length] : 'I heard you. Tell me a little more, so that I can answer you properly.'; if (!i) d.audio_b64 = null; });
+  }
   async function reply(raw, group, beside = []) {
     const [who, partner, ...others] = group;
     lastTouch = performance.now(); hearCreator(raw);
@@ -564,6 +572,7 @@
       d = await ask(body, wait); if (d && d.lines.length) break;
     }
     if (!d || !d.lines.length) return null;
+    unecho(raw, d);
     const lines = [];
     for (const l of d.lines) { const last = lines[lines.length - 1], text = plain(l.text, 1400); if (last && last.who === l.who) last.text += ' ' + text; else if (text) lines.push({ who: l.who, text }); }
     for (const p of group) { const m = mind(p.personName); m.hist.push(`Person: ${plain(raw, 200)}`); lines.filter(l => l.who === p.personName).forEach(l => m.hist.push(`${l.who}: ${l.text.slice(0, 210)}`)); m.hist = m.hist.slice(-6); }
