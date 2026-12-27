@@ -612,8 +612,17 @@
         return d && Array.isArray(d.voices) ? d.voices : [];
       } catch (_) { return []; }
     };
-    const first = get(said.slice(0, 1), 15000), rest = said.length > 1 ? get(said.slice(1), 30000) : null;
+    const first = get(said.slice(0, 1), 18000), rest = said.length > 1 ? get(said.slice(1), 30000) : null;
     return said.map((_, i) => i ? rest.then(v => v[i - 1] || null) : first.then(v => v[0] || null));
+  }
+
+  // A human voice for a line worded by the page itself, or one whose sound did not come the first time
+  async function say(who, text) {
+    if (noServer) return null;
+    try {
+      const res = await fetch(`${location.protocol === 'file:' ? 'http://127.0.0.1:8765' : ''}/api/mind`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(20000), body: JSON.stringify({ mode: 'reply', speaker: who, voices: [{ who, text: text.slice(0, 900), say: true }] }) });
+      const d = res.ok ? await res.json() : null; return d && Array.isArray(d.voices) && d.voices[0] || null;
+    } catch (_) { return null; }
   }
 
   // No AI to be had: answer only what the city itself knows, otherwise say so. Never an unrelated line.
@@ -739,7 +748,7 @@
 
   window.VyomaMind = {
     hearCreator, project: active,
-    reply, voices, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
+    reply, voices, say, offline, isForCitizens, leaving, fixNames, spokenTo, plan: checkedPlan, model: (p, by) => shapeOf(checkedPlan(p), by), act, isFree, live, followPlans, about: (n) => byName(n) ? person(byName(n)) : null,
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',

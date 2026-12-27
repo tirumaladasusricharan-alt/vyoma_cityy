@@ -230,6 +230,8 @@ class TestValidation(unittest.TestCase):
             mind.think({"mode": "reply", "speaker": "Nikki", "text": "hi", "aloud": True}, lambda *a: thought(lines=[line]), "now")
             ask = {"mode": "reply", "speaker": "Nikki", "voices": [line, {"who": "Nikki", "text": "never said"}, 7]}
             self.assertEqual(mind.think(ask, None, "now")["voices"], ["Nikki!", None, None])
+            own = [{"who": "Charan", "text": "I am not hungry.", "say": True}, {"who": "Hacker", "text": "hi", "say": True}]
+            self.assertEqual(mind.think({"mode": "reply", "speaker": "Charan", "voices": own}, None, "now")["voices"], ["Charan!", None])
         finally:
             citizen_voice.make = real
 

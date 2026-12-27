@@ -727,7 +727,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
     group = [n for n in (speaker, partner, *others) if n]
     text = clean(payload.get("text"), MAX_TEXT)
     if mode == "reply" and "voices" in payload:  # the page fetches the sound of what was just said
-        return {"source": "none", "good": True, "lines": [], "voices": citizen_voice.collect(payload["voices"])}
+        return {"source": "none", "good": True, "lines": [], "voices": citizen_voice.collect([v for v in payload["voices"] if not (isinstance(v, dict) and v.get("say") and harmful_speech(str(v.get("text"))))] if isinstance(payload["voices"], list) else [])}
     if mode == "reply" and not _AI_ANSWERS.allow():
         return {"source": "none", "good": True, "lines": [], "think": "", "goal": "", "task": "", "actions": []}
     if mode == "reply" and not text:

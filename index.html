@@ -21,7 +21,7 @@
   <script src="graphics.js?v=20"></script>
   <script src="rooms.js?v=6"></script>
   <script src="brain.js?v=1"></script>
-  <script src="mind.js?v=28"></script>
+  <script src="mind.js?v=29"></script>
   <style>
     :root {
       --bg: #050811;
@@ -2930,19 +2930,15 @@
     }
     const isMan = v => /\b(?:male|man|andrew|brian|guy|ryan|christopher|eric|roger|steffan|daniel|alex|george|mark|david|james|thomas|william|prabhat|ravi|rishi|fred|aaron|arthur|liam|connor)(?:multilingual)?\b/i.test(v.name);
     const isWoman = v => /\b(?:female|woman|aria|jenny|ava|emma|sonia|libby|michelle|samantha|hazel|zira|susan|neerja|heera|natasha|karen|moira|tessa|veena|victoria|catherine|linda|clara)(?:multilingual)?\b/i.test(v.name) || v.name === 'Google US English';
-    // The browser's own voice, for when the server has none: a man's for men, a woman's for women
+    // Only if the server cannot voice a line at all: a natural voice of this browser, a man's for men and a woman's for women. Never a robotic one: then the words are only shown
     function speakPlain(text, p) {
       if (!('speechSynthesis' in window)) return;
+      const lady = !p || p.gender === 'female', match = (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices()).find(v => /^en/i.test(v.lang) && /natural|neural/i.test(v.name) && (lady ? isWoman(v) && !isMan(v) : isMan(v) && !isWoman(v)));
+      if (!match) return;
       window.speechSynthesis.resume();
       const u = new SpeechSynthesisUtterance(text.replace(/^[A-Za-z]+:\s*/, ''));
       u.volume = 1.0;
-      if (p) {
-        const right = (cachedVoices.length ? cachedVoices : window.speechSynthesis.getVoices()).filter(v => /^en/i.test(v.lang) && (p.gender === 'female' ? isWoman(v) && !isMan(v) : isMan(v) && !isWoman(v)));
-        const match = right.find(v => /natural|neural/i.test(v.name)) || right.find(v => /online|google/i.test(v.name)) || right[0];
-        if (match) u.voice = match;
-        u.pitch = match ? 1.0 : (p.gender === 'female' ? 1.15 : 0.8);
-        u.rate = p.rate || 0.98;
-      }
+      u.voice = match; u.lang = match.lang; u.rate = (p && p.rate) || 0.98;
       u.onstart = () => talks(p); u.onend = u.onerror = () => { if (talker === p) talks(null); };
       window.speechSynthesis.speak(u);
     }
@@ -2954,7 +2950,8 @@
       if (!queue) hush();
       const turn = voiceTurn;
       voiceLine = voiceLine.then(async () => {
-        const b64 = sound && await Promise.race([sound, new Promise(r => setTimeout(r, 15000, null))]);
+        let b64 = sound && await Promise.race([sound, new Promise(r => setTimeout(r, 18000, null))]);
+        if (!b64 && turn === voiceTurn && window.VyomaMind) b64 = await window.VyomaMind.say(speakerObj ? speakerObj.personName : 'Cosmos', text.replace(/^[A-Za-z]+:\s*/, ''));
         if (turn !== voiceTurn) return; // a newer question was asked meanwhile
         if (!b64) return speakPlain(text, speakerObj);
         if (queue && speakerObj) showSpeechBubble(speakerObj, text);
