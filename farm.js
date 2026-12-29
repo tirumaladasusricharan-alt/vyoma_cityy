@@ -2,7 +2,7 @@
 // Every kind grows in a bed of its own with a name board. Plants are only drawn near the visitor.
 (() => {
   'use strict';
-  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches;
+  const PHONE = window.VYOMA_PHONE;
   const FAR = PHONE ? 34 : 58, GY = .06;
   let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, any = (a, b) => a + rnd() * (b - a);
 

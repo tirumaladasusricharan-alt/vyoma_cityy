@@ -3,7 +3,7 @@
 // Coordinates are measured from the middle of the city: x to the east, z to the south. Every building faces south.
 window.VyomaIndra = (() => {
   'use strict';
-  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches, Q = PHONE ? .7 : 1, seg = (n) => Math.max(5, Math.round(n * Q));
+  const PHONE = window.VYOMA_PHONE, Q = .7, seg = (n) => Math.max(5, Math.round(n * Q));
   const RED = 0xa8683c, ROSE = 0xc99560, CREAM = 0xe0c796, MARBLE = 0xefe8d8, GOLD = 0xd9a43a, TEAL = 0x0e6e80, DARK = 0x4a2a1c, NIGHT = .5;
   // ---------------------------------------------------------------- shapes
   const lathe = (pts, n) => { const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), seg(n)); g.computeVertexNormals(); return g; };

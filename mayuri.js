@@ -334,6 +334,7 @@ window.VyomaMayuri = (() => {
   const say = (t) => appendChat(t, 'bot');
   const heading = (dx, dz) => Math.atan2(-dx, -dz);
   function go(kind) {
+    if (kind === 'peakV') { if (ride) { ride = null; bar().style.display = 'none'; } walkRoofY = null; currentRoofBuilding = null; setViewMode('mountain'); say('⛰️ You are on the mountain, looking over the whole of Vyoma City.'); if (innerWidth <= 768) toggleSidebar(true); return; }
     if (kind === 'peak') { if (ride) { ride = null; bar().style.display = 'none'; } walkRoofY = null; currentRoofBuilding = null; setViewMode('mountain'); walkX = PEAK[0]; walkZ = PEAK[1]; walkYaw = 0; walkPitch = -.2; say('⛰️ You are on the mountain south of Indraprastha, looking over the whole city.'); if (innerWidth <= 768) toggleSidebar(true); return; }
     if (kind === 'air' || kind === 'airV') { const V = kind === 'airV'; if (viewMode !== 'surface') setViewMode('surface'); walkRoofY = null; currentRoofBuilding = null; ride = { kind: 'air', V, a: 0 }; walkPitch = -.55; say('🦅 You are flying round ' + (V ? 'Vyoma City' : 'Indraprastha') + '. Drag to look around, and tap Get off to land in the city.'); bar().style.display = 'block'; if (innerWidth <= 768) toggleSidebar(true); return; }
     if (viewMode !== 'surface') setViewMode('surface'); walkRoofY = null; currentRoofBuilding = null; const here = walkX < 300 ? 'V' : 'I', to = here === 'V' ? 'Indraprastha' : 'Vyoma City';
@@ -497,10 +498,20 @@ window.VyomaMayuri = (() => {
       const now = performance.now(), dt = Math.min(.1, (now - (c.t || now)) / 1000); c.t = now; if (!i) { c.on = !!ride && ride.kind === 'car'; if (c.on) { c.s = ride.s; c.dir = ride.dir; } } else if (c.on) { c.s += c.dir * c.v * dt; if (c.s > IN0 - 5) c.on = false; }
       c.m.visible = !!c.on && on; if (!c.on) return; const k = mainZ(c.s + .5) - mainZ(c.s - .5); c.x = c.s; c.z = mainZ(c.s) + c.dir * 1.1; c.y = roadY(c.s) + .02; c.m.position.set(c.x, c.y, c.z); c.m.rotation.y = -Math.atan2(k * c.dir, c.dir); });
   }
-  let frame = 0;
+  let frame = 0, curtain = null, open_ = 0;
+  // Nobody sees the city being put together: its parts stay hidden until all of them stand, and if somebody arrives before that, a short 'getting ready' picture covers the work
+  const IN_CITY = (g) => g.x > 300 && g.x < 720 && Math.abs(g.z) < 220, grand = () => viewMode === 'mountain' && walkX > 300 || !!ride && ride.kind === 'air' && !ride.V, whole = (g) => g.make.length > 20;
+  function ready(on) {
+    const over = grand(), wait = on ? groups.filter((g) => g.done < g.make.length && (over && IN_CITY(g) || Math.hypot(walkX - g.x, walkZ - g.z) < Math.min(g.far, whole(g) ? 175 : 90))) : [];
+    if (wait.length && !curtain) { curtain = document.createElement('div'); curtain.textContent = 'Preparing Indraprastha…'; curtain.style.cssText = 'position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#ffe9b0;font:600 17px system-ui,sans-serif;background:linear-gradient(#5b1f1a,#c98a3a);transition:opacity .5s'; renderer.domElement.after(curtain); open_ = 0; return; }
+    if (wait.length) { open_ = 0; for (const t = performance.now(); performance.now() - t < 60;) { const g = wait.find((q) => q.done < q.make.length); if (!g) break; const m = g.make[g.done++](); if (m) { m.visible = false; g.meshes.push(m); } } }
+    else if (curtain && ++open_ === 4) curtain.style.opacity = 0; else if (curtain && open_ > 45) { curtain.remove(); curtain = null; }
+    if (!wait.length && !curtain && !PHONE && on && frame > 500 && frame % 12 === 0) { const g = groups.find((q) => IN_CITY(q) && q.done < q.make.length); if (g) { const m = g.make[g.done++](); if (m) { m.visible = false; g.meshes.push(m); } } } // a piece now and then while the visitor is elsewhere, so that everything stands before they come
+  }
   function update() {
     if (frame % 10 === 0) storeys(); timetable(); carry(); fence(); if (frame % 15 === 0) for (const c of garage.values()) c.m.visible = Math.hypot(walkX - c.m.position.x, walkZ - c.m.position.z) < 210; if (frame++ % 60 === 0) tours(); if (!tools) return; const on = viewMode === 'surface' || viewMode === 'mountain'; vehicles(on); doors(on && Math.hypot(walkX - CX, walkZ - CZ) < 260); if (frame % 90 === 0) { refresh(); lifts(); } let made = false;
-    if (frame % 3 === 0 || ride || groups.some((g) => g.done < g.make.length && Math.hypot(walkX - g.x, walkZ - g.z) < 110)) for (const g of groups) { const d = Math.hypot(walkX - g.x, walkZ - g.z), near = on && d < g.far; if (near && !made && g.done < g.make.length) { made = true; const m = g.make[g.done++](); if (m) g.meshes.push(m); } for (const m of g.meshes) m.visible = near && !(m.userData.tall && currentRoofBuilding && walkRoofY !== null && currentRoofBuilding.indra === m.userData.tall && walkRoofY < currentRoofBuilding.roofY - .5) && (!m.userData.inside || Math.hypot(walkX - CX, walkZ - CZ + 40) < 75); }
+    ready(on); const over = grand();
+    if (frame % 3 === 0 || ride || curtain || groups.some((g) => g.done < g.make.length && Math.hypot(walkX - g.x, walkZ - g.z) < 110)) for (const g of groups) { const d = Math.hypot(walkX - g.x, walkZ - g.z), near = on && (d < g.far || over && IN_CITY(g)), stands = !whole(g) || g.done >= g.make.length; if (near && !made && g.done < g.make.length) { made = true; const m = g.make[g.done++](); if (m) g.meshes.push(m); } for (const m of g.meshes) m.visible = near && stands && !(m.userData.tall && currentRoofBuilding && walkRoofY !== null && currentRoofBuilding.indra === m.userData.tall && walkRoofY < currentRoofBuilding.roofY - .5) && (!m.userData.inside || Math.hypot(walkX - CX, walkZ - CZ + 40) < 75); }
     const wild = on && (vyoma(walkX, walkZ) > 60 && (walkX > 60 || Math.abs(walkZ) > 200)); if (carpet) carpet.visible = wild; if (wild && (!last || Math.hypot(walkX - last[0], walkZ - last[1]) > 15)) { last = [walkX, walkZ]; sow(); } animals(on);
   }
   function install() { const T = window.VyomaTrips, under = T.surface; T.surface = (x, z) => surface(x, z) ?? under(x, z); }

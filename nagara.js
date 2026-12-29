@@ -2,7 +2,7 @@
 // Only the plan and the shapes are here; mayuri.js decides when they are drawn. Places are measured from the middle of Indraprastha, like in indraprastha.js.
 window.VyomaNagara = (() => {
   'use strict';
-  const N2 = -262, GAP = 37, G = 4.4, F = 2.2, FOOT = .5, PHONE = window.VyomaIndra.PHONE;
+  const N2 = -262, GAP = 37, G = 4.4, F = 2.2, FOOT = .5, PHONE = true; // seventy towers at once: the light drawing for every device
   // name, style, x, z, half width, upper floors
   const TALL = [['MERU SHIKHARA', 'meru', 0, -135, 9, 30], ['JAYA STAMBHA', 'jaya', -22, -135, 6.5, 21], ['VIJAYA STAMBHA', 'jaya', 22, -135, 6.5, 21], ['SURYA GOPURA', 'surya', -57, -135, 7.5, 16], ['CHANDRA GOPURA', 'surya', 57, -135, 7.5, 16], ['VIDYA BHAVANA', 'vidya', 0, -166, 6.5, 12], ['VIKRAMA STAMBHA', 'jaya', -57, -202, 6.5, 21], ['DHRUVA STAMBHA', 'jaya', 57, -202, 6.5, 21], ['ARUNA GOPURA', 'surya', -109, -135, 7.5, 16], ['VARUNA GOPURA', 'surya', 109, -135, 7.5, 16], ['ANANTA SHIKHARA', 'surya', 0, -240, 7.5, 16], ['GANITA BHAVANA', 'vidya', -19, -202, 6.5, 12], ['VIGNANA BHAVANA', 'vidya', 19, -202, 6.5, 12]];
   const MORE = [['TUNGA', -109, -101, 0], ['BHADRA', 109, -101, 1], ['KRISHNA', -109, -166, 2], ['PENNA', 109, -166, 0], ['VAMSI', -109, -202, 1], ['MANJIRA', 109, -202, 2], ['SARAYU', -109, -240, 0], ['TAPTI', 109, -240, 1], ['PARIJATA', -57, -240, 2], ['SEVANTI', 57, -240, 0], ['CHANDANA', -109, -8, 1], ['KETAKI', 109, -8, 2]];

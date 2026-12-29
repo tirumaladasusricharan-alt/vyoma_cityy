@@ -17,7 +17,7 @@
   // Safety net for weak devices: if the browser died or lost its graphics chip while starting, the next
   // visit tries a lighter version of the same look, and after that the lightest one. There is no other look.
   // Open the page with ?gfx=debug to see what this device is doing, or ?gfx=reset to try again from scratch.
-  const PHONE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.userAgent));
+  const PHONE = window.VYOMA_PHONE;
   const KEY = 'vyomaGfx3', note = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } } };
   if (query === 'reset') note.set({});
   const past = note.get(), auto = query === null || query === 'info' || query === 'debug' || query === 'reset';

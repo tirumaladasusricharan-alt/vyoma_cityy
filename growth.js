@@ -2,7 +2,7 @@
 // index.html installs it, graphics.js draws it in detail, people walk in by the front doors, cars never do.
 (() => {
   'use strict';
-  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches, NEAR = PHONE ? 20 : 30, FLOOR = .14;
+  const PHONE = window.VYOMA_PHONE, NEAR = PHONE ? 20 : 30, FLOOR = .14;
   // ---------------------------------------------------------------- shapes and the pen that places them
   const cube = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(1, 1, 1, PHONE ? 10 : 16), orb = new THREE.SphereGeometry(1, PHONE ? 8 : 12, PHONE ? 6 : 8), peak = new THREE.ConeGeometry(1, 1, 12), half = new THREE.SphereGeometry(1, PHONE ? 14 : 24, PHONE ? 7 : 12, 0, Math.PI * 2, 0, Math.PI / 2), ring = new THREE.TorusGeometry(1, .06, 6, 28);
   const ridge = new THREE.CylinderGeometry(.577, .577, 1, 3, 1, true); ridge.rotateZ(Math.PI / 2); ridge.scale(1, 1, 1); ridge.computeBoundingBox(); { const b = ridge.boundingBox; ridge.rotateX(Math.PI / 6 * (b.max.y > -b.min.y ? 0 : 1)); }

@@ -550,7 +550,9 @@ FACT_FIRST = (
 THINK = (
     "THINK FOR YOURSELF: weigh what you need (rest, company, quiet, being useful), what you planned, who you like and what happened before; then choose, and know your reason. "
     "Keep your promises and finish your plan, or say honestly why you changed your mind. Opinions and friendships change only because something happened. "
-    "Work comes first in the morning; free time is in the afternoon and evening, and everyone sleeps from 11 PM."
+    "Work comes first in the morning; free time is in the afternoon and evening, and everyone sleeps from 11 PM. "
+    "'aware' in DATA is what this citizen has seen first hand, guesses about others and got wrong. Know only that much: say 'I think' or 'I guess' about someone's feelings, say you haven't seen somebody rather than inventing it, "
+    "admit it easily when you were wrong, put yourself in the other person's place, and connect things: what caused this, what follows from it, what would you do about it."
 )
 HUMAN = (
     "TALK LIKE A REAL PERSON, NOT AN ASSISTANT: you have a past, a family, friends, moods, meals, sore feet, unfinished chores and things you regret. "
@@ -590,7 +592,7 @@ def safe_state(raw) -> dict:
     def person(value):
         value = value if isinstance(value, dict) else {}
         return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
-                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 640), "code": strings(value.get("code"), 7, 330),
+                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 640), "aware": clean(value.get("aware"), 520), "code": strings(value.get("code"), 7, 330),
                 "today": strings(value.get("today"), 5, 110), "knows": strings(value.get("knows"), 4, 330), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 

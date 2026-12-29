@@ -5,7 +5,7 @@
 // a thought contains is ever run as code or inserted as HTML.
 (() => {
   'use strict';
-  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches;
+  const PHONE = window.VYOMA_PHONE;
   const CAP = PHONE ? 40 : 90, KEEP = CAP;                 // citizen-designed buildings, all remembered: the city grows day by day
   const GAP = 150000, GAP_IDLE = 600000, GAP_OFF = 180000;  // time between their own thoughts (each one uses up some of the free AI allowance that people's questions need)
   const STORE = 'vyomaMind1';
@@ -391,6 +391,7 @@
   // Set one citizen going. True when they really set off.
   function setOff(who, go, { by, doing, pal, why, over } = {}) {
     const T = window.VyomaTrips, name = who.personName; why = plain(why, 90); if (go === 'casino' && who.ageGroup !== 'adult') go = 'theatre'; // grown-ups only
+    if (guest(who) && (own(CARE, go) || go === 'construction' || go === 'farm')) return false; // Vyoma's work belongs to its own people
     if (go === 'beach') {
       if (hour() >= 15 || hour() < 6) { appendAgentChat(`🌇 ${name}: it is too late for the beach today, we are all back in town by sunset`); return false; }
       const friend = byName(pal), along = friend && idle(friend) && liking(friend.personName, name) > -2 ? friend : null; // a friend may come along, or may not want to
@@ -432,7 +433,7 @@
   let quiet = 0;
   function decide(h, started) {
     const all = people(), B = window.VyomaBrain, at = (go) => own(CARE, go) ? PLACES[CARE[go][0]] : own(PLACES, go) ? PLACES[go] : null;
-    const gone = B.think({ people: all, h, at, label, rain: !!window._isGlobalRaining, beach: window.VyomaTrips.count('beach'), idle: (o) => started < 2 && idle(o) && !(o.treat && o.treat.s && h < 12),
+    const w = { people: all, h, at, label, rain: !!window._isGlobalRaining, beach: window.VyomaTrips.count('beach'), idle: (o) => started < 2 && idle(o) && !(o.treat && o.treat.s && h < 12),
       busy: (go) => { const p = at(go); return p ? all.filter((q) => q.mindTrip && Math.hypot(q.mindTrip.x - p[0], q.mindTrip.z - p[1]) < 3).length : 0; },
       go: (o, go, why, over) => {
         const pals = go === 'beach' ? all.filter((q) => q !== o && idle(q)).sort((a, b) => liking(o.personName, b.personName) - liking(o.personName, a.personName) || Math.random() - .5) : [];
@@ -441,7 +442,9 @@
         o.mindTask = ''; return true;
       },
       felt: (o, go, how) => { note(o.personName, `went to ${label(go)}: ${how}`); remember(o.personName, `I chose ${label(go)} myself: ${how}`); window.VyomaHeart.stir(o, /love|nice/.test(how) ? 'goodtrip' : 'badtrip', `${label(go)}: ${how}`); showSpeechBubble(o, `${window.VyomaHeart.face(o)} ${how}`); if (/love|not|too|rain/.test(how)) appendAgentChat(`🧠 ${o.personName} after ${label(go)}: ${how}`); save(); },
-      say: (o, thought) => { showSpeechBubble(o, `💭 ${thought}`); if (performance.now() > quiet) { quiet = performance.now() + 25000; appendAgentChat(`🧠 ${o.personName} (deciding): ${thought}`); } } });
+      say: (o, thought) => { showSpeechBubble(o, `💭 ${thought}`); if (performance.now() > quiet) { quiet = performance.now() + 25000; appendAgentChat(`🧠 ${o.personName} (deciding): ${thought}`); } },
+      animals: cityAnimals, liking, feel, may: (o, go) => !(guest(o) && (own(CARE, go) || go === 'construction' || go === 'farm')) && !(go === 'casino' && o.ageGroup !== 'adult'), speak: (o, text) => { if (o.asleep) return; showSpeechBubble(o, text); appendAgentChat(`🗣️ ${o.personName}: ${text}`); } };
+    window.VyomaSense.tick(w); const gone = B.think(w);
     if (!gone && !started) wander(h);
   }
   // Now and then someone who has not been out today fancies the beach, with the friend they like best
@@ -524,7 +527,7 @@
     if (p.asleep) return `In bed at home since 11 PM, asleep ${long}, mumbling an answer half asleep`;
     return p.currentActivity || p.trait;
   }
-  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: `${window.VyomaBrain.inside(p, label)}; ${window.VyomaHeart.inside(p)}`, code: [window.VyomaLM.inside() && `the city's own language models, trained by all of us: ${window.VyomaLM.inside()}`, window.VyomaFamily.inside(p.personName), window.VyomaAPI.inside(p), ...window.VyomaCode.inside(p)].filter(Boolean).slice(0, 7), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
+  const person = (p, asked = '') => { const m = dayOf(p.personName); return { knows: window.VyomaBrain.knows(p, asked), doing: plain(condition(p), 118), why: p.trip ? p.trip.why : p.mindTrip ? p.mindTrip.why : '', feels: `${window.VyomaBrain.inside(p, label)}; ${window.VyomaHeart.inside(p)}`, aware: window.VyomaSense.inside(p, asked), code: [window.VyomaLM.inside() && `the city's own language models, trained by all of us: ${window.VyomaLM.inside()}`, window.VyomaFamily.inside(p.personName), window.VyomaAPI.inside(p), ...window.VyomaCode.inside(p)].filter(Boolean).slice(0, 7), goal: m.goal, today: m.today, memories: m.mem.slice(-5),
     plan: m.plan.map(s => `${s.when}: ${label(s.go)}${s.with ? ' with ' + s.with : ''}${s.why ? ', ' + s.why.slice(0, 60) : ''} (${s.state === 'done' ? 'done' : s.state === 'doing' ? 'doing it now' : s.state === 'missed' ? 'did not happen' : 'still to do'})`),
     opinions: m.views.slice(-4).map(v => `${v.on}: ${v.view}`),
     friends: Object.entries(m.bonds).sort((a, b) => Math.abs(b[1].n) - Math.abs(a[1].n)).slice(0, 5).map(([n, b]) => `${n}: ${closeness(b.n)}${b.why ? ', ' + b.why.slice(0, 60) : ''}`) }; };
@@ -663,7 +666,7 @@
     const q = raw.toLowerCase(), sorry = noServer ? `I can't think in this copy, because it was opened as a file. Open the live city and ask me there: ${LIVE}`
       : "I can't answer that one right now. The outside AI I talk through has used up its free answers, so please ask me again a little later. Until then I can still tell you about my life, my work and our city, look up a fact or the weather, or make you a poem.";
     if (/\b(?:sleep\w*|slept|asleep|awake|woke|wake|nap|bed)\b/.test(q)) return (woken(p) ? 'I was asleep until you woke me just now, so I am still sleepy.' : p.asleep ? 'I am asleep in bed at home right now.' : `I am awake now: ${plain(p.currentActivity || p.trait, 80).toLowerCase()}. We all sleep from 11 PM to 6 AM.`) + ` More than that I can't tell you: ${sorry}`;
-    const own = window.VyomaHeart.answer(p, q) || window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
+    const own = window.VyomaSense.answer(p, q, label) || window.VyomaHeart.answer(p, q) || window.VyomaBrain.answer(p, q, label); if (own) return own; // their own brain knows this without any AI
     if (/\b(?:doing|busy|up to|where (?:are|r) (?:you|u))\b/.test(q)) return `Right now: ${plain(condition(p), 118).toLowerCase()}. For more than that, ${sorry}`;
     return noServer ? `Sorry, I heard you, but ${sorry}` : sorry[0].toUpperCase() + sorry.slice(1);
   }

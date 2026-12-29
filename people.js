@@ -491,7 +491,8 @@ window.VyomaPeople = function (kit) {
     if (!job && !flat) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
     if (!near || !r.lids) return;
     const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66;
-    const s = r.seed; if (!flat) r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
+    { const e = r.o && r.o.glance; let to = 0; if (e && !job && performance.now() < e.until && r.o.worldMesh) { to = Math.atan2(e.of.x - r.o.x, e.of.z - r.o.z) - r.o.worldMesh.rotation.y; to = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.05, 1.05); } r.turned = (r.turned || 0) + (to - (r.turned || 0)) * .08; } // they turn the head to what has caught their eye
+    const s = r.seed; if (!flat) r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + r.turned + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
     mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
   }
   return { dress, detail, pose, prepare, LOOK };

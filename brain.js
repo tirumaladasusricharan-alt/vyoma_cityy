@@ -13,6 +13,7 @@ window.VyomaBrain = (() => {
   const OUT = new Set(['park', 'plaza', 'farm', 'beach', 'rooftop', 'construction', 'plant_tree', 'water_trees', 'feed_animals', 'clean_park', 'check_water', 'fix_lamps']);
   const NATURES = [[/warm|cheer|host|bright|lively|joy|express|organi/i, 'company', 'outgoing'], [/calm|peace|gentle|reflect|patient|dream|thought/i, 'quiet', 'quiet by nature'], [/curious|scout|innovat|observ|inspir|vision|sensor/i, 'wonder', 'curious'], [/play|energ|race|joke|coach|student/i, 'fun', 'playful'], [/farm|botan|tree|marigold|landscape|orchard|climate/i, 'nature', 'happiest outdoors'], [/focus|steady|determin|builder|engineer|doctor|helpful|alert|confident|caring/i, 'purpose', 'a doer'], [/chef|barista|bak|mango|spice/i, 'food', 'fond of good food']];
   const DONE = [[/coffee|eating|lunch|tea\b|snack|bakery|having/i, 'food', 2.4], [/work|studying|build|repair|serving|farming|teaching|planting|water/i, 'purpose', 1.2], [/reading|temple|resting|bench|relax/i, 'quiet', 1.5], [/park|garden|field|plains|beach/i, 'nature', 1], [/watching|playing|dancing|game/i, 'fun', 1.6]];
+  const CHORES = new Set(['plant_tree', 'water_trees', 'feed_animals', 'clean_park', 'check_water', 'fix_lamps', 'construction', 'farm']), may = (b, go) => !b.guest || !CHORES.has(go); // the AI models only visit Vyoma: its work is not theirs
   const KEEP = 24; // things each of them remembers from their reading
   const cap = (v, a = 0, b = 1) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a)), own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
   const dice = (name) => { let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ (h >>> 15), 2246822507) + 0x6d2b79f5 | 0; return ((h ^ (h >>> 13)) >>> 0) / 4294967296; }; };
@@ -26,7 +27,7 @@ window.VyomaBrain = (() => {
     const kinds = NATURES.filter(([r]) => r.test(text)).slice(0, 2); kinds.forEach(([, n]) => { weight[n] += .45; });
     NEEDS.forEach((n) => { need[n] = away >= 0 && away < 3 && old.need ? cap(old.need[n] + RISE[n] * away * weight[n]) : .15 + roll() * .5; });
     for (const g of Object.keys(GIVES)) { taste[g] = old.taste && own(old.taste, g) ? cap(old.taste[g], -1, 1) : roll() * .4 - .2; been[g] = old.been && own(old.been, g) ? cap(Math.round(old.been[g]), 0, 9999) : 0; }
-    const b = { weight, need, taste, been, kind: kinds.map((k) => k[2]).join(' and ') || 'even-tempered', bold: .05 + roll() * .2, next: performance.now() + 15000 + roll() * 150000, last: Date.now(), recent: [], out: null, thought: '' };
+    const b = { weight, need, taste, been, kind: kinds.map((k) => k[2]).join(' and ') || 'even-tempered', bold: .05 + roll() * .2, next: performance.now() + 15000 + roll() * 150000, last: Date.now(), recent: [], out: null, thought: '', guest: !!window.VyomaFamily && window.VyomaFamily.isOne(name) };
     b.know = (Array.isArray(old.know) ? old.know : []).filter((k) => k && typeof k.on === 'string' && typeof k.fact === 'string').slice(-KEEP).map((k) => ({ on: k.on.slice(0, 60), fact: k.fact.slice(0, 270), good: k.good !== false, by: typeof k.by === 'string' ? k.by.slice(0, 12) : '' }));
     b.ctx = {}; for (const [k, v] of Object.entries(old.ctx && typeof old.ctx === 'object' ? old.ctx : {}).slice(-80)) if (/^[a-z_]+\|(?:morning|midday|evening)\|(?:wet|dry)$/.test(k) && Array.isArray(v)) b.ctx[k] = [cap(Number(v[0]), -1, 1), cap(Math.round(v[1]), 0, 99)];
     b.aim = old.aim && GIVES[old.aim.go] ? { go: old.aim.go, day: Number(old.aim.day) || 0, done: !!old.aim.done, why: NEEDS.includes(old.aim.why) ? old.aim.why : 'wonder' } : null; b.next2 = null; b.wins = cap(Math.round(old.wins), 0, 9999); b.tries = cap(Math.round(old.tries), 0, 9999);
@@ -50,13 +51,13 @@ window.VyomaBrain = (() => {
   const part = (h) => h < 11.5 ? 'morning' : h < 16.5 ? 'midday' : 'evening', situation = (go, w) => `${go}|${part(w.h)}|${w.rain ? 'wet' : 'dry'}`;
   const expected = (b, go, w) => { const c = b.ctx[situation(go, w)]; return c ? c[0] * Math.min(1, .4 + c[1] * .15) : 0; };
   function aim(b) { // each morning: what has been missing most in life, and which place would mend it
-    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5); if (b.aim && b.aim.day === day) return b.aim; const why = strongest(b)[0], best = Object.keys(GIVES).filter((g) => GIVES[g][why]).sort((p, q) => GIVES[q][why] + b.taste[q] * .5 + (b.been[q] ? 0 : b.weight.wonder * .2) - GIVES[p][why] - b.taste[p] * .5 - (b.been[p] ? 0 : b.weight.wonder * .2))[0];
+    const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 864e5); if (b.aim && b.aim.day === day && may(b, b.aim.go)) return b.aim; const why = strongest(b)[0], best = Object.keys(GIVES).filter((g) => GIVES[g][why] && may(b, g)).sort((p, q) => GIVES[q][why] + b.taste[q] * .5 + (b.been[q] ? 0 : b.weight.wonder * .2) - GIVES[p][why] - b.taste[p] * .5 - (b.been[p] ? 0 : b.weight.wonder * .2))[0];
     return b.aim = { go: best, why, day, done: false };
   }
   function ahead(b, list, w) { // imagine having been there: what would I need then, and what would I do next?
     for (const p of list.slice(0, 6)) {
       const need = { ...b.need }; for (const [n, much] of Object.entries(GIVES[p.go])) need[n] = cap(need[n] - much); for (const n of NEEDS) need[n] = cap(need[n] + RISE[n] * .5 * b.weight[n]);
-      let best = 0, then = ''; for (const go of Object.keys(GIVES)) { if (go === p.go || go === 'beach' && w.h >= 14) continue; const v = Object.entries(GIVES[go]).reduce((s, [n, much]) => s + need[n] * need[n] * much * b.weight[n], 0) + b.taste[go] * .15 + expected(b, go, w) * .15; if (v > best) { best = v; then = go; } }
+      let best = 0, then = ''; for (const go of Object.keys(GIVES)) { if (go === p.go || go === 'beach' && w.h >= 14 || !may(b, go)) continue; const v = Object.entries(GIVES[go]).reduce((s, [n, much]) => s + need[n] * need[n] * much * b.weight[n], 0) + b.taste[go] * .15 + expected(b, go, w) * .15; if (v > best) { best = v; then = go; } }
       p.score += best * .45; p.then = then;
     }
     return list.sort((p, q) => q.score - p.score);
@@ -70,12 +71,12 @@ window.VyomaBrain = (() => {
   function weigh(o, b, w) {
     const all = [], C = window.VyomaCode, lean = C ? C.lean(o) : { want: {}, go: {} }; // their own rules and their own small network have a say
     for (const go of Object.keys(GIVES)) {
-      if ((go === 'casino' && o.ageGroup !== 'adult') || (go === 'fix_lamps' && o.ageGroup !== 'adult') || (go === 'beach' && (w.h < 12 || w.h >= 15 || w.beach > 2)) || (go === 'rooftop' && w.h < 12)) continue;
+      if (!may(b, go) || (go === 'casino' && o.ageGroup !== 'adult') || (go === 'fix_lamps' && o.ageGroup !== 'adult') || (go === 'beach' && (w.h < 12 || w.h >= 15 || w.beach > 2)) || (go === 'rooftop' && w.h < 12)) continue;
       let gain = 0, most = 0, why = 'fun';
       for (const [n, much] of Object.entries(GIVES[go])) { const v = b.need[n] * b.need[n] * much * b.weight[n] * (1 + (lean.want[n] || 0)); gain += v; if (v > most) { most = v; why = n; } }
       const wet = w.rain && OUT.has(go), seen = b.recent.indexOf(go);
       const [x, z] = w.at(go) || [o.x, o.z], far = Math.hypot(x - o.x, z - o.z);
-      const goal = b.aim && !b.aim.done && b.aim.go === go ? .12 : 0, score = gain + goal + expected(b, go, w) * .28 + (b.next2 === go ? .09 : 0) + (lean.go[go] || 0) + (C ? C.expect(o, go) * .15 : 0) + b.taste[go] * .22 + (b.been[go] ? 0 : .1 * b.weight.wonder) - (seen >= 0 ? .3 / (seen + 1) : 0) - (wet ? .35 : 0) - Math.min(far, 60) * .002 - w.busy(go) * (b.weight.quiet - b.weight.company + .6) * .05 + (Math.random() - .5) * b.bold;
+      const goal = b.aim && !b.aim.done && b.aim.go === go ? .12 : 0, score = gain + goal + (window.VyomaSense ? window.VyomaSense.advice(o, go) : 0) + expected(b, go, w) * .28 + (b.next2 === go ? .09 : 0) + (lean.go[go] || 0) + (C ? C.expect(o, go) * .15 : 0) + b.taste[go] * .22 + (b.been[go] ? 0 : .1 * b.weight.wonder) - (seen >= 0 ? .3 / (seen + 1) : 0) - (wet ? .35 : 0) - Math.min(far, 60) * .002 - w.busy(go) * (b.weight.quiet - b.weight.company + .6) * .05 + (Math.random() - .5) * b.bold;
       all.push({ go, score, why, wet });
     }
     return all.sort((p, q) => q.score - p.score);
@@ -97,7 +98,8 @@ window.VyomaBrain = (() => {
     const G = GIVES[t.go]; let good = 0; for (const [n, much] of Object.entries(G)) { good += b.need[n] * much * b.weight[n]; b.need[n] = cap(b.need[n] - much); }
     const crowd = organisms.filter((p) => p !== o && p.stage >= 4 && Math.hypot(p.x - o.x, p.z - o.z) < 5).length, liked = crowd * .06 * (b.weight.company - b.weight.quiet);
     const felt = cap(good * 1.5 - .55 + liked - (w.rain && OUT.has(t.go) ? .5 : 0), -1, 1);
-    b.taste[t.go] = cap(b.taste[t.go] + (felt - b.taste[t.go]) * .3, -1, 1); b.been[t.go]++; { const k = situation(t.go, w), c = b.ctx[k] || [0, 0]; delete b.ctx[k]; b.ctx[k] = [cap(c[0] + (felt - c[0]) / Math.min(5, c[1] + 1), -1, 1), c[1] + 1]; b.tries++; if (felt > -.05) b.wins++; if (b.aim && b.aim.go === t.go) b.aim.done = true; } b.recent = [t.go, ...b.recent.filter((g) => g !== t.go)].slice(0, 4);
+    const more = window.VyomaSense ? window.VyomaSense.outcome(o, t.go, felt, t.hope || 0, w.label, w) : 0; // a surprise teaches more than what one knew already
+    b.taste[t.go] = cap(b.taste[t.go] + (felt - b.taste[t.go]) * (.3 + more), -1, 1); b.been[t.go]++; { const k = situation(t.go, w), c = b.ctx[k] || [0, 0]; delete b.ctx[k]; b.ctx[k] = [cap(c[0] + (felt - c[0]) / Math.min(5, c[1] + 1), -1, 1), c[1] + 1]; b.tries++; if (felt > -.05) b.wins++; if (b.aim && b.aim.go === t.go) b.aim.done = true; } b.recent = [t.go, ...b.recent.filter((g) => g !== t.go)].slice(0, 4);
     b.next = performance.now() + 150000 + Math.random() * 200000; save();
     return felt > .3 ? 'loved it' : felt > -.05 ? 'it was nice' : w.rain && OUT.has(t.go) ? 'it rained on me' : liked < -.1 ? 'too crowded for me' : 'not really for me today';
   }
@@ -111,7 +113,7 @@ window.VyomaBrain = (() => {
       if (gone >= 2 || now < b.next || w.h < 6 || w.h >= 21 || !w.idle(o)) continue;
       aim(b); const [one, two] = ahead(b, weigh(o, b, w), w); b.next = now + 60000 + Math.random() * 60000;
       if (!one || one.score < .14) { b.thought = 'I am content. I will stay with what I am doing.'; continue; }
-      const thought = words(o, b, one, two, w.label), why = `I am ${FEELS[one.why]}`, out = { go: one.go, there: false, trip: null };
+      const thought = words(o, b, one, two, w.label), why = `I am ${FEELS[one.why]}`, out = { go: one.go, there: false, trip: null, hope: cap(b.taste[one.go] * .7 + expected(b, one.go, w) * .5, -1, 1) };
       if (!w.go(o, one.go, why, (done) => { if (done) out.there = true; })) continue;
       out.trip = o.mindTrip; if (o.mindTrip) out.there = false;
       b.out = out; b.thought = thought; b.next2 = one.then || null; gone++; w.say(o, thought);

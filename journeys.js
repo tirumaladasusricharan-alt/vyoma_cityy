@@ -3,7 +3,7 @@
 // citizen a little per simulation step, so it can be left at any moment (called by name, bedtime).
 window.VyomaTrips = (() => {
   'use strict';
-  const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600;
+  const PHONE = window.VYOMA_PHONE;
   const WALK = 0.055, DRIVE = 0.16, LANE = 0.68, PATH = 2.1;   // same speeds and lanes as in the city
   const AT_BEACH = 8, IN_BUILDINGS = PHONE ? 6 : 10;           // most people away at once, so the city is never empty
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
