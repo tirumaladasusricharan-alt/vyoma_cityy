@@ -6,7 +6,7 @@
 (() => {
   'use strict';
   const PHONE = Math.min(window.innerWidth, window.innerHeight) <= 600 || matchMedia('(pointer: coarse)').matches;
-  const CAP = PHONE ? 30 : 60, KEEP = CAP;                 // citizen-designed buildings, all remembered: the city grows day by day
+  const CAP = PHONE ? 40 : 90, KEEP = CAP;                 // citizen-designed buildings, all remembered: the city grows day by day
   const GAP = 150000, GAP_IDLE = 600000, GAP_OFF = 180000;  // time between their own thoughts (each one uses up some of the free AI allowance that people's questions need)
   const STORE = 'vyomaMind1';
   const PLACES = {
@@ -35,6 +35,9 @@
   const plain = (v, n) => typeof v === 'string' ? v.replace(/[<>{}`\\\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n) : '';
   const oneOf = (v, list, other) => list.includes(v) ? v : other;
   const people = () => organisms.filter(o => o.stage >= 4);
+  // Each city is built by its own: AI models work in Indraprastha only, the people of Vyoma in Vyoma only. Both may visit the other city
+  const guest = (o) => !!o && window.VyomaFamily.isOne(o.personName);
+  const hand = (o) => { if (!guest(o)) return o; const own = people().filter(p => !guest(p) && p.ageGroup === 'adult'), up = own.filter(p => !p.asleep && !p.trip); return (up.length ? up : own)[Math.floor(Math.random() * (up.length || own.length))]; };
   const byName = (n) => people().find(p => p.personName === n);
 
   // ---------------------------------------------------------------- memories
@@ -141,11 +144,11 @@
     });
   }
   function isFree(x, z, h) {
-    if (Math.hypot(x, z + 6) + h * 1.5 > 84 || localHeight(x, z) < 0.05) return false;
+    if (Math.hypot(x, z + 6) + h * 1.5 > 107 || localHeight(x, z) < 0.05) return false;
     if (window.VyomaGrowth.covers(x, z, h)) return false; // farmland and the new quarter
     const gap = 0.35;
     if (Math.abs(x) < 2.4 + h + gap || Math.abs(z + 6) < 2.4 + h + gap) return false;                        // boulevards and sidewalks
-    for (const r of [12.5, 26, 40, 56, 72]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
+    for (const r of [12.5, 26, 40, 56, 72, 90]) if (Math.abs(Math.abs(x) - r) < 0.9 + h + gap || Math.abs(Math.abs(z + 6) - r) < 0.9 + h + gap) return false; // ring roads
     if (Math.hypot(x - walkX, z - walkZ) < h + 2) return false;                                              // never on top of the visitor
     if (taken.some(b => x + h + gap > b[0] && x - h - gap < b[1] && z + h + gap > b[2] && z - h - gap < b[3])) return false;
     return (window._cityBuildingFootprints || []).every(b => Math.hypot(x - b.x, z - b.z) >= b.r + h + 0.5);
@@ -153,7 +156,7 @@
   function findPlot(district, h) {
     survey(false);
     const turn = DISTRICTS[district], free = []; // every free plot, best match for the wished district first
-    for (let gx = -82; gx <= 82; gx += 1.5) for (let gz = -88; gz <= 76; gz += 1.5) {
+    for (let gx = -106; gx <= 106; gx += 1.5) for (let gz = -112; gz <= 100; gz += 1.5) {
       const x = gx + Math.random() * .7, z = gz + Math.random() * .7;
       if (!isFree(x, z, h)) continue;
       const r = Math.hypot(x, z + 6), off = typeof turn === 'number' ? Math.abs(Math.atan2(Math.sin(Math.atan2(z + 6, x) - turn), Math.cos(Math.atan2(z + 6, x) - turn))) * 40 : 0;
@@ -318,7 +321,7 @@
   // The people build their own city, one building for every day. Days nobody was watching are caught up on, three at most.
   const dayNumber = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000); };
   let dailyTries = 0;
-  const dailyDue = () => { const h = hour(); return h >= 6 && h < 22 && dailyTries < 4 && designed < CAP && store.days.last < dayNumber(); };
+  const dailyDue = () => { const h = hour(); return !window.VyomaHoliday() && h >= 6 && h < 22 && dailyTries < 4 && designed < CAP && store.days.last < dayNumber(); };
   function dailyDone(who, names) {
     const now = dayNumber(), d = store.days; if (!d.first) d.first = now;
     d.last = d.last ? Math.max(d.last + 1, now - 2) : now; dailyTries = 0; save();
@@ -341,7 +344,8 @@
     ['Garden Heights', 'residence', 'stepped', 'garden', 'cream', 'green'], ['Solar Power House', 'energy station', 'tower', 'solar', 'white', 'blue'], ['Art Centre', 'art gallery', 'round', 'garden', 'rose', 'gold'], ['Music Academy', 'music school', 'stepped', 'flat', 'terracotta', 'cream'], ['Star Observatory', 'observatory', 'round', 'dome', 'indigo', 'white']];
   let restBuilt = 0;
   function buildBig(who, asked) { // returns what was built, or null
-    if ((restBuilt >= 6 && !asked) || !who) return null;
+    who = hand(who);
+    if (((restBuilt >= 6 || window.VyomaHoliday()) && !asked) || !who) return null;
     const had = new Set((window._autoAgentStructures || []).map(b => b.label.split(' (')[0])), left = LANDMARKS.filter(l => !had.has(l[0])), pool = left.length ? left : LANDMARKS, [name, what, shape, roof, color, accent] = pool[Math.floor(Math.random() * pool.length)];
     const today = dailyDue(), p = checkedPlan({ name, what, shape, roof, color, accent, size: 'large', features: ['trees', 'lamps', 'fountain'], district: 'center', why: 'our city is growing' }), made = p && raiseBig(p, who.personName); if (!made) return null;
     restBuilt++; appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}, ${made.plan.floors} floors high.`);
@@ -412,7 +416,7 @@
   function followPlans() {
     const h = hour(); let started = 0;
     if (document.hidden || timeScale === 0) return;
-    workOn(h);
+    if (!window.VyomaHoliday()) workOn(h);
     for (const p of people().sort(() => Math.random() - 0.5)) {
       const m = dayOf(p.personName);
       for (const s of m.plan) if (!s.state && s.when !== 'now' && h >= HOURS[s.when][1]) s.state = 'missed';
@@ -475,7 +479,7 @@
       else if (a.do === 'opinion') { const [v] = views([a]); if (v) m.views = [...m.views.filter(o => o.on.toLowerCase() !== v.on.toLowerCase()), v].slice(-5); }
       else if (a.do === 'feel' && byName(a.about) && a.about !== who.personName) feel(who.personName, a.about, a.change === 'cooler' ? -1 : 1, a.why);
       else if (a.do === 'care' && own(CARE, a.what)) setOff(who, a.what);
-      else if (a.do === 'build') {
+      else if (a.do === 'build' && !guest(who)) {
         let p = checkedPlan(a); const made = p && raiseBig(p, who.personName);
         if (made) {
           p = made.plan;
@@ -527,10 +531,10 @@
   function state(me, partner, asked) {
     const rt = getRealTimeSky(), list = window._autoAgentStructures || [];
     return {
-      world: `${rt.phase}, ${rt.timeLabel}, ${Math.round(planetTemp)}°C, ${window._isGlobalRaining ? 'raining' : 'dry'}. ${people().length} citizens, ${cityAnimals.length} animals, ${list.length} buildings and ${(window._autoPlanetCities || []).length} towns made by citizens.`,
+      world: `${window.VyomaHoliday() ? 'SUNDAY, the weekly holiday: nobody works today, people rest at home, roam and have fun. ' : ''}${rt.phase}, ${rt.timeLabel}, ${Math.round(planetTemp)}°C, ${window._isGlobalRaining ? 'raining' : 'dry'}. ${people().length} citizens, ${cityAnimals.length} animals, ${list.length} buildings and ${(window._autoPlanetCities || []).length} towns made by citizens.`,
       buildings: list.slice(-10).map(b => `${b.label} by ${b.builder}`), towns: (window._autoPlanetCities || []).map(t => t.name).slice(-10), recent: recent.slice(-5), near: people().filter(p => p !== me && !p.asleep).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z)).slice(0, 6).map(p => p.personName),
       creator: { here: store.creator.known, told: store.creator.told.slice(-8) }, project: teamState(),
-      me: person(me, asked), partner: partner ? person(partner, asked) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP, canFound: canFound()
+      me: person(me, asked), partner: partner ? person(partner, asked) : undefined, history: mind(me.personName).hist, canBuild: designed < CAP && !guest(me), canFound: canFound()
     };
   }
   const canFound = () => (window._autoPlanetCities || []).length < Math.min(16, Math.floor((people().length - 51) / 10)); // the bigger Vyoma is enough for 51
@@ -675,11 +679,11 @@
     busy = true;
     try {
       const free = all.filter(p => !p.stayWithCreator && !p.asleep);
-      let kind = ROUND[turn % ROUND.length]; if (kind === 'plan' && canFound() && turn % ROUND.length === 8) kind = 'town'; if (kind === 'plan' && designed >= CAP) kind = 'day';
+      let kind = ROUND[turn % ROUND.length]; if (kind === 'plan' && canFound() && turn % ROUND.length === 8) kind = 'town'; if (kind === 'plan' && designed >= CAP) kind = 'day'; if (window.VyomaHoliday() && /^(?:plan|town|team)$/.test(kind)) kind = 'day';
       const daily = dailyDue(); if (daily) { kind = 'plan'; dailyTries++; }
       const plan = kind !== 'talk';
       if (free.length < 2) return;
-      const grown = free.filter(p => p.ageGroup !== 'baby'), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));
+      const grown = free.filter(p => p.ageGroup !== 'baby' && !(guest(p) && /^(?:plan|town)$/.test(kind))), trade = grown.filter(p => /builder|architect|planner|designer/i.test(p.task));
       const team = kind === 'team' && active(), crew = team ? grown.filter(p => team.tasks.some(t => t.who === p.personName) || team.by === p.personName) : [];
       const me = crew.length ? any(crew) : kind === 'day' ? any(fresh(grown, p => mind(p.personName).plan.some(s => !s.state))) : kind === 'reflect' ? grown.slice().sort((a, b) => dayOf(b.personName).today.length - dayOf(a.personName).today.length)[Math.floor(Math.random() * 3)]
         : any(!plan ? free : kind === 'plan' && trade.length && Math.random() < 0.6 ? trade : grown); // builders plan most of the buildings
@@ -826,7 +830,7 @@
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
-    buildBig, plots: (h) => { survey(false); let n = 0; for (let x = -82; x <= 82; x += 1.5) for (let z = -88; z <= 76; z += 1.5) if (isFree(x, z, h)) n++; return n; }, get status() { return status; }, get designed() { return designed; },
+    buildBig, hand, plots: (h) => { survey(false); let n = 0; for (let x = -106; x <= 106; x += 1.5) for (let z = -112; z <= 100; z += 1.5) if (isFree(x, z, h)) n++; return n; }, get status() { return status; }, get designed() { return designed; },
     start() {
       survey(true); restore(); raiseHomes();
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));

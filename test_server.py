@@ -673,5 +673,30 @@ class OwnStoryOnlyWhenAsked(unittest.TestCase):
             self.assertFalse(self.ask(q), q)
 
 
+class EachCityToItsOwnTest(unittest.TestCase):
+    """The people of Vyoma work in Vyoma, the AI models in Indraprastha; both may visit the other city."""
+
+    def test_only_the_own_city_is_work(self):
+        import citizen_mind as m
+        import citizen_self as s
+        ask = lambda n, q: s.answer(n, q, m.CITIZENS[n], m.LIVES[n][0], m.FAMILY, m.lives)
+        for name in m.CITIZENS:
+            model = m.is_model(name)
+            said = ask(name, "can you work in vyoma" if model else "can you work in indraprastha")
+            self.assertTrue(said.startswith("No, "), (name, said))
+            for q in ("who are you", "what is your job", "what do you do here", "tell me about yourself"):
+                said = ask(name, q) or ""
+                if model:
+                    self.assertNotIn("here in Vyoma", said, (name, q))
+
+    def test_ai_models_get_no_building_ground_in_vyoma(self):
+        import citizen_mind as m
+        self.assertTrue(all(m.is_model(n) for n in ("Mini", "Max", *m.FAMILY)))
+        self.assertFalse(m.is_model("Nikki"))
+        page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "mind.js"), encoding="utf-8").read()
+        self.assertIn("a.do === 'build' && !guest(who)", page)
+        self.assertIn("who = hand(who);", page)
+
+
 if __name__ == "__main__":
     unittest.main()

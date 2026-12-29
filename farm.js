@@ -138,7 +138,10 @@
     { x: [-54.5, -41.1], z: [21, 33], by: [1, 2], list: only(GRAIN, 'Wheat', 'Maize'), name: 'the big wheat field', big: 1 },
     { x: [-54.5, -41.1], z: [-44.9, -33], by: [1, 2], list: [...only(GRAIN, 'Rice'), ...only(PULSE, 'Sunflower')], name: 'the rice and sunflower field', big: 1 },
     { x: [-23.5, -3.6], z: [51.9, 57.3], by: [2, 1], list: [...only(GRAIN, 'Wheat'), ...only(PULSE, 'Mustard')], name: 'the golden fields by the south gate', big: 1 },
-    { x: [3.6, 23.5], z: [51.9, 57.3], by: [2, 1], list: [...only(PULSE, 'Sugarcane'), ...only(GRAIN, 'Wheat')], name: 'the golden fields by the south gate', big: 1 }
+    { x: [3.6, 23.5], z: [51.9, 57.3], by: [2, 1], list: [...only(PULSE, 'Sugarcane'), ...only(GRAIN, 'Wheat')], name: 'the golden fields by the south gate', big: 1 },
+    // the new inner fields, on the land the city gained when its wall moved outwards
+    ...[[-54.6, -41.4, 'Maize', 'Cotton'], [-38.6, -27.4, 'Rice', 'Rice'], [-24.6, -13.9, 'Wheat', 'Sunflower'], [13.9, 24.6, 'Mustard', 'Barley'], [27.4, 38.6, 'Rice', 'Sugarcane'], [41.4, 54.6, 'Sunflower', 'Sorghum']].map(([a, b, p, q]) => ({ x: [a, b], z: [67.7, 80.7], by: [1, 2], list: [...only([...GRAIN, ...PULSE], p), ...only([...GRAIN, ...PULSE], q)], name: 'the new southern fields', big: 1 })),
+    ...[[7.8, 18.7, 'Rice', 'Mustard'], [21.3, 32.7, 'Pearl Millet', 'Rice'], [-30.8, -19.8, 'Sunflower', 'Wheat'], [-44.7, -33.3, 'Rice', 'Sugarcane']].map(([a, b, p, q]) => ({ x: [-88.4, -73.7], z: [a, b], by: [2, 1], list: [...only([...GRAIN, ...PULSE], p), ...only([...GRAIN, ...PULSE], q)], name: 'the new western fields', big: 1 }))
   ];
   const YARD = { x: [-11.5, 11.5], z: [34.9, 49.2] }; // farmhouses, barn and windmill, either side of the road to the south gate
   const inField = (x, z, m = 0) => LAND.some(f => x > f.x[0] - m && x < f.x[1] + m && z > f.z[0] - m && z < f.z[1] + m);

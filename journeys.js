@@ -11,8 +11,8 @@ window.VyomaTrips = (() => {
 
   // ---------------------------------------------------------------- the road
   // The gentlest line over the western mountains (a real pass between two peaks), as points from east to west
-  const WEST = -79, END = -268, HALF = 1.8, EDGE = 2.4, SIDE = 3.1;
-  const BENDS = [[-55, -6], [-72, -6], [-84, -6], [-95, -7], [-104, -8.8], [-113, -9.4], [-122, -8.3], [-131, -8], [-140, -8.2], [-149, -9.2], [-158, -10], [-167, -11.9], [-176, -13.4], [-185, -13], [-203, -11], [-221, -11], [-239, -9.7], [-257, -7.4], [-268, -6], [-280, -5]];
+  const WEST = -103, END = -268, HALF = 1.8, EDGE = 2.4, SIDE = 3.1;
+  const BENDS = [[-55, -6], [-72, -6], [-84, -6], [-95, -7], [-104, -8.8], [-113, -9.4], [-122, -8.3], [-131, -8], [-140, -8.2], [-149, -9.2], [-158, -10], [-167, -11.9], [-176, -13.4], [-185, -13], [-203, -11], [-221, -11], [-239, -9.7], [-257, -7.4], [-268, -6], [-280, -5]].map(([x, z], i) => { if (i < 2) return [[-60, -6], [-96, -6]][i]; const r = Math.hypot(x, z + 6), k = window.VyomaSize.now(r) / r; return [x * k, (z + 6) * k - 6]; });
   const zTable = Array.from({ length: WEST - END + 3 }, (_, i) => {
     const x = WEST + 1 - i; let k = 1; while (k < BENDS.length - 3 && x < BENDS[k + 1][0]) k++;
     const [a, b, c, d] = [BENDS[k - 1], BENDS[k], BENDS[k + 1], BENDS[k + 2]], w = c[0] - b[0], t = clamp((x - b[0]) / w, 0, 1);
@@ -84,12 +84,12 @@ window.VyomaTrips = (() => {
 
   // ---------------------------------------------------------------- finding the way on foot
   // A* on half-metre squares round every building; a doorway is open only from the front
-  const S = 0.5, W = 348, OX = -87, OZ = -93; let grid = null, gridFor = -1;
+  const S = 0.5, W = 444, OX = -111, OZ = -117; let grid = null, gridFor = -1;
   function walls() {
     const list = window._cityBuildingFootprints || [];
     if (grid && gridFor === list.length) return grid;
     grid = new Uint8Array(W * W); gridFor = list.length;
-    const near = [0, 12.5, 26, 40, 56, 72], road = (d) => near.some((r, i) => Math.abs(Math.abs(d) - r) < (i ? 1.3 : 2.5));
+    const near = [0, 12.5, 26, 40, 56, 72, 90], road = (d) => near.some((r, i) => Math.abs(Math.abs(d) - r) < (i ? 1.3 : 2.5));
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) grid[j * W + i] = road(OX + i * S) || road(OZ + j * S + 6) ? 10 : window.VyomaGrowth.slow(OX + i * S, OZ + j * S) ? 34 : 17; // round the crops, not over them
     for (const b of list) for (let j = Math.max(0, Math.floor((b.z - b.r - 1 - OZ) / S)); j <= Math.min(W - 1, (b.z + b.r + 1 - OZ) / S); j++) for (let i = Math.max(0, Math.floor((b.x - b.r - 1 - OX) / S)); i <= Math.min(W - 1, (b.x + b.r + 1 - OX) / S); i++) {
       const dx = OX + i * S - b.x, dz = OZ + j * S - b.z;
@@ -129,7 +129,7 @@ window.VyomaTrips = (() => {
 
   // everyday walks: the next point on a path round the buildings and in by the front door, or null
   function walkTo(o, x, z) {
-    if (Math.hypot(o.x, o.z + 6) > 86 || Math.hypot(x, z + 6) > 86) { o.walk = null; return null; }
+    if (Math.hypot(o.x, o.z + 6) > 110 || Math.hypot(x, z + 6) > 110) { o.walk = null; return null; }
     let w = o.walk;
     if (!w || Math.abs(w.x - x) + Math.abs(w.z - z) > 0.6 || year - w.at > 2 || Math.hypot(o.x - w.ox, o.z - w.oz) > 0.5) { // a new place to go, or moved by something else
       const way = Math.hypot(x - o.x, z - o.z) < 1.2 ? [] : route(o.x, o.z, x, z); if (!way) { o.walk = null; return null; }
@@ -155,7 +155,7 @@ window.VyomaTrips = (() => {
       if (d < speed) break;
       if (o.inVehicle && window.VyomaWall.queue(o)) { yield; continue; }
       o.x += dx / d * speed; o.z += dz / d * speed; o.worldMesh.rotation.y = Math.atan2(dx, dz);
-      o.carTilt = o.inVehicle && Math.hypot(o.x, o.z + 6) > 85.4 ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
+      o.carTilt = o.inVehicle && Math.hypot(o.x, o.z + 6) > 109.4 ? Math.atan((ground(o.x + dir * 0.6, o.z) - ground(o.x - dir * 0.6, o.z)) / 1.2) : 0;
       yield;
     }
     o.carTilt = 0;
@@ -164,8 +164,12 @@ window.VyomaTrips = (() => {
   const late = (t) => t.leave || performance.now() > t.until;
 
   // ---------------------------------------------------------------- a day at the beach
-  const FUN = { shore: 'Walking along the shore', sit: 'Sitting by the sea', play: 'Playing on the beach', chat: 'Chatting by the sea', watch: 'Watching the sea' };
+  const FUN = { shore: 'Walking along the shore', sit: 'Sitting by the sea', rest: 'Resting on a beach mat', play: 'Playing on the beach', chat: 'Chatting by the sea', watch: 'Watching the sea' };
   const TURN = 22000; // how long one thing lasts before the next
+  function lie(o, m) { // on their back on the mat, the head under the parasol
+    o.sitting = false; o.lying = true; o.x = m.x - .68; o.z = m.z; o.tripY = groundY(m.x - .25, m.z) + .115; o.worldMesh.rotation.order = 'YXZ'; o.worldMesh.rotation.set(-Math.PI / 2, -Math.PI / 2, 0);
+  }
+  function stand(o) { if (!o.lying) return; o.lying = false; o.tripY = null; o.worldMesh.rotation.set(0, -Math.PI / 2, 0); o.worldMesh.rotation.order = 'XYZ'; }
   function* beach(o, t) {
     const { ride, party } = t, i = party.who.indexOf(o), side = i % 2 ? 1 : -1;
     if (o.x > WEST) {
@@ -174,7 +178,7 @@ window.VyomaTrips = (() => {
       yield* follow(o, way || [[gx, -6 - PATH]]);
     }
     if (t.leave) return;
-    o.inVehicle = ride; say(o, ride ? 'Driving the beach road' : 'Walking the beach road');
+    o.inVehicle = ride; say(o, ride ? 'Riding the beach road to the sea' : 'Walking the beach road');
     yield* travel(o, -1, ride ? -LANE : -PATH, ride ? DRIVE : WALK, END + 4 + i * 2.2 * (ride ? 1 : 0));
     if (t.leave) { yield* goHome(o, ride); return; }
     if (ride) { o.inVehicle = false; const k = bays.findIndex(b => !b), b = k < 0 ? 8 : k; bays[b] = o; o.parked = { x: END + 6 + (b % 4) * 2.4, z: zAt(END + 8) + (b < 4 ? -4.4 : 4.4), ry: b < 4 ? Math.PI : 0 }; }
@@ -183,15 +187,15 @@ window.VyomaTrips = (() => {
     try {
       while (!late(t)) {
         const k = Math.floor((performance.now() - party.start) / TURN), here = party.who.filter(p => p.trip && p.trip.there), pair = here.length > 1 && i < 2;
-        let what = party.plan[k % party.plan.length]; if (what === 'chat' && !pair) what = 'watch';
+        let what = party.plan[k % party.plan.length]; if (what === 'chat' && !pair) what = 'watch'; if (what === 'watch' && k % 2) what = 'rest';
         const z0 = party.z + Math.sin(k * 2.4) * 9, same = () => !late(t) && Math.floor((performance.now() - party.start) / TURN) === k;
         say(o, FUN[what]);
         if (what === 'shore') { for (let d = side; same(); d = -d) { const x = -280.6 - i * 0.5; yield* until(follow(o, [[x, z0 + d * 5]], WALK * 0.75), same); } }
-        else if (what === 'sit') {
+        else if (what === 'sit' || what === 'rest') {
           seat = seat || SPOTS.filter(s => !s.by).sort((a, b) => Math.abs(a.z - party.z) - Math.abs(b.z - party.z))[0] || null;
-          if (seat) { seat.by = o; yield* until(follow(o, [[seat.x + 0.9, seat.z], [seat.x, seat.z]]), same); o.worldMesh.rotation.y = -Math.PI / 2; o.sitting = true; }
-          while (!late(t) && party.plan[Math.floor((performance.now() - party.start) / TURN) % party.plan.length] === 'sit') yield; // no need to get up in between
-          o.sitting = false;
+          if (seat) { seat.by = o; yield* until(follow(o, [[seat.x + 0.9, seat.z], [seat.x, seat.z]]), same); if (what === 'rest' && !late(t)) lie(o, seat); else { o.worldMesh.rotation.y = -Math.PI / 2; o.sitting = true; } }
+          while (!late(t) && party.plan[Math.floor((performance.now() - party.start) / TURN) % party.plan.length] === (what === 'rest' ? party.plan[k % party.plan.length] : 'sit') && (what !== 'rest' || same())) yield; // no need to get up in between
+          o.sitting = false; stand(o);
         } else {
           const gap = what === 'play' ? 1.5 : 0.42, x = what === 'play' ? -277.5 : -281.4;
           if (what === 'play' && !pair) { for (let d = 1; same(); d = -d) yield* until(follow(o, [[-279 + d * 1.8, z0 + d * 1.4]], WALK * 1.35), same); continue; }
@@ -205,7 +209,7 @@ window.VyomaTrips = (() => {
           if (party.ball) party.ball.visible = false;
         }
       }
-    } finally { if (seat) seat.by = null; o.sitting = false; if (party.ball) party.ball.visible = false; }
+    } finally { stand(o); if (seat) seat.by = null; o.sitting = false; if (party.ball) party.ball.visible = false; }
     t.there = false; say(o, 'Heading home from the beach');
     const p = o.parked; if (p) yield* follow(o, [[p.x, p.z]]);
     yield* goHome(o, !!p);
@@ -215,7 +219,7 @@ window.VyomaTrips = (() => {
   function* goHome(o, ride) { // back along the road from wherever they are
     if (ride) freeBay(o);
     const x = clamp(o.x, END + 2, WEST), off = ride ? LANE : PATH; yield* follow(o, [point(x, off)], ride ? DRIVE : WALK);
-    o.inVehicle = ride; say(o, ride ? 'Driving home from the beach' : 'Walking home from the beach');
+    o.inVehicle = ride; say(o, ride ? 'Riding home from the beach' : 'Walking home from the beach');
     yield* travel(o, 1, off, ride ? DRIVE : WALK, ride ? -14 : WEST + 1);
     o.inVehicle = false;
     if (ride) yield* follow(o, [[o.x, -6 + PATH]]);
@@ -273,7 +277,7 @@ window.VyomaTrips = (() => {
   }
 
   // ---------------------------------------------------------------- starting, running, ending
-  const canReach = (x, z) => { if (x > 96) return false; const g = walls(), k = Math.round((z - OZ) / S) * W + Math.round((x - OX) / S); return !!g[k]; };
+  const canReach = (x, z) => { if (x > 120) return false; const g = walls(), k = Math.round((z - OZ) / S) * W + Math.round((x - OX) / S); return !!g[k]; };
   const doorOf = (b) => { const foot = (window._cityBuildingFootprints || []).find(q => Math.hypot(q.x - b.x, q.z - b.z) < 0.3); return b.z + (foot && foot.d ? foot.d / 2 + 0.6 : foot ? foot.r + 0.5 : b.half * 1.4 + 0.5); };
   const alive = () => organisms.filter(o => o.stage >= 4);
   const count = (kind) => alive().filter(o => o.trip && o.trip.kind === kind).length;
@@ -301,7 +305,7 @@ window.VyomaTrips = (() => {
       if (!adult) return false; who = [...who.slice(0, 2), adult];
     }
     if (count('beach') + who.length > AT_BEACH || alive().filter(o => !o.trip || o.trip.kind !== 'beach').length - who.length < 8) return false;
-    const rest = ['shore', 'sit', 'watch', 'play', 'chat'].filter(d => d !== doing).sort(() => Math.random() - 0.5);
+    const rest = ['shore', 'rest', 'sit', 'watch', 'play', 'chat'].filter(d => d !== doing).sort(() => Math.random() - 0.5);
     const party = { who, z: -6 + (Math.random() - 0.5) * 24, plan: FUN[doing] ? [doing, rest[0], rest[1], doing] : rest, start: 0, ball: null };
     const ride = by ? by === 'ride' : Math.random() < 0.6;
     who.forEach((o, i) => begin(o, { kind: 'beach', ride, party, why: why || '', stay: clamp(stay || 90000 + Math.random() * 90000, 30000, 300000), over: i ? null : over }, beach));

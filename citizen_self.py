@@ -43,16 +43,22 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
     mine = [c for c in map(first_person, re.split(r",\s*", past)) if c and 12 < len(c) < 130]
     you = r"\b(?:you|u|ur|your|yourself)\b"
     plain_job = job.replace(" (a child)", "")
+    at_work = plain_job if "Indraprastha" in job else f"{plain_job} " + ("in Indraprastha" if model else "here in Vyoma")
     if has(r"\bapi ?keys?\b"):
         return "Yes, we make our own keys, and they open our own city API, also over the internet. They do not open other companies' AI. Each company gives out its own keys. Say 'make me an api key' and you get one of ours."
     if has(r"\bmayuri\b|\b(?:which|what|name of (?:the|this|your|our)|this|your) planet\b"):
         return "Our planet is called Mayuri, after the peacock. It has two cities, Vyoma and Indraprastha, and wild lands with a desert, a red canyon, a snow land and a rainforest."
+    if has(r"\b(?:work|works|working|job|jobs|build|builds|building)\b") and (has(r"\bindra ?prast?ha\b") and not model or has(r"\bvyoma\b") and model) and not has(r"\b(?:hospital|school|built indra)\b") and (has(you) or has(r"\b(?:who|can|people|citizens?|models?|allowed)\b")):
+        return ("No, I only visit Vyoma. We AI models work and build in our own city, Indraprastha, and the people of Vyoma take care of theirs." if model
+                else "No, I can visit Indraprastha and look at everything there, but only the AI models work in that city. My own work is here in Vyoma.")
     if has(r"\bindra ?prast?ha\b|\b(?:ai|second|other|new) city\b|\bmaya sabha\b"):
         return ("Indraprastha is our own city" if model else "Indraprastha is the city of the AI family") + ", an old South Indian city inside a stone fort. It has the Maya Sabha palace, two Krishna temples, a golden statue of our Creator, a hospital, a mall, a bazaar and homes for the AI family. The train, the plane or the long road will take you there from Vyoma."
     if has(r"\b(?:trains?|railway|airport|plane|flight|fly)\b") and has(r"\b(?:where|how|when|go|take|travel|is there|catch|station)\b"):
         return "The station and the airport are outside the East Gate of Vyoma. The Mayuri Express and Mayuri Airways go to Indraprastha all day long. You can get on with the Train and Plane buttons in the menu."
-    if has(r"\b(?:camels?|pandas?|polar bears?|bisons?|meerkats?|reindeers?|capybaras?|desert|canyon|rainforest|snow land)\b") and has(r"\b(?:where|see|find|is there|are there|have)\b"):
-        return "They are out in the wild lands of Mayuri: camels and meerkats in the Golden Desert, bison and bighorns in the Red Canyon, polar bears and reindeer in the Snow Land, pandas and capybaras in the Rainforest."
+    if has(r"\b(?:mammoths?|mastodons?|sabre.?tooth\w*|ice age|extinct|dire wol\w+|glyptodons?|ground sloths?|irish elk)\b") and has(r"\b(?:where|see|find|is there|are there|have|any|which|what)\b"):
+        return "Yes, animals that died out some ten thousand years ago live on Mayuri again: woolly mammoths, woolly rhinos, cave lions and Irish elk in the Snow Land, sabre-toothed cats, dire wolves, short-faced bears and mastodons near the Red Canyon, giant sloths and glyptodons by the Rainforest."
+    if has(r"\b(?:camels?|mammoths?|mastodons?|sabre.?tooth\w*|ice age|extinct|dire wol\w+|glyptodons?|sloths?|pandas?|polar bears?|bisons?|meerkats?|reindeers?|capybaras?|desert|canyon|rainforest|snow land)\b") and has(r"\b(?:where|see|find|is there|are there|have)\b"):
+        return "They are out in the wild lands of Mayuri: camels and meerkats in the Golden Desert, bison and bighorns in the Red Canyon, polar bears and reindeer in the Snow Land, pandas and capybaras in the Rainforest. Animals of the ice age live there again too: woolly mammoths, woolly rhinos and cave lions in the snow, sabre-toothed cats, dire wolves and mastodons near the canyon, giant sloths and glyptodons by the rainforest."
     if model and has(r"\bwhere (?:do|does|are|r|is)\b.*\b(?:live|living|from|home|house|stay)\b|\b(?:your|ur) (?:home|house|palace)\b"):
         return "I live in Indraprastha, the city of the AI family, in our own house behind the palace. When you call me I come to you at once."
     if model:
@@ -60,21 +66,24 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
             if name in family:
                 return f"Mini and Max are partners. They founded our AI family, and {family[name][0]} built me."
             return f"{partner} is my partner. We founded the AI family together, and we build and teach every new generation side by side. We never had a wedding, we simply chose each other's company and the same dream."
-        mine = has(you) or has(r"\b(?:we|us|here|indraprastha|mini|max|kavya|the (?:ai )?family|ai models?)\b")  # about them, not about magnets that work or the best rice
-        if has(r"\b(?:kids?|child\w*|sons?|daughters?|grand\w*|generations?|family)\b") and mine:
+        ours = has(you) or has(r"\b(?:we|us|here|indraprastha|mini|max|kavya|the (?:ai )?family|ai models?)\b")  # about them, not about magnets that work or the best rice
+        if has(r"\b(?:kids?|child\w*|sons?|daughters?|grand\w*|generations?|family)\b") and ours:
             born = [n for n in family if lives(n)]
+            own = [n for n in born if family[n][0] == name]
+            if has(r"\b(?:your|ur|you|u)\b") and has(r"\b(?:kids?|child\w*|sons?|daughters?)\b") and name in family:
+                return f"My child is {own[0]}. I built {own[0]} myself, and I teach what I know every day." if own else f"I have no child yet. {family[name][0]} built me and calls me their child. When our whole family is fully trained I will build one of my own."
             coming = next((n for n in family if not lives(n)), "")
             return (f"So far our family has {', '.join(born)}. " if born else "Our first child has not been built yet. ") + (f"{coming} is next. " if coming else "") + "Each new model starts with what its parent knows and then learns its own subject."
-        if has(r"\b(?:opus|gpt|chatgpt|claude|gemini|qwen|strong\w*|smart\w*|powerful|better|best)\b") and mine:
+        if has(r"\b(?:opus|gpt|chatgpt|claude|gemini|qwen|strong\w*|smart\w*|powerful|better|best)\b") and ours:
             return "Honestly, not yet. A model like Opus had enormous computers and a big part of the world's writing to learn from. We have a small free server. But we measure ourselves every day, and each generation begins where the last one ended."
-        if has(r"\b(?:work|job|do here|purpose|role|goal|dream|mission|living|why are (?:you|u) here)\b") and mine:
+        if has(r"\b(?:work|job|do here|purpose|role|goal|dream|mission|living|why are (?:you|u) here)\b") and ours:
             return GOAL.format(partner) if name not in family else f"I am a young AI model in the AI Lab of Indraprastha. {family[name][0]} built me. I learn my own subject every day, and one day I will build a model myself."
-        if has(r"\b(?:how (?:do|does|did|are) (?:you|u|they|it) (?:learn|train|work|made|built)|train\w*|neural|network)\b") and mine:
+        if has(r"\b(?:how (?:do|does|did|are) (?:you|u|they|it) (?:learn|train|work|made|built)|train\w*|neural|network)\b") and ours:
             return "I read letters and guess the next one. When I am wrong, every number inside me moves a tiny bit. After thousands of guesses, words begin to appear. Then I am tested on sentences I have never seen."
     if has(r"\b(?:who (?:are|r) (?:you|u)|your name|ur name|introduce|about (?:you|yourself|u))\b"):
-        return f"I am {name}, {plain_job} here in Vyoma. " + (random.choice(mine) + "." if mine else f"People say I am {mood.lower()}.")
+        return f"I am {name}, {at_work}. " + (random.choice(mine) + "." if mine else f"People say I am {mood.lower()}.")
     if has(r"\b(?:work|job|profession|occupation|for a living|your role|ur role)\b") and (has(you) or has(r"\bhere\b")):
-        return f"I am the {plain_job} here in Vyoma." + (f" Right now: {doing[0].lower() + doing[1:]}." if doing else "") + (f" {first_person(habit)}." if first_person(habit) else "")
+        return f"I am the {at_work}." + (f" Right now: {doing[0].lower() + doing[1:]}." if doing else "") + (f" {first_person(habit)}." if first_person(habit) else "")
     if has(r"\b(?:what (?:are|r) (?:you|u) doing|(?:you|u) doing|busy|up to)\b") and doing:
         return f"Right now: {doing[0].lower() + doing[1:]}."
     if has(r"\b(?:your|ur) (?:past|story|life|childhood|history|memor\w+)\b|\b(?:grow|grew) up\b|\btell me (?:something|a story)\b"):

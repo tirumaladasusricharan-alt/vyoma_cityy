@@ -5,32 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vyoma City 3D: Citizens, Families &amp; Simulation</title>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="animals.js?v=4"></script>
+  <script>
+    // How far Vyoma has grown: the wall moved 24 m outwards, the mountains 40 m. now(r): where something that used to stand r metres from the middle is today; was(r): the way back.
+    window.VyomaRide = (o) => ({ bike: ['motorbike', 'Riding the motorbike'], cycle: ['bicycle', 'Cycling'] }[o.rideKind] || ['car', 'Driving the car']);
+    window.VyomaBeachDay = () => { const h = new Date().getHours(); return h >= 6 && h < 18; };
+    window.VyomaHoliday = () => new Date().getDay() === 0; // every Sunday nobody works, in both cities
+    window.VyomaSize = (() => { const OLD = [0, 60, 84, 101, 138, 166, 268], NEW = [0, 60, 108, 125, 176, 206, 268], map = (A, B) => (r) => { if (r >= 268) return r; let i = 1; while (r > A[i]) i++; return B[i - 1] + (r - A[i - 1]) * (B[i] - B[i - 1]) / (A[i] - A[i - 1]); }; return { D: 24, now: map(OLD, NEW), was: map(NEW, OLD) }; })();
+  </script>
+  <script src="animals.js?v=5"></script>
   <script src="facades.js?v=4"></script>
   <script src="statue.js?v=2"></script>
-  <script src="wild.js?v=4"></script>
-  <script src="journeys.js?v=10"></script>
-  <script src="work.js?v=2"></script>
+  <script src="wild.js?v=5"></script>
+  <script src="journeys.js?v=11"></script>
+  <script src="work.js?v=3"></script>
   <script src="sea.js?v=2"></script>
-  <script src="wall.js?v=9"></script>
+  <script src="wall.js?v=10"></script>
   <script src="temple.js?v=2"></script>
-  <script src="homes.js?v=5"></script>
-  <script src="farm.js?v=2"></script>
+  <script src="homes.js?v=6"></script>
+  <script src="farm.js?v=3"></script>
   <script src="growth.js?v=4"></script>
-  <script src="people.js?v=5"></script>
-  <script src="graphics.js?v=25"></script>
+  <script src="people.js?v=6"></script>
+  <script src="graphics.js?v=26"></script>
   <script src="rooms.js?v=7"></script>
-  <script src="brain.js?v=3"></script>
+  <script src="brain.js?v=4"></script>
   <script src="heart.js?v=2"></script>
   <script src="code.js?v=1"></script>
-  <script src="family.js?v=4"></script>
+  <script src="family.js?v=5"></script>
   <script src="lm.js?v=4"></script>
   <script src="song.js?v=2"></script>
   <script src="api.js?v=2"></script>
-  <script src="indraprastha.js?v=3"></script>
-  <script src="nagara.js?v=1"></script>
-  <script src="mayuri.js?v=5"></script>
-  <script src="mind.js?v=37"></script>
+  <script src="indraprastha.js?v=4"></script>
+  <script src="nagara.js?v=2"></script>
+  <script src="mayuri.js?v=6"></script>
+  <script src="mind.js?v=38"></script>
   <style>
     :root {
       --bg: #050811;
@@ -318,6 +325,7 @@
         <button onclick="inspectCityBuild()">🏙️ City Builds</button>
         <button onclick="inspectPlanetBuild()">🌍 Planet Cities</button>
         <button onclick="VyomaWall.visit()">🏰 City Gate</button>
+        <button onclick="VyomaMayuri.go('airV')">🦅 Aerial View</button>
         <button id="btnGates" onclick="VyomaWall.toggle()">🔓 Open the gates</button>
       </div>
       <select id="enterBuild" aria-label="Go inside a building made by citizens" onpointerdown="listCitizenBuildings()" onfocus="listCitizenBuildings()" onchange="enterCitizenBuilding(this.value); this.value='';" style="width:100%;margin-top:6px;padding:8px;border-radius:8px;background:#0f172a;color:#e2e8f0;border:1px solid #334155;font-size:13px;">
@@ -350,6 +358,7 @@
       <div class="btn-row" style="margin-bottom:4px;">
         <button onclick="VyomaMayuri.visit('nagara')">🏙️ Skyscrapers</button>
         <button onclick="VyomaMayuri.visit('meru')">🛗 Meru Tower Lift</button>
+        <button onclick="VyomaMayuri.go('peak')">⛰️ Mountain View</button>
       </div>
       <div class="btn-row">
         <button onclick="VyomaMayuri.visit('works')">🏗️ New Buildings</button>
@@ -616,12 +625,16 @@
     const sPos = surfGeo.attributes.position;
     const sCols = [];
     const _outerPonds = [
-      { x: 188, z: -6, r: 14.5 },
-      { x: -192, z: 105, r: 14.0 },
-      { x: 28, z: -192, r: 14.5 },
-      { x: -18, z: 188, r: 14.0 }
+      { x: 219, z: -6, r: 14.5 },
+      { x: -205, z: 112, r: 14.0 },
+      { x: 32, z: -218, r: 14.5 },
+      { x: -20, z: 220, r: 14.0 }
     ];
-    function localHeight(x, z) {
+    function localHeight(x, z) { // the old landscape, stretched outwards round the bigger city
+      const r = Math.hypot(x, z + 6); if (r < 116) return 0.06; if (r >= 268) return oldHeight(x, z, x, z);
+      const k = window.VyomaSize.was(r) / r; return oldHeight(x * k, (z + 6) * k - 6, x, z);
+    }
+    function oldHeight(x, z, px, pz) { // px, pz: where it is today
       const base = Math.sin(x * 0.18) * Math.cos(z * 0.18) * 1.6 + Math.sin(x * 0.45 + z * 0.35) * 0.45;
       const distCity = Math.hypot(x, z + 6);
       if (distCity < 98.0) return Math.max(0.06, (0.85 + base * 0.25) * Math.max(0, (distCity - 92) / 6.0));
@@ -630,7 +643,7 @@
         const plainBlend = Math.max(0, 1.0 - (distCity - 162.0) / 14.0);
         let hPlain = 0.65 + (base * 0.25) + plainBlend * 6.0;
         for (let pi = 0; pi < _outerPonds.length; pi++) {
-          const p = _outerPonds[pi], dp = Math.hypot(x - p.x, z - p.z);
+          const p = _outerPonds[pi], dp = Math.hypot(px - p.x, pz - p.z);
           if (dp < p.r + 3.0) {
             const t = Math.max(0, 1.0 - dp / (p.r + 3.0));
             hPlain = hPlain * (1.0 - t) - t * 1.35;
@@ -655,7 +668,7 @@
       const h = window.VyomaMayuri.land(sx, sz, localHeight(sx, sz)); // the new lands of planet Mayuri
       sPos.setY(i, h);
       const distC = Math.hypot(sx, sz + 6);
-      const colHex = (h < -0.15 || (sx < -260.0 && h < 0.72)) ? 0xe6c98a : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 166 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
+      const colHex = (h < -0.15 || (sx < -260.0 && h < 0.72)) ? 0xe6c98a : (h > 8.5 ? 0xf1f5f9 : (h > 4.6 ? 0x64748b : (distC > 206 ? 0x4d7c0f : (h > 2.0 ? 0x1e5631 : 0x2d7a3e))));
       const c = new THREE.Color(colHex);
       sCols.push(c.r, c.g, c.b);
     }
@@ -688,7 +701,7 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 160x160 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      return Math.hypot(x, z + 6) < 86.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
+      return Math.hypot(x, z + 6) < 110.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
     }
     function lawnY(x, z) { // the visible ground itself, which already rises a little before the city ends
       const gx = Math.max(0, Math.min(159, Math.floor((x + 750) / 9.375)));
@@ -768,16 +781,16 @@
         tries++;
         let fx, fz;
         if (placed % 4 === 0) {
-          const ang = Math.random() * 6.28, rad = 103 + Math.random() * 33;
+          const ang = Math.random() * 6.28, rad = 127 + Math.random() * 46;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         } else if (placed % 3 !== 0) {
           // Dense 100km Western Forest belt (-166..-280) leading right up to the Western Ocean!
-          fx = -166.0 - Math.random() * 114.0;
+          fx = -200.0 - Math.random() * 80.0;
           fz = -240.0 + Math.random() * 480.0;
         } else {
           // Outer Plains Groves beyond the mountains
           const ang = Math.PI * (0.45 + Math.random() * 1.1);
-          const rad = 170 + Math.random() * 180;
+          const rad = 210 + Math.random() * 210;
           fx = Math.cos(ang) * rad; fz = -6 + Math.sin(ang) * rad;
         }
         const fy = groundY(fx, fz);
@@ -805,9 +818,9 @@
     });
     const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
     const iceMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.32, metalness: 0.15 });
-    for (let m = 0; m < 28; m++) {
-      const ang = (m / 28) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const rad = 141 + Math.random() * 14;
+    for (let m = 0; m < 36; m++) {
+      const ang = (m / 36) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+      const rad = 180 + Math.random() * 15;
       const mx = Math.cos(ang) * rad, mh = 12 + Math.random() * 14, mr = 7 + Math.random() * 5;
       let mz = -6 + Math.sin(ang) * rad;
       const roadZ = window.VyomaTrips.zAt(mx), pass = mr * 1.16 + 5.5; // the beach road runs through the pass between two peaks
@@ -829,9 +842,9 @@
 
     // Surface & seafloor rocks (strictly outside Vyoma City roads & buildings)
     const matRock = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92, flatShading: true });
-    for (let i = 0; i < 60; i++) {
-      const rx = (Math.random() - 0.5) * 250, rz = (Math.random() - 0.5) * 250;
-      if (Math.hypot(rx, rz + 6) < 103.0 || window.VyomaTrips.onRoad(rx, rz) || window.VyomaMayuri.blocked(rx, rz, 4)) continue;
+    for (let i = 0; i < 90; i++) {
+      const rx = (Math.random() - 0.5) * 330, rz = (Math.random() - 0.5) * 330;
+      if (Math.hypot(rx, rz + 6) < 127.0 || window.VyomaTrips.onRoad(rx, rz) || window.VyomaMayuri.blocked(rx, rz, 4)) continue;
       const ry = localHeight(rx, rz);
       const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25 + Math.random() * 0.45, 0), matRock);
       rk.position.set(rx, ry + 0.12, rz);
@@ -918,19 +931,35 @@
     }
     syncVisakhapatnamWeather();
     setInterval(syncVisakhapatnamWeather, 300000);
-    const _rainCount = 700;
+    const _rainCount = innerWidth <= 768 ? 1500 : 4000;
     const _rainGeo = new THREE.BufferGeometry();
     const _rainPos = new Float32Array(_rainCount * 3);
     for (let i = 0; i < _rainCount; i++) {
-      _rainPos[i * 3] = (Math.random() - 0.5) * 70;
+      _rainPos[i * 3] = (Math.random() - 0.5) * 52;
       _rainPos[i * 3 + 1] = Math.random() * 24;
-      _rainPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
+      _rainPos[i * 3 + 2] = (Math.random() - 0.5) * 52;
     }
     _rainGeo.setAttribute('position', new THREE.BufferAttribute(_rainPos, 3));
     const globalRainPoints = new THREE.Points(_rainGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.22, transparent: true, opacity: 0.72, depthWrite: false }));
     globalRainPoints.frustumCulled = false;
     globalRainPoints.visible = false;
     localWorldGroup.add(globalRainPoints);
+    // No rain indoors: a small picture of all roofs, taken from above round the visitor, tells every drop where it has to stop
+    const rainRoof = { rt: null, cam: new THREE.OrthographicCamera(-38, 38, 38, -38, 1, 140), mat: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), at: null, u: { uRoof: { value: null }, uRoofAt: { value: new THREE.Vector3(1e6, 0, 0) } } };
+    globalRainPoints.material.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, rainRoof.u);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uRoof; uniform vec3 uRoofAt;').replace('#include <project_vertex>', `#include <project_vertex>
+        { vec3 rw = (modelMatrix * vec4(transformed, 1.0)).xyz; vec2 ruv = vec2(rw.x - uRoofAt.x, uRoofAt.z - rw.z) / 76.0 + 0.5;
+          if (ruv.x > 0.0 && ruv.x < 1.0 && ruv.y > 0.0 && ruv.y < 1.0) { vec4 rd = texture2D(uRoof, ruv); float roof = uRoofAt.y - 1.0 - 139.0 * dot(rd, vec4(1.0 / 16777216.0, 1.0 / 65536.0, 1.0 / 256.0, 1.0) * (255.0 / 256.0)); if (rw.y < roof) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); } }`).replace('#include <fog_vertex>', '#include <fog_vertex>');
+    };
+    function lookAtRoofs() { // again whenever the visitor has moved on a little, or every few seconds
+      const now = performance.now(), R = rainRoof; if (R.at && Math.hypot(R.at[0] - walkX, R.at[1] - walkZ) < 5 && now - R.at[2] < 9000) return; R.at = [walkX, walkZ, now];
+      if (!R.rt) { R.rt = new THREE.WebGLRenderTarget(384, 384, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); R.u.uRoof.value = R.rt.texture; R.cam.up.set(0, 0, -1); }
+      const top = camera.position.y + 100; R.cam.position.set(walkX, top, walkZ); R.cam.lookAt(walkX, 0, walkZ); R.cam.updateMatrixWorld(); R.u.uRoofAt.value.set(walkX, top, walkZ);
+      const hide = scene.children.filter((o) => { let inside = o.visible; if (inside) { let p = localWorldGroup; while (p && p !== o) p = p.parent; inside = !p; } return inside && !o.isLight; }); hide.forEach((o) => { o.visible = false; }); localWorldGroup.traverse((o) => { if (o.visible && (o.isPoints || o.isSprite || o.isLight || o.name === 'vyCrop' || o.name === 'vyCarpet' || o === surfWater || o === window._gCloudInst || (o.isMesh && o.material && o.material.transparent))) { hide.push(o); o.visible = false; } });
+      const old = [renderer.getRenderTarget(), renderer.shadowMap.autoUpdate, scene.background, scene.overrideMaterial, renderer.getClearAlpha(), renderer.getClearColor(new THREE.Color())]; renderer.shadowMap.autoUpdate = false; scene.background = null; scene.overrideMaterial = R.mat; renderer.setClearColor(0xffffff, 1);
+      renderer.setRenderTarget(R.rt); renderer.clear(); renderer.render(scene, R.cam); renderer.setRenderTarget(old[0]); renderer.shadowMap.autoUpdate = old[1]; scene.background = old[2]; scene.overrideMaterial = old[3]; renderer.setClearColor(old[5], old[4]); hide.forEach((o) => { o.visible = true; });
+    }
 
     // Permanent Snowfall over the Snow Mountain Ring (112m..162m) — always snowing on the peaks!
     const _mtnSnowCount = 900;
@@ -938,7 +967,7 @@
     const _mtnSnowPos = new Float32Array(_mtnSnowCount * 3);
     for (let i = 0; i < _mtnSnowCount; i++) {
       const ang = Math.random() * Math.PI * 2;
-      const rad = 112 + Math.random() * 50;
+      const rad = 148 + Math.random() * 56;
       _mtnSnowPos[i * 3] = Math.cos(ang) * rad;
       _mtnSnowPos[i * 3 + 1] = 3 + Math.random() * 25;
       _mtnSnowPos[i * 3 + 2] = -6 + Math.sin(ang) * rad;
@@ -1336,19 +1365,19 @@
       };
       // Expanded 4-Lane Boulevards, Dashed Lane Markings, Outer Ring Streets & Sidewalks
       const walkMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-      const w1 = new THREE.Mesh(new THREE.BoxGeometry(172.8, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
-      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 172.8), walkMat); w2.position.set(cx, 0.03, cz);
+      const w1 = new THREE.Mesh(new THREE.BoxGeometry(220.8, 0.04, 4.8), walkMat); w1.position.set(cx, 0.03, cz);
+      const w2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.04, 220.8), walkMat); w2.position.set(cx, 0.03, cz);
       const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
       const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
       const laneWhite = new THREE.MeshBasicMaterial({ color: 0xe2e8f0 });
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(170.8, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 170.8), roadMat); r2.position.set(cx, 0.05, cz);
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(218.8, 0.06, 3.6), roadMat); r1.position.set(cx, 0.05, cz);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.06, 218.8), roadMat); r2.position.set(cx, 0.05, cz);
       for (const off of [-0.09, 0.09]) {
-        const s1 = new THREE.Mesh(new THREE.BoxGeometry(170.8, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
-        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 170.8), stripeMat); s2.position.set(cx + off, 0.055, cz);
+        const s1 = new THREE.Mesh(new THREE.BoxGeometry(218.8, 0.07, 0.07), stripeMat); s1.position.set(cx, 0.055, cz + off);
+        const s2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 218.8), stripeMat); s2.position.set(cx + off, 0.055, cz);
         localLifeGroup.add(s1, s2);
       }
-      for (let d = -83.6; d <= 83.6; d += 2.2) {
+      for (let d = -107.8; d <= 107.8; d += 2.2) {
         if (Math.abs(d) < 2.2) continue;
         for (const lOff of [-0.9, 0.9]) {
           const d1 = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.07, 0.08), laneWhite); d1.position.set(cx + d, 0.056, cz + lOff);
@@ -1357,8 +1386,8 @@
         }
       }
       // Outer Ring Avenues (inner, mid & outer expanded grid)
-      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0, -56.0, 56.0, -72.0, 72.0]) {
-        const long = Math.abs(rOff) > 70 ? 81.8 : Math.abs(rOff) > 50 ? 113.8 : 145.8; // the outer streets close the grid just inside the wall
+      for (const rOff of [-12.5, 12.5, -26.0, 26.0, -40.0, 40.0, -56.0, 56.0, -72.0, 72.0, -90.0, 90.0]) {
+        const long = Math.abs(rOff) > 80 ? 113.8 : Math.abs(rOff) > 70 ? 145.8 : 181.8; // the outer streets close the grid just inside the wall
         const rx = new THREE.Mesh(new THREE.BoxGeometry(long, 0.055, 1.8), roadMat); rx.position.set(cx, 0.048, cz + rOff);
         const rz = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.055, long), roadMat); rz.position.set(cx + rOff, 0.048, cz);
         localLifeGroup.add(rx, rz);
@@ -2057,6 +2086,17 @@
     }
 
     function giveVehicle(o, i) {
+      const now = performance.now(), M = window.VyomaMayuri, all = o.vehicles = o.vehicles || {};
+      if (!o.rideKind || now - (o.rideUsed || 0) > 45000) { // a new trip, a new choice; everybody has a favourite
+        const fav = ['car', 'bike', 'cycle'][(i * 7 + (o.personName || '').length) % 3]; o.rideKind = o.ageGroup === 'baby' ? 'car' : o.ageGroup === 'child' ? 'cycle' : Math.random() < 0.5 ? fav : ['car', 'bike', 'cycle'][Math.floor(Math.random() * 3)];
+      }
+      o.rideUsed = now; let kind = o.rideKind;
+      if (kind !== 'car' && !all[kind]) { const m = M.rideMesh && M.rideMesh(kind, i); if (m) { const g = new THREE.Group(); g.userData.kind = kind; g.add(m); localLifeGroup.add(g); all[kind] = g; } else kind = 'car'; }
+      if (kind === 'car' && !all.car) { o.vehicleMesh = null; makeCar(o, i); all.car = o.vehicleMesh; all.car.userData.kind = 'car'; all.car.scale.setScalar(1.2); }
+      if (o.vehicleMesh !== all[kind]) { if (o.vehicleMesh) o.vehicleMesh.visible = false; o.vehicleMesh = all[kind]; }
+      for (const k in all) if (all[k] !== o.vehicleMesh) all[k].visible = false;
+    }
+    function makeCar(o, i) {
       if (!o.vehicleMesh) {
         const vg = new THREE.Group();
         const vCol = [0x0ea5e9, 0xf59e0b, 0x10b981, 0x6366f1, 0xec4899][i % 5];
@@ -2113,7 +2153,7 @@
       window._isGlobalRaining = isGlobalRaining;
       if (isGlobalRaining && (viewMode === 'surface' || viewMode === 'mountain')) {
         globalRainPoints.visible = true;
-        globalRainPoints.position.set(walkX, 0, walkZ);
+        globalRainPoints.position.set(walkX, Math.max(0, camera.position.y - 12), walkZ); lookAtRoofs();
         const rp = _rainGeo.attributes.position.array;
         for (let i = 1; i < rp.length; i += 3) {
           rp[i] -= 0.48;
@@ -2208,7 +2248,8 @@
             }
             const isDaytime = clockH >= 6.0 && clockH < 18.5;
             const spots = window.VyomaGrowth.spots(o);
-            let phase = window.VyomaWork.phase(i, clockH, isDaytime && !goIn);
+            let phase = window.VyomaWork.phase(i, clockH, isDaytime && !goIn), rest = false;
+            if (window.VyomaHoliday()) { rest = true; const b = window.VyomaRooms.bed(o.personName); wp = b ? [b.cx, b.cz + .4, 'Relaxing at home, it is Sunday'] : [5.2, -0.8, 'Enjoying the Sunday in Central Park']; }
             if (o.mindTrip) { // somewhere this citizen decided to go
               if (performance.now() > o.mindTrip.until) o.mindTrip = null;
               else { wp = [o.mindTrip.x, o.mindTrip.z, o.mindTrip.act]; phase = 0; }
@@ -2223,7 +2264,7 @@
             o.roamRoofY = null;
             o.inVehicle = false;
             const slot = window.VyomaWork.block(i), there = phase === 1 && o.visitSlot !== slot && spots.length ? spots[(i * 7 + slot) % spots.length] : null;
-            const post = phase === 0 && !o.mindTrip && !bed ? window.VyomaWork.station(o, wp) : phase === 1 && !o.mindTrip && !bed ? window.VyomaWork.treat(o, i) : null;
+            const post = rest ? null : phase === 0 && !o.mindTrip && !bed ? window.VyomaWork.station(o, wp) : phase === 1 && !o.mindTrip && !bed ? window.VyomaWork.treat(o, i) : null;
             o.visitSlot = slot;
             const lifted = there && (window._elevators || []).find(b => b.x === there.x && b.z === there.z);
             if (o.asleep || (phase !== 2 && window.VyomaTrips.backHome(o)) || (lifted && window.VyomaTrips.toBuilding(o, i % 2 ? 'rooftop' : '', { b: lifted })) || (post && window.VyomaWork.upstairs(o, i, clockH))) { /* good night, or off on a journey */ } else if (post) window.VyomaWork.step(o, post); else if (phase === 0 || (phase === 1 && spots.length > 0)) {
@@ -2257,20 +2298,20 @@
                 o.currentActivity = act;
               }
             } else if (phase === 2 && isDaytime) {
-              // Daytime-only exploration of inner fields (101..136m) and outer plains (170..263m) using comfortable vehicles
+              // Daytime-only exploration of inner fields (125..176m) and outer plains (212..324m) using comfortable vehicles
               giveVehicle(o, i);
               const fieldAng = (i * 2.39996 + slot * 0.9) % (Math.PI * 2);
-              const fieldRad = (i % 3 === 0) ? (175 + (i % 5) * 22) : (105 + (i % 6) * 5);
-              const [fx, fz] = window.VyomaWall.field(Math.cos(fieldAng) * fieldRad, -6 + Math.sin(fieldAng) * fieldRad);
+              const fieldRad = (i % 3 === 0) ? (212 + (i % 5) * 28) : (130 + (i % 6) * 9);
+              const [fx, fz] = window.VyomaWall.field(Math.max(-256, Math.cos(fieldAng) * fieldRad), -6 + Math.sin(fieldAng) * fieldRad);
               const fdx = fx - o.x, fdz = fz - o.z, fd = Math.hypot(fdx, fdz) || 1;
               o.inVehicle = true;
               if (window.VyomaWall.drive(o, fx, fz)) { // along the roads and out through a city gate
-                o.currentActivity = !o.inVehicle ? 'Walking to the car' : fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
+                o.currentActivity = !o.inVehicle ? `Walking to the ${window.VyomaRide(o)[0]}` : `${window.VyomaRide(o)[1]} ${fieldRad > 190 ? 'across the Outer Plains' : 'through the Inner Fields'}`;
               } else if (fd > 1.2) {
-                const inCity = Math.hypot(o.x, o.z + 6) < 90.4;
+                const inCity = Math.hypot(o.x, o.z + 6) < 114.4;
                 if (inCity) {
                   // Inside Vyoma City: stay strictly on paved boulevard & ring road grid (right-hand lane)
-                  const roadLines = [-72, -56, -40, -26, -12.5, 0, 12.5, 26, 40, 56, 72];
+                  const roadLines = [-90, -72, -56, -40, -26, -12.5, 0, 12.5, 26, 40, 56, 72, 90];
                   const nearX = roadLines.reduce((a, b) => Math.abs(b - o.x) < Math.abs(a - o.x) ? b : a, 0);
                   const nearZ = -6 + roadLines.reduce((a, b) => Math.abs((-6 + b) - o.z) < Math.abs((-6 + a) - o.z) ? b : a, 0);
                   const laneZ = nearZ + (fdx >= 0 ? 0.68 : -0.68);
@@ -2293,9 +2334,9 @@
                   o.z += (fdz / fd) * 0.16;
                   o.worldMesh.rotation.y = Math.atan2(fdx, fdz);
                 }
-                o.currentActivity = fieldRad > 150 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
+                o.currentActivity = fieldRad > 190 ? 'Driving Rover across Outer Plains' : 'Driving Cruiser through Inner Fields';
               } else {
-                o.currentActivity = fieldRad > 150 ? 'Parked & observing Outer Plains' : 'Parked in Inner Green Fields';
+                o.currentActivity = fieldRad > 190 ? 'Parked & observing Outer Plains' : 'Parked in Inner Green Fields';
               }
             } else {
               o.inVehicle = false;
@@ -2337,7 +2378,7 @@
               }
             }
           }
-          const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle && !o.sitting && !o.busy) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
+          const bounce = (o.stage >= 4 && !o.stayWithCreator && !o.inVehicle && !o.sitting && !o.busy && !o.lying) ? Math.abs(Math.sin(year * 0.24 + i)) * 0.035 : 0;
           const paved = window.VyomaTrips.surface(o.x, o.z);
           const baseY = o.stayWithCreator && walkRoofY !== null ? walkRoofY : (o.trip || window.VyomaMayuri.owns(o)) && typeof o.tripY === 'number' ? o.tripY : o.roamRoofY ? o.roamRoofY : paved !== null ? paved : o.trip ? groundY(o.x, o.z) : Math.max(0.0, localHeight(o.x, o.z));
           const hip = o.sitting ? (o.worldMesh.userData.hip || 0) * o.worldMesh.scale.x : 0; // down on the mat
@@ -2347,6 +2388,7 @@
           if (o.busy && typeof o.busy.floor === 'number') o.y = chair ? o.busy.seat - o.worldMesh.userData.hip * o.worldMesh.scale.x : o.busy.floor;
           o.worldMesh.userData.job = o.busy ? o.busy.do : null; o.worldMesh.userData.chair = !!chair;
           if (o.trip && o.inVehicle) giveVehicle(o, i);
+          if (o.inVehicle && o.vehicleMesh && o.worldMesh.userData.hip) { const k = o.vehicleMesh.userData.kind || 'car'; o.worldMesh.userData.job = { bike: 'ride', cycle: 'pedal' }[k] || 'drive'; o.worldMesh.userData.chair = true; o.y = baseY + { bike: .51, cycle: .59 }[k] - o.worldMesh.userData.hip * o.worldMesh.scale.x || o.y; if (k === 'car') o.y = baseY + .36 - o.worldMesh.userData.hip * o.worldMesh.scale.x; }
           if (o.vehicleMesh) {
             o.vehicleMesh.visible = !!(o.inVehicle || o.parked);
             o.vehicleMesh.rotation.order = 'YXZ'; o.vehicleMesh.rotation.x = o.inVehicle ? -(o.carTilt || 0) : 0;
@@ -2539,6 +2581,7 @@
         return cName;
       };
       window.buildAutonomousCityStructure = function(agent, forcedKindIdx) {
+        if (window.VyomaMind && window.VyomaMind.hand) agent = window.VyomaMind.hand(agent); // Vyoma is built by its own people
         if (forcedKindIdx !== 2 && window.VyomaMind && window.VyomaMind.buildBig) return window.VyomaMind.buildBig(agent, typeof forcedKindIdx === 'number'); // real landmarks, not small villas
         if (window._autoAgentStructures.length >= 24) return null;
         let bx = 0, bz = 0, foundSpot = false;
@@ -2722,6 +2765,7 @@
             continue;
           }
           const ox = a.x, oz = a.z, land = !a.isBird && !a.isButterfly;
+          if (land && a.x < -250 && (a.zone === 'wild' || a.zone === 'mountain') && window.VyomaBeachDay()) { if (dist > 60) a.x = -236; else { a.x += 0.05; a.vx = 0.03; a.vz = 0; window.VyomaWild.pose(a, ox, oz, 0); continue; } }
           if (land && window.VyomaWild.step(a, aIdx)) { window.VyomaWild.pose(a, ox, oz, 0); continue; } // hunting, fleeing, grazing or resting
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
@@ -2749,10 +2793,10 @@
                 }
               }
             }
-            const minBound = a.isPredator ? 168.0 : window.VyomaWall.WILD; // beyond the river around the city wall
+            const minBound = a.isPredator ? 208.0 : window.VyomaWall.WILD; // beyond the river around the city wall
             const gNext = groundY(nx, nz);
             const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.25);
-            if (Math.abs(nx) > 440 || Math.abs(nz) > 440 || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
+            if (Math.abs(nx) > 480 || Math.abs(nz) > 480 || (!a.isBird && nx < -250 && window.VyomaBeachDay()) || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
               if (distCity < minBound && window.VyomaWall.escort(a)) { /* shown out through a gate */ } else if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
                 a.vx = Math.cos(outAng) * 0.03; a.vz = Math.sin(outAng) * 0.03;
@@ -2767,7 +2811,10 @@
               a.x = nx; a.z = nz;
             }
           } else if (a.zone === 'beach') {
-            if (nx < -284 || nx > -262 || nz < -220 || nz > 220 || groundY(nx, nz) < 0.05) {
+            const day = window.VyomaBeachDay(); // the beach belongs to the people until six; then the sea lions and penguins come out of the water
+            if (day && a.x > -285.5) { if (dist > 60 || !a.mesh.visible) { a.x = -286; } else { a.vx = -.05; a.x -= .05; a.vz = 0; } }
+            a.mesh.visible = a.x > -285.4; if (day) { /* in the sea */ } else if (a.x < -276) { a.vz *= .9; a.vx = .02 + (aIdx % 5) * .004; a.x += dist > 60 ? 9 + (aIdx % 7) : a.vx; }
+            else if (nx < -284 || nx > -262 || nz < -220 || nz > 220 || groundY(nx, nz) < 0.05) {
               if (!a.turnCooldown || year > a.turnCooldown) {
                 a.vx *= -1; a.vz *= -1;
                 a.turnCooldown = year + 16;
@@ -2883,7 +2930,7 @@
         planetMesh.updateMatrixWorld(true); const c = planetMesh.getWorldPosition(new THREE.Vector3()), d = [vyomaCityBeacon, vyomaCityBeacon.userData.other].reduce((s, b) => s.add(b.getWorldPosition(new THREE.Vector3()).sub(c)), new THREE.Vector3()).normalize();
         orbitTheta = Math.atan2(d.z, d.x); orbitPhi = Math.max(.7, Math.min(2.2, Math.acos(d.y)));
       }, 120);
-      if (mode === 'mountain') { walkX = 0; walkZ = 124; walkYaw = 0; walkPitch = -0.32; }
+      if (mode === 'mountain') { walkX = 0; walkZ = 158; walkYaw = 0; walkPitch = -0.32; }
     }
 
     document.getElementById('modeSpace').onclick = () => setViewMode('space');
@@ -3933,7 +3980,7 @@
           tries++;
           const inDeepOcean = (def.kind === 'Whale' || def.kind === 'Shark' || def.kind === 'Dolphin' || spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
-          const rad = 103.0 + Math.random() * 33.0;
+          const rad = 127.0 + Math.random() * 46.0;
           const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
@@ -3948,7 +3995,7 @@
         while (spawned < 6 && tries < 300) {
           tries++;
           const ang = Math.random() * Math.PI * 2;
-          const rad = 142.0 + Math.random() * 22.0;
+          const rad = 181.0 + Math.random() * 22.0;
           const wx = Math.cos(ang) * rad, wz = -6 + Math.sin(ang) * rad;
           if (groundY(wx, wz) >= 2.0) {
             spawnAnimal(def, wx, wz);
@@ -3966,16 +4013,16 @@
             // Carnivores & outer wildlife spawn ONLY beyond the mountain ring (Outer Plains & Western Forest!)
             const inWest = (Math.random() < 0.65);
             if (inWest) {
-              wx = -168.0 - Math.random() * 150.0;
+              wx = -208.0 - Math.random() * 110.0;
               wz = -210.0 + Math.random() * 420.0;
             } else {
               const ang = Math.PI * (0.45 + Math.random() * 1.1);
-              const rad = 170.0 + Math.random() * 105.0;
+              const rad = 210.0 + Math.random() * 135.0;
               wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
             }
           } else {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 103.0 + Math.random() * 33.0;
+            const rad = 127.0 + Math.random() * 46.0;
             wx = Math.cos(ang) * rad; wz = -6 + Math.sin(ang) * rad;
           }
           const gy = groundY(wx, wz);
@@ -4006,7 +4053,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 103.0 + Math.random() * 33.0;
+          const rad = 127.0 + Math.random() * 46.0;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (ty >= 0.12 && ty <= 2.15 && Math.abs(groundY(tx + 3, tz) - ty) < 0.65 && Math.abs(groundY(tx, tz + 3) - ty) < 0.65) {
@@ -4051,7 +4098,7 @@
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 180 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
-          const rad = 170 + Math.random() * 120;
+          const rad = 210 + Math.random() * 140;
           const tx = Math.cos(ang) * rad, tz = -6 + Math.sin(ang) * rad;
           const ty = groundY(tx, tz);
           if (tx > -270 && ty >= 0.14 && ty < 2.1) { hx = tx; hz = tz; found = true; }
@@ -4139,7 +4186,7 @@
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
         const ang = (h % 2 === 0) ? (Math.PI * (0.55 + (h / sp.herds) * 0.9)) : (-0.75 + (h / sp.herds) * 1.5);
-        const rad = 170 + (h % 3) * 28;
+        const rad = 212 + (h % 3) * 34;
         const cxH = Math.cos(ang) * rad, czH = -6 + Math.sin(ang) * rad;
         const moveAng = Math.random() * 6.28;
         const hvx = Math.cos(moveAng) * 0.085, hvz = Math.sin(moveAng) * 0.085;
@@ -4267,7 +4314,7 @@
     ].forEach((pack) => {
       const def = ANIMAL_DEFS.find(d => d.kind === pack.kind);
       if (!def) return;
-      const cxP = Math.cos(pack.ang) * pack.rad, czP = -6 + Math.sin(pack.ang) * pack.rad;
+      const cxP = Math.cos(pack.ang) * (pack.rad + 72), czP = -6 + Math.sin(pack.ang) * (pack.rad + 72);
       for (let i = 0; i < pack.count; i++) {
         const ax = cxP + (Math.random() - 0.5) * pack.spread;
         const az = czP + (Math.random() - 0.5) * pack.spread;
@@ -4279,7 +4326,7 @@
     const rockInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.55, 0), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.92 }), 120);
     const offRoad = (x, z) => window.VyomaTrips.onRoad(x, z, 1) ? z + (z < window.VyomaTrips.zAt(x) ? -1 : 1) * (x < -269 ? 30 : 6) : z;
     for (let i = 0; i < 400; i++) {
-      const ang = Math.random() * 6.28, rad = 103 + Math.random() * 270;
+      const ang = Math.random() * 6.28, rad = 127 + Math.random() * 300;
       const gx = Math.cos(ang) * rad, gz = offRoad(gx, -6 + Math.sin(ang) * rad), gy = groundY(gx, gz);
       _herdDummy.position.set(gx, gy >= 0.1 ? gy + 0.18 : -50, gz);
       _herdDummy.rotation.set(0, Math.random() * 6.28, 0);
@@ -4287,7 +4334,7 @@
       _herdDummy.updateMatrix();
       gTuftInst.setMatrixAt(i, _herdDummy.matrix);
       if (i < 120) {
-        const rx = Math.cos(ang + 1.2) * (103 + Math.random() * 215), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (103 + Math.random() * 215)), ry = groundY(rx, rz);
+        const rx = Math.cos(ang + 1.2) * (127 + Math.random() * 240), rz = offRoad(rx, -6 + Math.sin(ang + 1.2) * (127 + Math.random() * 240)), ry = groundY(rx, rz);
         _herdDummy.position.set(rx, ry >= 0.05 ? ry + 0.12 : -50, rz);
         _herdDummy.scale.set(0.8 + Math.random(), 0.5 + Math.random() * 0.8, 0.8 + Math.random());
         _herdDummy.updateMatrix();

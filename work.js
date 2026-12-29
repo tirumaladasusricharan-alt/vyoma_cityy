@@ -101,8 +101,8 @@ window.VyomaWork = (() => {
   const onShift = (h) => h >= 8 && h < 17;
   const pause = (i) => block(i) % 5 === 4;
   // 0 work, 1 looking round the city, 2 a drive in the fields
-  function phase(i, h, day) { const b = block(i); return h >= 6 && h < 12 ? 0 : onShift(h) ? (pause(i) ? 1 + (Math.floor(b / 5) + i) % 2 : 0) : b % (day ? 3 : 2); }
-  const mayGo = (o) => { const h = new Date().getHours() + new Date().getMinutes() / 60; return !onShift(h) || (h >= 12 && pause(organisms.indexOf(o))); };
+  function phase(i, h, day) { const b = block(i); if (window.VyomaHoliday()) return [1, 2, 0, 1, 2][(b + i) % 5]; return h >= 6 && h < 12 ? 0 : onShift(h) ? (pause(i) ? 1 + (Math.floor(b / 5) + i) % 2 : 0) : b % (day ? 3 : 2); }
+  const mayGo = (o) => { const h = new Date().getHours() + new Date().getMinutes() / 60; return window.VyomaHoliday() || !onShift(h) || (h >= 12 && pause(organisms.indexOf(o))); };
   // Time for the office upstairs?
   function upstairs(o, i, h) {
     if (!(o.firstName in DESK) || !onShift(h) || block(i) % 5 !== 2 || o.wentUp === block(i)) return false;

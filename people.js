@@ -411,6 +411,7 @@ window.VyomaPeople = function (kit) {
     dance: (t) => { const k = S(t * 2.0); return [-1.35 - k * .75, -1.35 + k * .75, -.75 + k * .35, -.75 - k * .35, -.30, -.30, S(t * 4) * .04, -.04, k * .30]; },
     pray: () => [-.62, -.62, -1.52, -1.52, .36, .36, .04, .28, 0],
     look: (t) => [-.55, -1.05, -1.0, -1.35, .16, .16, .10, -.06, S(t * .2) * .05],
+    drive: (t) => [-.86, -.86, -.52, -.52, .02, .02, .02, .02, S(t * .33) * .2], ride: (t) => [-1.02, -1.02, -.30, -.30, .12, .12, .16, -.10, S(t * .3) * .16], pedal: (t) => [-1.0, -1.0, -.24, -.24, .08, .08, .20, -.14, S(t * .3) * .16],
     sit: (t) => [-.42, -.42, -.62, -.62, .20, .20, .02, .02 + S(t * .4) * .04, S(t * .33) * .22],
     sip: (t) => { const k = Math.min(1, up(S(t * .55)) * 2.2) ** 2; return [-.45, -.55 - k * .28, -.75, -.70 - k * 1.25, .16, .12 + k * .16, .05, .10 - k * .16, S(t * .3) * .25]; },
     play: (t) => [-.95, -.95, -.62, -.62, .10 + up(S(t * 6)) * .24, .10 + up(S(t * 6)) * .24, 0, .04, S(t * 1.5) * .20]
@@ -447,31 +448,50 @@ window.VyomaPeople = function (kit) {
   const g0 = (r) => r.g.userData.chair;
   function atWork(r, job, t) {
     // Nobody works without stopping: every ten seconds or so the hands rest and they look up, each at their own moment
-    const own = t + r.seed * 7, w0 = own % (11 + r.seed), away = job === 'sit' || job === 'sip' || job === 'dance' || job === 'guitar' ? 0 : Math.max(0, Math.min(1, w0 / .7, (2.6 - w0) / .7)), ease = away * away * (3 - 2 * away), a = JOB[job](own), side = S(Math.floor(own / (11 + r.seed)) * 2.3 + r.seed) > 0 ? 1 : -1;
+    const own = t + r.seed * 7, w0 = own % (11 + r.seed), away = job === 'sit' || job === 'sip' || job === 'drive' || job === 'ride' || job === 'pedal' || job === 'dance' || job === 'guitar' ? 0 : Math.max(0, Math.min(1, w0 / .7, (2.6 - w0) / .7)), ease = away * away * (3 - 2 * away), a = JOB[job](own), side = S(Math.floor(own / (11 + r.seed)) * 2.3 + r.seed) > 0 ? 1 : -1;
     const calm = g0(r) ? [-.55, -.55, -.75, -.75, .16, .16, .02, -.02, side * .5] : [-.30, -.40, -.70, -.85, .10, .12, -.02, -.04, side * .5];
     const [la, ra, le, re, li, ri, lean, nod, look] = a.map((v, i) => v + (calm[i] - v) * ease), g = r.g, k = r.eased = Math.min(1, (r.eased || 0) + .06), L = g.children[0], R = g.children[1];
     L.rotation.set(la * k, 0, li * k); R.rotation.set(ra * k, 0, -ri * k); r.elbows[0].rotation.x = -.16 + (le + .16) * k; r.elbows[1].rotation.x = -.16 + (re + .16) * k; bend(r, lean * k); r.nod = nod * k; r.look2 = look * k;
     if (r.stick) { r.stick.rotation.x = -(ra + re) * k + .42; }
-    if (g.userData.chair) { r.legs.forEach((l, i) => { l.rotation.set(-1.46, (i ? 1 : -1) * .07, 0); r.knees[i].rotation.set(1.40, 0, 0); }); r.hips.rotation.set(0, 0, 0); if (r.cloth) r.cloth.forEach((m) => { m.visible = false; }); }
+    if (g.userData.chair) { r.legs.forEach((l, i) => { l.rotation.set(-1.46, (i ? 1 : -1) * .07, 0); r.knees[i].rotation.set(1.40, 0, 0); if (job === 'ride') { l.rotation.set(-1.12, (i ? 1 : -1) * .1, (i ? 1 : -1) * .22); r.knees[i].rotation.x = 1.5; } else if (job === 'pedal') { const p = t * 5.5 * (r.amp > .1 ? 1 : 0) + i * Math.PI; l.rotation.set(-1.0 + S(p) * .34, 0, (i ? 1 : -1) * .1); r.knees[i].rotation.x = 1.15 - Math.cos(p) * .32; } }); r.hips.rotation.set(0, 0, 0); if (r.cloth) r.cloth.forEach((m) => { m.visible = false; }); }
     else { const w = job === 'dance' ? S(t * 4 + r.seed) : 0; r.legs[0].rotation.set(-.05 - up(w) * .5, 0, -.05); r.legs[1].rotation.set(.04 - up(-w) * .5, 0, .05); r.knees[0].rotation.set(.05 + up(w) * .8, 0, 0); r.knees[1].rotation.set(.04 + up(-w) * .8, 0, 0); r.hips.rotation.set(0, 0, job === 'dance' ? S(t * 2 + r.seed) * .08 : S(t * .37 + r.seed) * .035); }
   }
   function rest(r) { if (!r.eased) return; r.eased = 0; bend(r, 0); hold(r, null); r.nod = r.look2 = 0; r.g.children[0].rotation.z = -.075; r.g.children[1].rotation.z = .075; }
+
+  // Lying down as people really do: one arm on the belly, one beside the head or the body, a knee bent, the head turned to a side, slow breath, a blanket
+  const QUILT = [0x7d9cc0, 0xc98f9a, 0x8fb08a, 0xd9b77a, 0x9a8fc0, 0xc7c0b2, 0x6fa3a6, 0xb87f63];
+  function quilt(r) {
+    const W = 13, L = 17, geo = new THREE.PlaneGeometry(1, 1, W - 1, L - 1), p = geo.attributes.position, sd = r.seed;
+    for (let j = 0; j < L; j++) for (let i = 0; i < W; i++) { const u = i / (W - 1) * 2 - 1, v = j / (L - 1), y = .54 - v * .60, x = u * (.205 + .02 * S(v * 9 + sd)), q = Math.abs(x), hug = Math.sqrt(Math.max(0, 1 - (q / .165) ** 2)), knee = Math.exp(-(((v - .55) / .13) ** 2)) * ((x > 0) === (S(sd * 3) > 0) ? .105 : .03), feet = Math.exp(-(((v - .93) / .10) ** 2)) * .085 * Math.sqrt(hug), valley = .018 * hug * Math.exp(-((x / .022) ** 2)) * v; p.setXYZ(j * W + i, x, y, .096 * hug + knee * hug + feet - valley - .035 * Math.max(0, (q - .15) / .06) + .0035 * S(x * 70 + v * 21 + sd) + .003 * S(v * 60 + x * 17)); }
+    geo.computeVertexNormals(); const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: QUILT[Math.floor(sd * 7) % QUILT.length], roughness: .95, side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; r.g.add(m);
+    const fold = new THREE.Mesh(new THREE.CapsuleGeometry(.021, .27, 4, 10), new THREE.MeshStandardMaterial({ color: 0xf1ece2, roughness: .95 })); fold.rotation.z = Math.PI / 2; fold.scale.set(1, 1, .7); fold.position.set(0, .540, .080); m.add(fold); return m;
+  }
+  function asleepPose(r, t, near) {
+    const sun = !r.o.asleep, side = S(r.seed * 3) > 0 ? 1 : -1, a = r.g.children, br = S(t * 1.25 + r.seed) * .5 + .5; r.flat = true; rest(r); hold(r, null);
+    if (!sun && near) { r.quilt = r.quilt || quilt(r); r.quilt.visible = true; r.quilt.scale.set(1, 1, 1 + br * .07); } else if (r.quilt) r.quilt.visible = false;
+    const up_ = side > 0 ? 1 : 0, low = 1 - up_, out = (i) => (i ? 1 : -1);
+    if (sun) for (const i of [0, 1]) { a[i].rotation.set(-2.75, 0, out(i) * .42); r.elbows[i].rotation.set(-.2, 0, out(i) * -1.75); } // hands behind the head, in the sun
+    else { a[up_].rotation.set(-.42, 0, out(up_) * .22); r.elbows[up_].rotation.set(-.55, 0, out(up_) * -1.15); a[low].rotation.set(-.06, 0, out(low) * .30); r.elbows[low].rotation.set(-.30, 0, out(low) * -.12); }
+    r.legs[up_].rotation.set(sun ? -.85 : -.38, 0, out(up_) * (sun ? .06 : .20)); r.knees[up_].rotation.set(sun ? 1.6 : .62, 0, 0); r.legs[low].rotation.set(-.03, 0, out(low) * .07); r.knees[low].rotation.set(.06, 0, 0); r.hips.rotation.set(0, 0, 0);
+    r.head.rotation.set(sun ? .12 : .10, side * (sun ? .12 : .48), side * .06); r.body.scale.set(1, 1, 1 + br * .035);
+  }
 
   function pose(r, t, near) { // t in seconds
     const g = r.g, p = g.position, moved = Math.hypot(p.x - r.last.x, p.z - r.last.z); r.last.copy(p); r.amp += ((moved > .012 && moved < 2 ? 1 : 0) - r.amp) * .15;
     const arm = g.children[0], sw = arm ? arm.rotation.x : 0, d = sw - r.swing, sitting = g.userData.sitting; r.swing = sw; if (!r.legs[0]) return;
     const job = r.o && !r.o.asleep && !r.o.stayWithCreator && JOB[g.userData.job] ? g.userData.job : null; if (!job) rest(r);
     if (r.cloth) r.cloth.forEach((m) => { if (sitting) m.visible = false; });
-    if (job) { atWork(r, job, t); hold(r, near ? job : null); }
+    const flat = r.o && (r.o.asleep || r.o.lying); if (!flat && r.flat) { r.flat = false; if (r.quilt) r.quilt.visible = false; r.body.rotation.set(0, 0, 0); r.body.scale.set(1, 1, 1); for (const i of [0, 1]) { g.children[i].rotation.set(0, 0, i ? .075 : -.075); r.legs[i].rotation.set(0, 0, 0); r.knees[i].rotation.set(0, 0, 0); } }
+    if (flat) asleepPose(r, t, near); else if (job) { atWork(r, job, t); hold(r, near ? job : null); }
     else if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
     else {
       const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .2 : 1, k = clamp(-sw * 1.5, -.5, .5) * r.amp * long; r.lift = (r.lift || 0) + (clamp(-d * 14, -1, 1) * r.amp - (r.lift || 0)) * .25;
       r.legs[0].rotation.set(k, 0, 0); r.legs[1].rotation.set(-k, 0, 0); r.knees[0].rotation.set(.04 + Math.max(0, r.lift) * .85 * long, 0, 0); r.knees[1].rotation.set(.04 + Math.max(0, -r.lift) * .85 * long, 0, 0); r.hips.rotation.x = k * .10; r.hips.rotation.z = k * .05;
     }
-    if (!job) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
+    if (!job && !flat) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
     if (!near || !r.lids) return;
-    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66;
-    const s = r.seed; r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
+    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66;
+    const s = r.seed; if (!flat) r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
     mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
   }
   return { dress, detail, pose, prepare, LOOK };

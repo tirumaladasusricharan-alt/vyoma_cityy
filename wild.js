@@ -2,20 +2,21 @@
 // the hunter creeps up low, sprints, and either brings its prey down and eats, or runs out of breath and gives up.
 (() => {
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rad = (x, z) => Math.hypot(x, z + 6), any = (a, b) => a + Math.random() * (b - a);
-  const INNER = 168, TURN = Math.PI * 2;
+  const INNER = 208, TURN = Math.PI * 2;
   const HUNTERS = { // top speed, how long the breath lasts, how close it creeps before running, and prey of its own size (herds: 0 wildebeest, 1 deer, 2 gazelles)
     Cheetah: { run: .200, breath: 260, near: 13, herds: [2] }, Lion: { run: .150, breath: 230, near: 9, herds: [0, 1] }, Tiger: { run: .150, breath: 210, near: 8, herds: [1] }, Wolf: { run: .135, breath: 420, near: 12, herds: [2], prey: /^(Sheep|Rabbit)$/ }, Fox: { run: .105, breath: 200, near: 6, herds: [], prey: /^Rabbit$/ }
   };
-  const good = (x, z) => { const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 425 && x > -272 && y >= .12 && y < 2.2 && !window.VyomaMayuri.blocked(x, z, 5); };
+  const good = (x, z) => { if (x < -248 && window.VyomaBeachDay()) return false; const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 480 && x > -272 && y >= .12 && y < 2.2 && !window.VyomaMayuri.blocked(x, z, 5); };
   const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
 
   // ---------------------------------------------------------------- legs and body
   // The distance run and the pace travel to the shader hidden in a sideways scale of at most 4 %.
-  function pace(o, moved, h) {
-    const want = /Ostrich|Peacock|Duck/.test(o.kind) ? 0 : clamp((moved - .045) / .06, 0, 1); // only four legs gallop
-    o.run = (o.run || 0) + (want - (o.run || 0)) * .08;
-    o.step = ((o.step ?? Math.random()) + moved * (2.6 - 1.5 * o.run) / (h * .62) / TURN) % 1;
-    return 1 + .01 * (Math.round(o.run * 3) + clamp(o.step, .004, .996));
+  function pace(o, moved, h, ticks = 1) {
+    const want = /Ostrich|Peacock|Duck/.test(o.kind) ? 0 : clamp((moved - .045) / .06, 0, 1), soft = 1 - Math.pow(.92, ticks); // only four legs gallop
+    o.run = (o.run || 0) + (want - (o.run || 0)) * soft; o.amp = (o.amp || 0) + (clamp(moved / .008, 0, 1) - (o.amp || 0)) * soft;
+    o.step = ((o.step ?? Math.random()) + moved * ticks * (4.6 - 3.5 * o.run) / (h * .62) / TURN) % 1;
+    o.bow = (o.bow || 0) + ((o.bend || 0) - (o.bow || 0)) * soft * .6; if (o.bow > .07 && o.amp < .3) return 1 + .003 * (12 + Math.ceil(o.bow * 8 - .01) + clamp(o.step, .004, .996)); // head down at a meal
+    return 1 + .003 * (Math.round(o.amp * 8) + (o.amp > .94 ? Math.round(o.run * 4) : 0) + clamp(o.step, .004, .996));
   }
   function steer(o, want, rate) { if (o.yaw === undefined) o.yaw = want; const d = wrap(want - o.yaw); o.yaw = wrap(o.yaw + clamp(d * .14, -rate, rate)); return d; }
 
@@ -29,7 +30,7 @@
     const ease = (key, to, r = .08) => (a[key] = (a[key] || 0) + (to - (a[key] || 0)) * r), low = ease('low', a.crouch || 0), roll = ease('roll', a.down ? 1 : 0, .12), bend = ease('bend', a.bend || 0), rock = Math.sin(a.step * TURN) * a.run;
     const m = a.mesh; m.rotation.order = 'YXZ'; if (a.dressed) m.scale.x = k; m.scale.y = 1 - .20 * Math.min(low, 1);
     m.position.set(a.x, Math.max(.04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .09 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
-    m.rotation.set(clamp(-Math.atan2(hF - hB, s * 2), -.28, .28) * (1 - roll) + rock * .09 + bend * .20, yaw, roll * 1.45);
+    m.rotation.set(clamp(-Math.atan2(hF - hB, s * 2), -.28, .28) * (1 - roll) + rock * .09 + bend * .04, yaw, roll * 1.45);
     if (a.tail) a.tail.rotation.y = a.down ? 0 : Math.sin(year * .07 + a.phase) * .28;
   }
 
@@ -51,9 +52,11 @@
   }
   const MAT = () => ({ q: new THREE.Quaternion(), r: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(), m: new THREE.Matrix4() }); let T = null;
   const UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(1, 0, 0), AHEAD = new THREE.Vector3(0, 0, 1);
+  const grown = (i) => { const s = Math.sin(i * 12.9898) * 43758.5453, f = s - Math.floor(s); return f < .14 ? .62 : .9 + .16 * f; }; // calves, cows and bulls: the same numbers as in the walking shader
   function herds() { // every step; far herds move less often
     if (!groups) gather(); T = T || MAT();
     const step = (g) => {
+      if (g.x < -238 && window.VyomaBeachDay()) { if (Math.hypot(g.x - walkX, g.z - walkZ) > 70 || year < 400) { const dx = -226 - g.x; g.x += dx; g.list.forEach((m) => { m.x += dx; m.sx = clamp(m.sx, -9, 9); }); } else { g.x += .05; g.rest = 0; g.a = Math.PI / 2; } } // by day the beach belongs to the people
       const away = Math.hypot(g.x - walkX, g.z - walkZ), scared = g.list.some((m) => m.flee || m.down), n = away < 120 || scared ? 1 : 4; if ((year + g.hi) % n) return false;
       if (scared) { let x = 0, z = 0, c = 0; for (const m of g.list) if (!m.down) { x += m.x; z += m.z; c++; } if (c) { g.x += (x / c - g.x) * .05; g.z += (z / c - g.z) * .05; } } else if (year > g.rest) { // the whole herd strolls on, then grazes a while
         const nx = g.x + Math.sin(g.a) * .022 * n, nz = g.z + Math.cos(g.a) * .022 * n; if (good(g.x + Math.sin(g.a) * 9, g.z + Math.cos(g.a) * 9) || !good(g.x, g.z)) { g.x = nx; g.z = nz; } else g.a += .9 + Math.random();
@@ -68,7 +71,7 @@
           const v = go ? Math.min(.034 + Math.max(0, d - 8) * .003, .08) : 0; m.speed = (m.speed || 0) + (v - (m.speed || 0)) * .08; m.vx = dx / d * m.speed; m.vz = dz / d * m.speed;
         }
         for (const o of g.list) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 1.7 && d2 > 1e-4) { const k = (1.3 - Math.sqrt(d2)) * .02 * n; m.x += dx * k; m.z += dz * k; } }
-        if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 164 && !window.VyomaMayuri.blocked(x, z, 3)) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
+        if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 204 && !(x < -250 && x < m.x && window.VyomaBeachDay()) && !window.VyomaMayuri.blocked(x, z, 3)) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
         m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
       }
       return true;
@@ -77,9 +80,9 @@
     dirty.forEach((hi) => {
       const h = _outerHerds[hi]; if (!h.vy) return; const { sp, bInst, members } = h, legH = sp.h * .52;
       members.forEach((m, i) => {
-        const k = pace(m, m.down ? 0 : m.moved || 0, sp.h), yaw = m.yaw ?? (m.yaw = Math.atan2(m.vx, m.vz)), roll = m.roll = (m.roll || 0) + ((m.down ? 1.45 : 0) - (m.roll || 0)) * .12, rock = Math.sin(m.step * TURN) * m.run, y = Math.max(.14, groundY(m.x, m.z));
+        const k = pace(m, m.down ? 0 : m.moved || 0, sp.h, m.ticks), yaw = m.yaw ?? (m.yaw = Math.atan2(m.vx, m.vz)), roll = m.roll = (m.roll || 0) + ((m.down ? 1.45 : 0) - (m.roll || 0)) * .12, rock = Math.sin(m.step * TURN) * m.run, y = Math.max(.14, groundY(m.x, m.z));
         T.q.setFromAxisAngle(UP, yaw).multiply(T.r.setFromAxisAngle(AHEAD, roll)).multiply(T.r.setFromAxisAngle(SIDE, Math.PI / 2 + rock * .09));
-        const side = -Math.sin(roll) * legH; T.p.set(m.x + Math.cos(yaw) * side, y + Math.cos(roll) * legH + Math.max(0, rock) * sp.h * .09 + roll / 1.45 * sp.d * .42, m.z - Math.sin(yaw) * side);
+        const side = -Math.sin(roll) * legH; T.p.set(m.x + Math.cos(yaw) * side, y + Math.cos(roll) * legH + Math.max(0, rock) * sp.h * .09 + roll / 1.45 * sp.d * .42 * grown(i), m.z - Math.sin(yaw) * side);
         bInst.setMatrixAt(i, T.m.compose(T.p, T.q, T.s.set(sp.d * .92 * k, sp.w * .95, sp.h * .48 * 1.15)));
       });
       bInst.instanceMatrix.needsUpdate = true;
@@ -144,5 +147,5 @@
     if (a.flee) { if (runAway(a, .095)) { const x = a.x + a.vx, z = a.z + a.vz; if (good(x, z)) { a.x = x; a.z = z; } return true; } const v = Math.hypot(a.vx, a.vz) || 1; a.vx *= .018 / v; a.vz *= .018 / v; }
     a.still = rad(a.x, a.z) > 72 && (year + i * 137) % 1500 < 620; if (a.still) a.look = a.yaw; return a.still; // stands and grazes
   }
-  window.VyomaWild = { step, pose, herds, busy: (a) => !!a.target || a.state === 'eat' || !!a.down || !!a.flee, HUNTERS, begin };
+  window.VyomaWild = { grown, pace, step, pose, herds, busy: (a) => !!a.target || a.state === 'eat' || !!a.down || !!a.flee, HUNTERS, begin };
 })();

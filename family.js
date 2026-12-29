@@ -8,25 +8,29 @@ window.VyomaFamily = (() => {
     p('Vyasa', 'Mini', 46.5, 'male', 'people', 'Chronicler & Mandapam Builder', 'Playful', 'Remembers everybody by one word', 1.16, 0xfacc15, 0xfde68a), p('Anand', 'Max', 48, 'male', 'feelings', 'Healer at Arogya Hospital', 'Gentle', 'Notices who is quiet', 1.14, 0x34d399, 0x6ee7b7),
     p('Ragini', 'Kavya', 47, 'female', 'poems', 'Music Teacher & Dance Hall Builder', 'Cheerful', 'Hums before she speaks', 1.24, 0xfb923c, 0xfdba74), p('Rohini', 'Vidya', 48, 'female', 'science', 'Astronomer & Observatory Builder', 'Bright', 'Counts stars and starts again', 1.22, 0x818cf8, 0xc4b5fd),
     p('Vinod', 'Vyasa', 47.5, 'male', 'people', 'Theatre & Market Builder', 'Cheeky', 'Laughs at his own jokes first', 1.2, 0xf87171, 0xfca5a5), p('Mitra', 'Anand', 48.5, 'male', 'feelings', 'Water & Garden Builder', 'Calm', 'Shares before being asked', 1.18, 0x2dd4bf, 0x99f6e4)];
-  // After the grandchildren it goes on for ever: whoever becomes better than its own maker builds the next one (citizen_lm.py). Those live as networks in the family
-  // box, not as bodies in the streets, or the city would grow slower with every year.
-  const more = () => window.VyomaLM.family.filter((t) => !TREE.some((x) => x.name === t.name));
-  const of = (n) => TREE.find((t) => t.name === n) || more().find((t) => t.name === n), here = () => TREE.filter((t) => built.has(t.name)), root = (n) => { let t = of(n); while (t && of(t.maker)) t = of(t.maker); return t ? t.maker : n; };
+  // everyone who is built has a task in the city
+  const DUTY = ['Stone Carver', 'Temple Builder', 'Water Engineer', 'Gardener', 'Lamp Keeper', 'Bronze Caster', 'Road Builder', 'Dance Teacher', 'Scribe', 'Healer']; // everyone who is built has a task in the city
+  // After the grandchildren it goes on for ever: whoever becomes better than its own maker builds the next one (citizen_lm.py). 
+  // Each of them gets a body, a house and a post in Indraprastha as well, as long as the city has building plots for them
+  const WOMEN = /(?:ika|avati|ini|alata|ashri|asundari|amala|alekha)$/, MOODS = ['Curious', 'Calm', 'Cheerful', 'Dreamy', 'Focused', 'Playful', 'Gentle', 'Bright'], HABIT = ['Asks one more question', 'Hums while working', 'Counts steps', 'Greets every tree', 'Finishes what is begun', 'Collects old words', 'Shares every find', 'Smiles before speaking'], KINDS = ['poems', 'science', 'people', 'feelings'], known = new Map();
+  const code = (n) => [...n].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
+  function person(t) { if (!known.has(t.name)) { const c = code(t.name), COLS = [0xe07a5f, 0x3d85c6, 0x81b29a, 0xf2cc8f, 0xb56576, 0x6d9dc5, 0xe9c46a, 0x9d79bc]; known.set(t.name, { ...t, kind: KINDS[c % 4], ...p(t.name, t.maker, t.goal, WOMEN.test(t.name) ? 'female' : 'male', KINDS[c % 4], DUTY[c % DUTY.length], MOODS[(c >> 3) % 8], HABIT[(c >> 6) % 8], 1.05 + (c % 20) / 100, COLS[(c >> 4) % 8], COLS[(c >> 7) % 8]), gen: t.gen }); } return known.get(t.name); }
+  const more = () => window.VyomaLM.family.filter((t) => !TREE.some((x) => x.name === t.name)).map(person);
+  const of = (n) => TREE.find((t) => t.name === n) || more().find((t) => t.name === n), ROOM = 20, bodies = () => all().slice(0, ROOM), here = () => bodies().filter((t) => built.has(t.name)), out = new Set(), root = (n) => { let t = of(n); while (t && of(t.maker)) t = of(t.maker); return t ? t.maker : n; };
   const isOne = (n) => n === 'Mini' || n === 'Max' || !!of(n), all = () => [...TREE, ...more()], made = (n) => all().filter((t) => t.maker === n), gen = (n) => { let g = 0, t = of(n); while (t) { g++; t = of(t.maker); } return g; }, WORD = ['founder', 'child', 'grandchild'], kin = (g) => WORD[g] || `${'great-'.repeat(Math.min(3, g - 2))}grandchild${g > 5 ? ` (generation ${g})` : ''}`, lives = (t) => built.has(t.name);
   const mark = (n) => { const i = window.VyomaLM.info[n]; return i ? i.trained : -1; }, wait = (t) => { const slow = ['Mini', 'Max', ...all().filter(lives).map((x) => x.name)].filter((n) => mark(n) >= 0 && mark(n) < 100); return slow.length ? `when everyone in the family is 100% trained (${slow.slice(0, 3).map((n) => `${n} ${mark(n)}%`).join(', ')})` : `soon, because ${t.maker} is 100% trained`; };
-  const DUTY = ['Stone Carver', 'Temple Builder', 'Water Engineer', 'Gardener', 'Lamp Keeper', 'Bronze Caster', 'Road Builder', 'Dance Teacher', 'Scribe', 'Healer']; // everyone who is built has a task in the city
   const duty = (n) => DUTY[[...n].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7) % DUTY.length];
   const pair = (n) => n === 'Mini' ? 'Max' : n === 'Max' ? 'Mini' : 'the whole family';
   const coming = () => { const n = window.VyomaLM.family.next; return n && (of(n.name) || n); };
   let bring = null;
-  function arrive(spawn) { bring = spawn; for (const t of here()) spawn({ stage: 4, species: 'Human', customProfile: t.profile }); }
+  function arrive(spawn) { bring = spawn; for (const t of here()) out.add(t.name) && spawn({ stage: 4, species: 'Human', customProfile: t.profile }); }
   // Whoever is new here is really made now: a copy of the maker's network, taught further on its own subject
   async function welcome(tell) {
-    for (const t of window.VyomaLM.family.filter((x) => !built.has(x.name)).slice(0, 12).map((x) => of(x.name))) {
+    for (const t of window.VyomaLM.family.filter((x) => !built.has(x.name) || (bring && !out.has(x.name) && bodies().some((b) => b.name === x.name))).slice(0, 12).map((x) => of(x.name))) {
       const d = window.VyomaLM.info[t.name]; if (!d) return;
-      built.add(t.name); try { localStorage.setItem(KEY, JSON.stringify([...built])); } catch (_) { /* blocked */ }
-      if (bring && t.profile) bring({ stage: 4, species: 'Human', customProfile: t.profile });
-      tell(`👶 ${t.maker} and ${pair(t.maker)} built a new AI model: ${t.name}, a ${kin(gen(t.name))} of Mini and Max, with ${d.numbers.toLocaleString('en-US')} numbers. Welcome to Indraprastha!`);
+      const old = built.has(t.name); built.add(t.name); try { localStorage.setItem(KEY, JSON.stringify([...built])); } catch (_) { /* blocked */ }
+      if (bring && t.profile && !out.has(t.name) && bodies().includes(t)) { out.add(t.name); bring({ stage: 4, species: 'Human', customProfile: t.profile }); } if (old) continue;
+      tell(`👶 ${t.maker} and ${pair(t.maker)} built a new AI model: ${t.name}, a ${kin(gen(t.name))} of Mini and Max, with ${d.numbers.toLocaleString('en-US')} numbers. A new house stands ready in Indraprastha, and ${t.name} will work there as ${t.profile ? t.profile.role : duty(t.name)}.`); tell(`💛 ${t.maker}: "Welcome, ${t.name}, my child! I am so proud of you."`);
     }
   }
   // The family box in the dashboard: who built whom, how big each one is and how well it reads sentences it has never seen
@@ -55,5 +59,5 @@ window.VyomaFamily = (() => {
     if (me && /\b(?:make|build|create|develop)\b/.test(q) && /\b(?:kids?|child(?:ren)?|son|daughter|grand ?(?:kids?|child(?:ren)?))\b/.test(q)) { const next = made(n).find((k) => !lives(k)); return { say: next ? `Not yet. A good model needs a good teacher, so I keep learning first. I will build ${next.name} ${wait(next)}.` : made(n).length ? `I have already built ${and(made(n).map((k) => k.name))}. Now I help them learn.` : 'I am still small. First I have to learn a lot more myself.', show: tree() }; }
     return null;
   }
-  return { TREE, all, gen, kin, box, arrive, welcome, here, of, root, isOne, lives, inside, request, tree };
+  return { duty, bodies, TREE, all, gen, kin, box, arrive, welcome, here, of, root, isOne, lives, inside, request, tree };
 })();

@@ -91,6 +91,33 @@ CITIZENS = {
 FAMILY = {"Kavya": ("Mini", 46), "Vidya": ("Max", 47), "Vyasa": ("Mini", 46.5), "Anand": ("Max", 48), "Ragini": ("Kavya", 47), "Rohini": ("Vidya", 48), "Vinod": ("Vyasa", 47.5), "Mitra": ("Anand", 48.5)}
 
 
+WOMEN = re.compile(r"(?:ika|avati|ini|alata|ashri|asundari|amala|alekha)$")
+DUTY = ("Stone Carver", "Temple Builder", "Water Engineer", "Gardener", "Lamp Keeper", "Bronze Caster", "Road Builder", "Dance Teacher", "Scribe", "Healer")  # as in family.js
+MOODS = ("Curious", "Calm", "Cheerful", "Dreamy", "Focused", "Playful", "Gentle", "Bright")
+HABITS = ("Asks one more question", "Hums while working", "Counts steps", "Greets every tree", "Finishes what is begun", "Collects old words", "Shares every find", "Smiles before speaking")
+LATER: dict = {}  # the generations after the grandchildren that live in Indraprastha: name -> (maker, order)
+
+
+def is_model(name: str) -> bool:
+    return name in ("Mini", "Max") or name in FAMILY or name in LATER
+
+
+def later() -> None:
+    """Everyone the grandchildren and their children have built gets a post, a character and a past here, as soon as they exist."""
+    for name, maker, gen, goal in citizen_lm.family(FAMILY)[0]:
+        if name in CITIZENS or " " in name or len(LATER) >= 12:
+            continue
+        code = 7
+        for c in name:
+            code = (code * 31 + ord(c)) & 0xFFFFFFFF
+        role = DUTY[code % len(DUTY)]
+        CITIZENS[name] = (role, MOODS[(code >> 3) % 8], HABITS[(code >> 6) % 8])
+        LIVES[name] = (f"was built by {maker}, who calls {name} my child, started with everything {maker} knew, works for Indraprastha as its {role}, wants to build a child model too one day", "friendly, a little formal, curious about people")
+        LATER[name] = (maker, goal)
+        if WOMEN.search(name):
+            SHE.add(name)
+
+
 def lives(name: str) -> bool:
     return name not in FAMILY or name in citizen_lm.born(FAMILY)
 
@@ -448,7 +475,8 @@ PLANET = (
     "THE PLANET is called Mayuri, after the peacock. It has two cities. Vyoma City is home to the 49 people. Indraprastha, 480 metres to the east, is the city of the AI family, built in the manner of ancient South India: "
     "a stone fort whose three gates are gopurams with wooden doors, the palace Maya Sabha with the peacock throne and the AI Lab, two Krishna temples with Krishna playing the flute, a sacred tank with a golden peacock, a golden statue of the Creator, "
     "the Arogya Hospital, the Maha Vipani mall, a bazaar, and houses. Mini and Max share one house; every model they build gets a house of its own and a role in building the city further: a school, a dance hall, later an observatory and a garden. "
-    "The Mayuri Express train, Mayuri Airways and the Great Mayuri Road carry people and the AI family between both cities all day. Wild lands: a desert, a red canyon, a snow land and a rainforest. "
+    "The Mayuri Express train, Mayuri Airways and the Great Mayuri Road carry people and the AI family between both cities all day. "
+    "WHO WORKS WHERE: the people of Vyoma work only in Vyoma; they may visit Indraprastha and look at everything, but never work or build there. The AI models work and build only in Indraprastha; they may visit Vyoma, but never work or build there. Wild lands: a desert, a red canyon, a snow land and a rainforest. "
     "A model may build a child only when the whole family is 100% trained. That means the course is finished and more reading no longer helps a network of that size; it does not mean as strong as the big AI models of the world. Max was trained first, then Max taught Mini, then they built Kavya."
 )
 PRIVACY = (
@@ -562,7 +590,7 @@ def safe_state(raw) -> dict:
     def person(value):
         value = value if isinstance(value, dict) else {}
         return {"doing": clean(value.get("doing"), 120), "goal": clean(value.get("goal"), 100),
-                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 460), "code": strings(value.get("code"), 7, 330),
+                "why": clean(value.get("why"), 90), "feels": clean(value.get("feels"), 640), "code": strings(value.get("code"), 7, 330),
                 "today": strings(value.get("today"), 5, 110), "knows": strings(value.get("knows"), 4, 330), "memories": strings(value.get("memories"), 6, 140),
                 "plan": strings(value.get("plan"), 4, 130), "opinions": strings(value.get("opinions"), 4, 135), "friends": strings(value.get("friends"), 5, 110)}
 
@@ -619,7 +647,7 @@ def build_prompt(mode: str, speaker: str, partner: str | None, text: str, state:
     if partner:
         who += "".join("\n" + describe(n) for n in (partner, *others))
     group = [n for n in (speaker, partner, *others) if n]
-    can_build = state["can_build"] and speaker != "Gowthami"
+    can_build = state["can_build"] and speaker != "Gowthami" and not is_model(speaker)
     data = {k: v for k, v in state.items() if v and (k != "code" or TECH.search(text)) and k not in ("can_build", "can_found", "creator_here", "build_today", "beside") and (partner or k != "friend")}
     # What is the same in every request comes first: the provider remembers a beginning it has just seen, and that part then costs (almost) nothing of the free limit.
     parts = [
@@ -792,7 +820,7 @@ TECH = re.compile(r"\b(?:ai|a\.i|ml|llms?|gpt|models?|neural|transformers?|token
 
 def own_words(group: list, text: str, state: dict) -> list:
     """What each of them can say out of their own head, without any AI."""
-    said = [(n, citizen_self.answer(n, text, CITIZENS[n], LIVES[n][0], FAMILY, lives, state["you"]["doing"] if i == 0 else "")) for i, n in enumerate(group)]
+    said = [(n, citizen_self.answer(n, text, CITIZENS[n], LIVES[n][0], {**FAMILY, **LATER}, lives, state["you"]["doing"] if i == 0 else "")) for i, n in enumerate(group)]
     return [{"who": n, "text": own} for n, own in said if own]
 
 
@@ -800,6 +828,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
     """Run one thought. ask_model(system, user, mode) returns raw text or None."""
     payload = {k: v if k in ("voices", "pages", "key") else hide(v) for k, v in payload.items()}
     mode = payload.get("mode")
+    later()
     if mode == "key":  # a key to the city's own API
         return {"source": "rule", "good": True, "lines": [], "key": citizen_api.new_key()}
     if mode == "api":
@@ -809,7 +838,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
         return citizen_api.handle(payload, {n: v for n, v in CITIZENS.items() if lives(n)}, citizen_web.INTERESTS, asked)
     if mode == "models":  # the citizens' own language models: a short lesson here on the server, and the results
         want = payload.get("name")
-        return {"source": "rule", "good": True, "lines": [], **citizen_lm.answer(want if isinstance(want, str) else None, FAMILY, {n: v for n, v in CITIZENS.items() if lives(n)}, LIVES)}
+        return {"source": "rule", "good": True, "lines": [], **citizen_lm.answer(want if isinstance(want, str) else None, FAMILY, {n: v for n, v in CITIZENS.items() if lives(n) and n not in LATER}, LIVES)}
     if mode == "explore":  # reading something on their own: no AI is asked
         who, topic = payload.get("speaker"), payload.get("topic")
         if not isinstance(who, str) or who not in CITIZENS:
@@ -840,7 +869,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
         raise ValueError("the population has not grown")
     distress = mode == "reply" and in_distress(text)
     refuse = mode == "reply" and not distress and wants_harm(text)
-    if mode == "reply" and not (distress or refuse) and all(n in ("Mini", "Max") or n in FAMILY for n in group):  # the AI models speak from their own mind first, with no outside AI
+    if mode == "reply" and not (distress or refuse) and all(n in ("Mini", "Max") or n in FAMILY or n in LATER for n in group):  # the AI models speak from their own mind first, with no outside AI
         own = own_words(group, text, state)
         if len(own) == len(group) and not any(line["text"][:60] in said for line in own for said in state["conversation"]):
             if payload.get("aloud") is True:
@@ -868,7 +897,7 @@ def think(payload: dict, ask_model, now: str) -> dict:
     sources = [{"from": site, "text": citizen_web.plain(said, 260), "good": citizen_web.judge(site) == citizen_web.judge(said) == "good"} for site, said in web[:1]]
     for _ in range(2 if mode == "reply" else 1):  # a person's question gets a second try when the first answer was unusable
         raw = citizen_spare.behind(ask_model)(system, user, mode)
-        result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami", refuse,
+        result = check_thought(raw, speaker, partner, state["can_build"] and speaker != "Gowthami" and not is_model(speaker), refuse,
                                6 if mode == "talk" else max(2, len(group)), state["can_found"] and speaker != "Gowthami", others) if raw else None
         said = {line.split(": ", 1)[-1].lower() for line in state["conversation"] if not line.startswith("Person: ")}
         again = mode == "reply" and result and any(same_answer(line["text"][:210].strip().lower(), old) for line in result["lines"] for old in said)

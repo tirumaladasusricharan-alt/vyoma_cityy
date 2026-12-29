@@ -272,6 +272,10 @@ def answer(want, first: dict, citizens: dict, lives: dict) -> dict:
     if np is None:
         return {"models": {}, "family": [], "next": None, "taught": None}
     all_of, coming = family(first)
+    today = int(time.time() // 86400)  # the next one arrives here as well, by the same rule: the whole family is fully trained and the last one has lived here for two days
+    if coming and _born and today - max(_born.values()) >= 2 and all(_info.get(n, {}).get("trained", 0) >= 100 for n in (*SIZE, *(t[0] for t in all_of))):
+        _born[coming[0]] = today
+        all_of, coming = family(first)
     tree = {t[0]: t for t in all_of}
     alive = [*SIZE, *tree]
     taught = None

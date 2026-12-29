@@ -14,7 +14,7 @@
 
   // Houses keep their distance from roads, from each other and from everything else, and every front door opens
   // onto its own clear yard, so nobody ever looks out at a neighbour's wall.
-  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2], [72, 1.2]], SIDE = 1, YARD = 4.6, START = [1.7, 1.6];
+  const ROADS = [[0, 2.75], [12.5, 1.2], [26, 1.2], [40, 1.2], [56, 1.2], [72, 1.2], [90, 1.2]], SIDE = 1, YARD = 4.6, START = [1.7, 1.6];
   const hit = (a, b) => a[0] < b[1] && a[1] > b[0] && a[2] < b[3] && a[3] > b[2];
   function build(room) {
     const F = window._cityBuildingFootprints, list = seeds; seeds = [];
