@@ -185,8 +185,9 @@
   // What the citizens put up from now on is big: a real building of many floors, not a hut
   const TALL = { tower: [9, 16], stepped: [6, 11], round: [5, 9], hall: [3, 5], house: [3, 6], pavilion: [1, 1], glasshouse: [1, 1] };
   function grander(p) { const [a, b] = TALL[p.shape]; return { ...p, size: p.size === 'large' ? 'landmark' : 'grand', floors: Math.max(a, Math.min(b, Math.max(p.floors, a + Math.floor(Math.random() * (b - a + 1))))) }; }
-  function raiseBig(p, by) { // the biggest that fits on free ground
-    const big = grander(p); for (const q of [big, { ...big, size: 'grand' }, { ...big, size: 'large' }, { ...big, size: 'medium' }]) { const made = raise(q, by); if (made) return { ...made, plan: q }; } return null;
+  const DAYWORK = 3 * 3600000; // a building of the day takes the citizens three hours
+  function raiseBig(p, by, ms = DAYWORK) { // the biggest that fits on free ground
+    const big = grander(p); for (const q of [big, { ...big, size: 'grand' }, { ...big, size: 'large' }, { ...big, size: 'medium' }]) { const made = raise(q, by, null, false, { at: Date.now(), ms }); if (made) return { ...made, plan: q }; } return null;
   }
 
   function shapeOf(p, by) {
@@ -295,7 +296,7 @@
     return at;
   }
   let designed = 0;
-  function raise(p, builder, spot, instant) {
+  function raise(p, builder, spot, instant, work) {
     if (designed >= CAP) return null;
     const h = halfOf(p), at = spot || findPlot(p.district, h);
     if (!at) return null;
@@ -311,7 +312,8 @@
     if (window._cityExploreSpots) window._cityExploreSpots.push({ x, z, roofY, label: p.name });
     const floors = (g.userData.floors || []).map(f => ({ ...f, y: f.y + g.position.y }));
     if ((roofY || floors.length) && window._elevators) window._elevators.push({ x, z, r: (halfOf(p) - 0.3) * 1.1 + 0.6, half: halfOf(p) - 0.3, roofY, floors, rooms: g.userData.plan, name: p.name, kind: 'citizen' });
-    if (!instant) { // rises over a few seconds
+    if (work && isBig(p)) window.VyomaSite.add({ g, x, z, h, label: titled(p), ...work });
+    else if (!instant) { // rises over a few seconds
       const t0 = performance.now(); g.scale.y = 0.02;
       const grow = () => { const t = Math.min(1, (performance.now() - t0) / (isBig(p) ? 25000 : 7000)); g.scale.y = 0.02 + 0.98 * (1 - (1 - t) ** 2); if (t < 1) requestAnimationFrame(grow); };
       grow();
@@ -333,8 +335,12 @@
       const p = checkedPlan(b), x = Number(b && b.x), z = Number(b && b.z), who = byName(b && b.by);
       if (!p || !who) continue;
       const same = Number.isFinite(x) && Number.isFinite(z) && isFree(x, z, halfOf(p)); // plot occupied now: rebuild on another one, never lose it
+      const began = Number(b.at) || 0;
+      if (isBig(p) && Date.now() - began < DAYWORK && same) { // still being built: goes on as soon as the city is on the screen
+        const mine = { ...p, x, z, by: who.personName, at: began }, go = () => { const G = window.VyomaGraphics && window.VyomaGraphics.state; if (G && !G.ready && !G.failed) return setTimeout(go, 700); const a = raise(p, mine.by, isFree(x, z, halfOf(p)) ? [x, z] : null, true, { at: began, ms: DAYWORK }); if (a) { mine.x = a.x; mine.z = a.z; } }; kept.push(mine); setTimeout(go, 700); continue;
+      }
       const at = raise(p, who.personName, same ? [x, z] : null, true);
-      if (at) kept.push({ ...p, x: at.x, z: at.z, by: who.personName });
+      if (at) kept.push({ ...p, x: at.x, z: at.z, by: who.personName, at: began });
     }
     store.builds = kept;
     store.trees = store.trees.filter(t => Array.isArray(t) && t.length === 2 && t.every(Number.isFinite)).map(t => plantTree(isFree(t[0], t[1], 0.6) ? t : null)).filter(Boolean);
@@ -347,9 +353,9 @@
     who = hand(who);
     if (((restBuilt >= 6 || window.VyomaHoliday()) && !asked) || !who) return null;
     const had = new Set((window._autoAgentStructures || []).map(b => b.label.split(' (')[0])), left = LANDMARKS.filter(l => !had.has(l[0])), pool = left.length ? left : LANDMARKS, [name, what, shape, roof, color, accent] = pool[Math.floor(Math.random() * pool.length)];
-    const today = dailyDue(), p = checkedPlan({ name, what, shape, roof, color, accent, size: 'large', features: ['trees', 'lamps', 'fountain'], district: 'center', why: 'our city is growing' }), made = p && raiseBig(p, who.personName); if (!made) return null;
+    const today = dailyDue(), p = checkedPlan({ name, what, shape, roof, color, accent, size: 'large', features: ['trees', 'lamps', 'fountain'], district: 'center', why: 'our city is growing' }), made = p && raiseBig(p, who.personName, today ? DAYWORK : asked ? 150000 : 1800000); if (!made) return null;
     restBuilt++; appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}, ${made.plan.floors} floors high.`);
-    if (today) { store.builds.push({ ...made.plan, x: made.x, z: made.z, by: who.personName }); store.builds = store.builds.slice(-KEEP); remember(who.personName, `I built ${name}, a ${what}`); dailyDone(who, [name]); } else designed--; // extra ones last until the page is closed and use none of the allowance
+    if (today) { store.builds.push({ ...made.plan, x: made.x, z: made.z, by: who.personName, at: Date.now() }); store.builds = store.builds.slice(-KEEP); remember(who.personName, `I built ${name}, a ${what}`); dailyDone(who, [name]); } else designed--; // extra ones last until the page is closed and use none of the allowance
     return { x: made.x, z: made.z, label: name, builder: who.personName };
   }
   const NATURE = ['forest', 'lake', 'gardens', 'wildlife', 'solar'];
@@ -487,7 +493,7 @@
         if (made) {
           p = made.plan;
           who.mindTrip = { x: made.x, z: made.z + made.h + 0.9, act: 'Building something new', until: performance.now() + 45000 };
-          store.builds.push({ ...p, x: made.x, z: made.z, by: who.personName }); store.builds = store.builds.slice(-KEEP);
+          store.builds.push({ ...p, x: made.x, z: made.z, by: who.personName, at: Date.now() }); store.builds = store.builds.slice(-KEEP);
           remember(who.personName, `I built ${p.name}, a ${p.what}${p.why ? ': ' + p.why : ''}`);
           appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}${p.why ? ' — ' + p.why : ''}`);
           done.push(p.name);

@@ -164,7 +164,7 @@ window.VyomaTrips = (() => {
   const late = (t) => t.leave || performance.now() > t.until;
 
   // ---------------------------------------------------------------- a day at the beach
-  const FUN = { shore: 'Walking along the shore', sit: 'Sitting by the sea', rest: 'Resting on a beach mat', play: 'Playing on the beach', chat: 'Chatting by the sea', watch: 'Watching the sea' };
+  const FUN = { shore: 'Walking along the shore', sit: 'Sitting by the sea', rest: 'Resting on a beach mat', play: 'Playing on the beach', chat: 'Chatting by the sea', watch: 'Watching the sea', boat: 'Sailing on the sea', dive: 'Scuba diving at the coral reef' };
   const TURN = 22000; // how long one thing lasts before the next
   function lie(o, m) { // on their back on the mat, the head under the parasol
     o.sitting = false; o.lying = true; o.x = m.x - .68; o.z = m.z; o.tripY = groundY(m.x - .25, m.z) + .115; o.worldMesh.rotation.order = 'YXZ'; o.worldMesh.rotation.set(-Math.PI / 2, -Math.PI / 2, 0);
@@ -189,6 +189,7 @@ window.VyomaTrips = (() => {
         const k = Math.floor((performance.now() - party.start) / TURN), here = party.who.filter(p => p.trip && p.trip.there), pair = here.length > 1 && i < 2;
         let what = party.plan[k % party.plan.length]; if (what === 'chat' && !pair) what = 'watch'; if (what === 'watch' && k % 2) what = 'rest';
         const z0 = party.z + Math.sin(k * 2.4) * 9, same = () => !late(t) && Math.floor((performance.now() - party.start) / TURN) === k;
+        if (what === 'boat' || what === 'dive') { const once = t.did !== k; t.did = k; if (once && (yield* what === 'boat' ? window.VyomaUnder.aboard(o, party, 'reef', () => late(t), 'sail') : window.VyomaUnder.scuba(o, 'reef', () => late(t), 60))) continue; what = 'shore'; }
         say(o, FUN[what]);
         if (what === 'shore') { for (let d = side; same(); d = -d) { const x = -280.6 - i * 0.5; yield* until(follow(o, [[x, z0 + d * 5]], WALK * 0.75), same); } }
         else if (what === 'sit' || what === 'rest') {
@@ -306,6 +307,7 @@ window.VyomaTrips = (() => {
     }
     if (count('beach') + who.length > AT_BEACH || alive().filter(o => !o.trip || o.trip.kind !== 'beach').length - who.length < 8) return false;
     const rest = ['shore', 'rest', 'sit', 'watch', 'play', 'chat'].filter(d => d !== doing).sort(() => Math.random() - 0.5);
+    if (!rest.slice(0, 2).some((d) => d === 'boat' || d === 'dive') && !/boat|dive/.test(doing)) rest.splice(1, 0, Math.random() < .5 ? 'boat' : 'dive'); // everybody loves the water
     const party = { who, z: -6 + (Math.random() - 0.5) * 24, plan: FUN[doing] ? [doing, rest[0], rest[1], doing] : rest, start: 0, ball: null };
     const ride = by ? by === 'ride' : Math.random() < 0.6;
     who.forEach((o, i) => begin(o, { kind: 'beach', ride, party, why: why || '', stay: clamp(stay || 90000 + Math.random() * 90000, 30000, 300000), over: i ? null : over }, beach));

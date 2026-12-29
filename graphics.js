@@ -117,6 +117,7 @@
     }
     return { tex: dataTexture(out, S, true), nrm: dataTexture(nrm, S, true), raw: f };
   })();
+  U.vyDeep = { value: { x: 0, y: 1, z: 0, w: 1 } }; // the visitor is under water: on, how murky, sea or lake, daylight
   U.vyNoise = { value: NOISE.tex };
   U.vyNrm = { value: NOISE.nrm };
   const lampData = new Uint8Array(CITY.res * CITY.res * 4);
@@ -128,7 +129,7 @@
   // GLSL shared by every fogged material: sky colour, aerial haze, street lighting
   // ---------------------------------------------------------------------------
   const GLSL_UNIFORMS = `
-    uniform vec4 vyCam, vySun, vyMoon, vyZen, vyHor, vyGlow, vyEnv;
+    uniform vec4 vyCam, vySun, vyMoon, vyZen, vyHor, vyGlow, vyEnv, vyDeep;
     uniform sampler2D vyNoise, vyNrm, vyLamp, vyMask;`;
   const GLSL_SKY = `
     vec3 vySkyBase(vec3 d) {
@@ -146,12 +147,13 @@
   #ifdef USE_FOG
     ${GLSL_UNIFORMS}
     ${GLSL_SKY}
+    ${window.VyomaUnder.WATER}
   #endif`;
   SC.fog_fragment = `
   #ifdef USE_FOG
     float fogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
     vec3 vyDir = normalize(vec3((gl_FragCoord.xy / vyCam.zw * 2.0 - 1.0) * vyCam.xy, -1.0)) * mat3(viewMatrix);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, vySkyBase(vec3(vyDir.x, max(vyDir.y, 0.015), vyDir.z)), fogFactor);
+    ${window.VyomaUnder.FOG} gl_FragColor.rgb = mix(gl_FragColor.rgb, vySkyBase(vec3(vyDir.x, max(vyDir.y, 0.015), vyDir.z)), fogFactor);
   #endif`;
   // Street lamps and room lights are baked into one top-down light map, so a whole city of
   // lamps costs a single texture read instead of dozens of real-time lights.
@@ -1396,7 +1398,7 @@ ${ANIMAL_MOVE}
 
   function dressWorld() {
     surfTerrain.material = terrainMaterial(); surfTerrain.receiveShadow = true;
-    surfWater.material = waterMaterial(); window.VyomaSea.build(U, GLSL_UNIFORMS, waterMaterial); window.VyomaSea.spring = (g, x, y, z, s) => window.VyomaSea.jet(U, GLSL_UNIFORMS, g, x, y, z, s);
+    surfWater.material = waterMaterial(); window.VyomaSea.build(U, GLSL_UNIFORMS, waterMaterial); window.VyomaUnder.build(U, GLSL_UNIFORMS, GLSL_SKY); window.VyomaSea.spring = (g, x, y, z, s) => window.VyomaSea.jet(U, GLSL_UNIFORMS, g, x, y, z, s);
     marineParticles.visible = false; // sits under opaque ground, never on screen
     if (window._gCloudInst) window._gCloudInst.visible = false; // replaced by the cloud layer in the sky
     const soft = radialTexture();

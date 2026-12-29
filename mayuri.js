@@ -24,7 +24,7 @@ window.VyomaMayuri = (() => {
   const weight = (k, x, z) => { const [cx, cz, rx, rz] = LANDS[k]; return 1 - soft(.74, 1, Math.hypot((x - cx) / rx, (z - cz) / rz)); };
   const biome = (x, z) => { for (const k in LANDS) { const w = weight(k, x, z); if (w > 0) return [k, w]; } return ['plains', 1]; };
   const LAKES = [[430, 400, 24], [-96, 500, 30], [-6, 566, 23], [-60, -498, 36]]; // the oasis, two lagoons, the frozen lake
-  const lake = (h, x, z) => { for (const [a, b, r] of LAKES) { const d = Math.hypot(x - a, z - b); if (d < r + 16) h = mix(-1.5, Math.min(h, mix(.5, h, soft(r, r + 16, d))), soft(r * .55, r + 5, d)); } return h; };
+  const lake = (h, x, z) => { for (const [a, b, r] of LAKES) { const d = Math.hypot(x - a, z - b); if (d < r + 16) h = mix(-1.5, Math.min(h, mix(.5, h, soft(r, r + 16, d))), soft(r * .55, r + 5, d)) - 2.1 * (1 - soft(r * .3, r * .95, d)); } return h; }; // deep enough to dive in
   function shape(k, x, z) {
     if (k === 'desert') { const a = Math.sin(x * .034 + Math.sin(z * .021) * 1.7), b = Math.sin(z * .029 - x * .012 + 1.3); return 1.1 + 6.2 * Math.pow(.5 + .5 * a, 2.2) * (.45 + .55 * (.5 + .5 * b)) + 1.2 * (.5 + .5 * b); }
     if (k === 'canyon') { const n = Math.sin(x * .031 + 1.2) * Math.cos(z * .037) + .5 * Math.sin(x * .058 - z * .049), rz = -460 + 42 * Math.sin(x * .019), d = Math.abs(z - rz), wall = soft(12, 40, d); let h = 1.2 + .3 * Math.sin(x * .2) + (soft(.28, .52, n) * 17 + soft(.72, .98, n) * 13) * wall; return mix(-1.4, h, soft(5, 15, d)); }
@@ -37,7 +37,7 @@ window.VyomaMayuri = (() => {
     const r = vyoma(x, z); if (r < 124) return h; const [k, w] = biome(x, z); if (k !== 'plains') h = mix(h, lake(shape(k, x, z), x, z), w);
     if (x > 200) h += peaks(x, z);
     if (x > 114) { let t = (1 - soft(8, 30, built(x, z))) * soft(124, 136, r); t *= soft(15, 21, Math.hypot(x - 219, z + 6)); h = mix(h, BASE, t); }
-    const rim = Math.max(x, Math.abs(z)); return x > -286 && rim > 716 ? mix(h, -4, soft(716, 748, rim)) : h;
+    const rim = Math.max(x, Math.abs(z)); return x > -286 && rim > 716 ? mix(h, -4, soft(716, 748, rim)) : window.VyomaUnder.bed(x, z, h);
   }
   const aside = (x, z, r) => { if (x < 120) return z; const lo = mainZ(x) - 8 - r, hi = RAIL + 9 + r; return z > lo && z < hi ? (z < (lo + hi) / 2 ? lo : hi) : z; }; // peaks leave the pass free
   const f1 = (v) => v.toFixed(3), EL = (k) => `length((w - vec2(${f1(LANDS[k][0])}, ${f1(LANDS[k][1])})) / vec2(${f1(LANDS[k][2])}, ${f1(LANDS[k][3])}))`;

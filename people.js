@@ -411,6 +411,7 @@ window.VyomaPeople = function (kit) {
     dance: (t) => { const k = S(t * 2.0); return [-1.35 - k * .75, -1.35 + k * .75, -.75 + k * .35, -.75 - k * .35, -.30, -.30, S(t * 4) * .04, -.04, k * .30]; },
     pray: () => [-.62, -.62, -1.52, -1.52, .36, .36, .04, .28, 0],
     look: (t) => [-.55, -1.05, -1.0, -1.35, .16, .16, .10, -.06, S(t * .2) * .05],
+    row: (t) => { const p = S(t * 2.6), q = Math.cos(t * 2.6); return [-1.0 - .28 * p, -1.0 - .28 * p, -.75 + .6 * p, -.75 + .6 * p, .1, .1, .10 + .24 * p, -.10 - .1 * p, S(t * .3) * .16 + q * .02]; },
     drive: (t) => [-.86, -.86, -.52, -.52, .02, .02, .02, .02, S(t * .33) * .2], ride: (t) => [-1.02, -1.02, -.30, -.30, .12, .12, .16, -.10, S(t * .3) * .16], pedal: (t) => [-1.0, -1.0, -.24, -.24, .08, .08, .20, -.14, S(t * .3) * .16],
     sit: (t) => [-.42, -.42, -.62, -.62, .20, .20, .02, .02 + S(t * .4) * .04, S(t * .33) * .22],
     sip: (t) => { const k = Math.min(1, up(S(t * .55)) * 2.2) ** 2; return [-.45, -.55 - k * .28, -.75, -.70 - k * 1.25, .16, .12 + k * .16, .05, .10 - k * .16, S(t * .3) * .25]; },
@@ -448,7 +449,7 @@ window.VyomaPeople = function (kit) {
   const g0 = (r) => r.g.userData.chair;
   function atWork(r, job, t) {
     // Nobody works without stopping: every ten seconds or so the hands rest and they look up, each at their own moment
-    const own = t + r.seed * 7, w0 = own % (11 + r.seed), away = job === 'sit' || job === 'sip' || job === 'drive' || job === 'ride' || job === 'pedal' || job === 'dance' || job === 'guitar' ? 0 : Math.max(0, Math.min(1, w0 / .7, (2.6 - w0) / .7)), ease = away * away * (3 - 2 * away), a = JOB[job](own), side = S(Math.floor(own / (11 + r.seed)) * 2.3 + r.seed) > 0 ? 1 : -1;
+    const own = t + r.seed * 7, w0 = own % (11 + r.seed), away = job === 'sit' || job === 'sip' || job === 'drive' || job === 'row' || job === 'ride' || job === 'pedal' || job === 'dance' || job === 'guitar' ? 0 : Math.max(0, Math.min(1, w0 / .7, (2.6 - w0) / .7)), ease = away * away * (3 - 2 * away), a = JOB[job](own), side = S(Math.floor(own / (11 + r.seed)) * 2.3 + r.seed) > 0 ? 1 : -1;
     const calm = g0(r) ? [-.55, -.55, -.75, -.75, .16, .16, .02, -.02, side * .5] : [-.30, -.40, -.70, -.85, .10, .12, -.02, -.04, side * .5];
     const [la, ra, le, re, li, ri, lean, nod, look] = a.map((v, i) => v + (calm[i] - v) * ease), g = r.g, k = r.eased = Math.min(1, (r.eased || 0) + .06), L = g.children[0], R = g.children[1];
     L.rotation.set(la * k, 0, li * k); R.rotation.set(ra * k, 0, -ri * k); r.elbows[0].rotation.x = -.16 + (le + .16) * k; r.elbows[1].rotation.x = -.16 + (re + .16) * k; bend(r, lean * k); r.nod = nod * k; r.look2 = look * k;
