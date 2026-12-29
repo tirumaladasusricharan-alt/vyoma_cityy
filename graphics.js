@@ -7,39 +7,48 @@
  * static meshes into a few draw calls, and runs the HDR post-processing chain.
  *
  * Quality adapts to the measured frame rate. To pin a level for testing, open the page
- * with ?gfx=0 (best) ... ?gfx=4 (fastest), or ?gfx=off for the original renderer.
+ * with ?gfx=0 (best) ... ?gfx=4 (fastest).
  */
 (function () {
   'use strict';
   const query = new URLSearchParams(location.search).get('gfx');
-  if (typeof THREE === 'undefined' || query === 'off') return;
+  if (typeof THREE === 'undefined') return;
 
   // Safety net for weak devices: if the browser died or lost its graphics chip while starting, the next
-  // visit tries a lighter version of the new look, and only then (for an hour) the original renderer.
+  // visit tries a lighter version of the same look, and after that the lightest one. There is no other look.
   // Open the page with ?gfx=debug to see what this device is doing, or ?gfx=reset to try again from scratch.
   const PHONE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches && !/Windows/.test(navigator.userAgent));
-  const KEY = 'vyomaGfx2', note = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } } };
+  const KEY = 'vyomaGfx3', note = { get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }, set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); return true; } catch (e) { return false; } } };
   if (query === 'reset') note.set({});
   const past = note.get(), auto = query === null || query === 'info' || query === 'debug' || query === 'reset';
-  const tries = auto && past.until > Date.now() ? past.tries || 0 : 0, LITE = tries === 1;
+  const tries = auto && past.until > Date.now() ? Math.min(2, past.tries || 0) : 0, LITE = tries > 0, TINY = tries > 1;
   const infoBox = (text) => { // a small tag on the left edge, clear of the controls; tap it for the details
     const d = document.createElement('div'), tag = document.createElement('span'), more = document.createElement('div');
     d.style.cssText = 'position:fixed;left:0;top:45%;z-index:9999;max-width:70vw;padding:3px 7px;border-radius:0 6px 6px 0;background:#000a;color:#8f8;font:10px monospace;cursor:pointer'; more.style.cssText = 'display:none;white-space:pre-wrap;margin-top:4px';
     d.append(tag, more); d.onclick = () => { more.style.display = more.style.display === 'none' ? 'block' : 'none'; };
-    d.say = (t) => { tag.textContent = /^Orig/.test(t) ? 'old look' : 'new look'; more.textContent = t; }; d.say(text); document.body.appendChild(d); return d;
+    d.say = (t) => { tag.textContent = 'graphics'; more.textContent = t; }; d.say(text); document.body.appendChild(d); return d;
   };
-  if (tries > 1) { if (query === 'debug') addEventListener('load', () => infoBox('Original look in use. Reason: ' + (past.why || 'the page closed while starting') + '\n' + navigator.userAgent)); return; }
   let gaveUp = false, settled = !auto;
-  const failNote = (why) => note.set({ tries: tries + 1, until: Date.now() + 36e5, why: String(why).slice(0, 600) });
+  const failNote = (why) => note.set({ tries: Math.min(2, tries + 1), until: Date.now() + 36e5, why: String(why).slice(0, 600) });
   function settle() { if (!settled && !gaveUp) { settled = true; note.set(tries ? past : {}); } } // started fine, or the person simply left
   if (auto && PHONE) {
     failNote('the page closed while starting' + (LITE ? ' (light version)' : ''));
     addEventListener('pagehide', settle);
     document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); });
   }
+  const AGAIN = 'vyomaAgain'; let reloads = 0; try { reloads = (JSON.parse(sessionStorage.getItem(AGAIN)) || []).filter((t) => t > Date.now() - 3e5).length; } catch (e) { reloads = 9; }
+  function reload() { try { sessionStorage.setItem(AGAIN, JSON.stringify([...(JSON.parse(sessionStorage.getItem(AGAIN)) || []), Date.now()].slice(-9))); } catch (e) { /* private window */ } location.reload(); }
+  function sorry() { // nothing lighter is left: say so and offer another try
+    const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;text-align:center;color:#eaf2fb;font:600 16px system-ui,sans-serif;background:linear-gradient(#2f5f9a,#a9c4dc)';
+    d.textContent = 'The 3D city could not start. Close other apps or tabs, then try again.'; const b = document.createElement('button'); b.textContent = 'Try again'; b.style.cssText = 'padding:12px 22px;border:0;border-radius:10px;background:#0ea5e9;color:#fff;font:600 16px system-ui,sans-serif'; b.onclick = () => location.reload(); d.append(b); renderer.domElement.after(d);
+  }
   function giveUp(why) { // reload into the next lighter version
-    if (gaveUp) return; gaveUp = true; console.warn('Enhanced graphics unavailable, stepping down:', why);
-    if (auto && failNote(why) && note.get().tries) location.reload();
+    if (gaveUp) return; gaveUp = true; console.warn('The graphics stopped, starting a lighter version:', why); G.failed = true;
+    if (auto) failNote(why); if (auto && reloads < 4) reload(); else sorry();
+  }
+  function lost() { // a phone takes the graphics chip away from a page in the background: that is no fault, the city simply starts again when the person returns
+    if (gaveUp) return; if (!settled && !document.hidden) return giveUp('graphics context lost'); gaveUp = true; G.failed = true;
+    const back = () => { if (!document.hidden) { if (reloads < 4) reload(); else sorry(); } }; if (document.hidden) document.addEventListener('visibilitychange', back); else back();
   }
 
   // ---------------------------------------------------------------------------
@@ -854,7 +863,7 @@
     if (key === rtKey) return;
     rtKey = key;
     [rt, aoA, aoB, ...chain].forEach(t => { if (t) { if (t.depthTexture) t.depthTexture.dispose(); t.dispose(); } });
-    const o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+    const gl = renderer.getContext(), hdr = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'), o = { type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     rt = new THREE.WebGLRenderTarget(w, h, Object.assign({}, o, { depthBuffer: true, samples: L.msaa }));
     rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     const hw = Math.max(1, w >> 1), hh = Math.max(1, h >> 1);
@@ -926,7 +935,7 @@
         dead.push([parent, mesh]);
       };
       if (g.isMesh) visit(g, g.matrix, localLifeGroup); else collect(g, g.matrix, botSet, visit);
-      if (inB && window.VyomaFacades) window.VyomaFacades.dress(parts, g.position.x, g.position.z, seed, K, (geo, mat, d) => { if (!trims.has(g)) trims.set(g, new Batch()); trims.get(g).add(geo, mat, d); });
+      if (inB && window.VyomaFacades && !TINY) window.VyomaFacades.dress(parts, g.position.x, g.position.z, seed, K, (geo, mat, d) => { if (!trims.has(g)) trims.set(g, new Batch()); trims.get(g).add(geo, mat, d); });
     }
     yield;
 
@@ -1258,7 +1267,7 @@
     if (!e) {
       const o = window.VyomaAnimals(def, MAKERS); if (!o) return;
       const make = (div, far) => beastGeometry(o, div, far, false);
-      e = [null, make(LITE ? 13 : PHONE ? 15 : 18, false), make(PHONE || LITE ? 12 : 13, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 24 : 38, false)); // close-up body is built on first approach
+      e = [null, make(TINY ? 11 : LITE ? 13 : PHONE ? 15 : 18, false), make(TINY ? 9 : PHONE || LITE ? 12 : 13, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 24 : 38, false)); // close-up body is built on first approach
       e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
     }
     const tail = a.tail; g.children.filter(c => c.isMesh && c !== tail).forEach(c => g.remove(c));
@@ -1465,7 +1474,7 @@
 
   function* init() { // runs in short slices so the page stays responsive
     const gl = renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info'), gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
-    if (!renderer.capabilities.isWebGL2 || !(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) throw new Error('HDR rendering is not supported here');
+    if (!renderer.capabilities.isWebGL2) throw new Error('WebGL 2 is not supported here');
     G.level = PHONE ? 4 : /SwiftShader|Basic Render|llvmpipe/i.test(gpu) ? 4 : /Intel|UHD|Iris|Mali|Adreno/i.test(gpu) && !/Arc/i.test(gpu) ? 2 : 1;
     if (query !== null && LEVELS[+query]) { G.level = +query; G.pinned = true; }
     G.gpu = gpu;
@@ -1595,7 +1604,7 @@
         wait.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#dbe9f7;font:600 16px system-ui,sans-serif;background:linear-gradient(#2f5f9a,#a9c4dc)';
         renderer.domElement.after(wait);
         starting = init(); G.stats.t0 = performance.now(); renderer.debug.onShaderError = (gl, prog, vs, fs) => giveUp((gl.getShaderInfoLog(vs) || '') + (gl.getShaderInfoLog(fs) || '') + (gl.getProgramInfoLog(prog) || ''));
-        renderer.domElement.addEventListener('webglcontextlost', () => giveUp('graphics context lost'));
+        renderer.domElement.addEventListener('webglcontextlost', lost);
         return;
       }
       for (const t = performance.now(); performance.now() - t < 30;) if (starting.next().done) break;
@@ -1604,7 +1613,7 @@
     }
     frame++; if (compiled) govern();
     if (compiled && ++shown === 40) settle(); // running well
-    if (query === 'debug' && shown % 30 === 1) { info = info || infoBox(''); info.say(`New look${LITE ? ' (light version)' : ''}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`); }
+    if (query === 'debug' && shown % 30 === 1) { info = info || infoBox(''); info.say(`${TINY ? 'Lightest version' : LITE ? 'Light version' : 'Full version'}, level ${G.level}, ${Math.round(G.stats.ms || 0)} ms\n${G.gpu}\n${past.why ? 'Earlier problem: ' + past.why : ''}`); }
     const L = LEVELS[G.level], outdoor = (viewMode === 'surface' || viewMode === 'mountain') && !microActive;
     if (frame % 20 === 1) { if (bakedLife && localLifeGroup.children.length === 0) { people.length = animals.length = 0; } dressNew(); }
     renderer.getSize(_sz);
@@ -1649,9 +1658,8 @@
     state: G, levels: LEVELS,
     render() {
       if (!G.failed) {
-        try { draw(); return; } catch (e) { G.failed = true; if (wait) { wait.remove(); wait = null; } giveUp(e); console.warn('Enhanced graphics unavailable, using the basic renderer:', e); renderer.setRenderTarget(null); renderer.autoClear = true; scene.environment = null; }
+        try { draw(); } catch (e) { giveUp(e); }
       }
-      renderer.render(scene, camera);
     }
   };
 })();

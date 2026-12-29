@@ -654,5 +654,24 @@ class SpareMind(unittest.TestCase):
             self.assertIsNone(self.s.ask("s", "u"))
 
 
+class OwnStoryOnlyWhenAsked(unittest.TestCase):
+    def ask(self, text):
+        called = []
+
+        def ai(s, u, m):
+            called.append(1)
+            return json.dumps({"lines": [{"who": "Max", "text": "From the AI."}]})
+        mind.think({"mode": "reply", "speaker": "Max", "text": text, "state": {}}, ai, "now")
+        return bool(called)
+
+    def test_general_questions_reach_the_ai(self):
+        for q in ("how do magnets work?", "what is the best way to cook rice?", "why do children need sleep?", "how does a neural network learn?"):
+            self.assertTrue(self.ask(q), q)
+
+    def test_questions_about_them_come_from_their_own_mind(self):
+        for q in ("what is your work here?", "Max what is your goal?", "do you have kids?", "are you better than opus?"):
+            self.assertFalse(self.ask(q), q)
+
+
 if __name__ == "__main__":
     unittest.main()

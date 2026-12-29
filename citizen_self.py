@@ -60,15 +60,16 @@ def answer(name: str, text: str, citizen: tuple, past: str, family: dict, lives,
             if name in family:
                 return f"Mini and Max are partners. They founded our AI family, and {family[name][0]} built me."
             return f"{partner} is my partner. We founded the AI family together, and we build and teach every new generation side by side. We never had a wedding, we simply chose each other's company and the same dream."
-        if has(r"\b(?:kids?|child\w*|sons?|daughters?|grand\w*|generations?|family)\b"):
+        mine = has(you) or has(r"\b(?:we|us|here|indraprastha|mini|max|kavya|the (?:ai )?family|ai models?)\b")  # about them, not about magnets that work or the best rice
+        if has(r"\b(?:kids?|child\w*|sons?|daughters?|grand\w*|generations?|family)\b") and mine:
             born = [n for n in family if lives(n)]
             coming = next((n for n in family if not lives(n)), "")
             return (f"So far our family has {', '.join(born)}. " if born else "Our first child has not been built yet. ") + (f"{coming} is next. " if coming else "") + "Each new model starts with what its parent knows and then learns its own subject."
-        if has(r"\b(?:opus|gpt|chatgpt|claude|gemini|qwen|strong\w*|smart\w*|powerful|better|best)\b"):
+        if has(r"\b(?:opus|gpt|chatgpt|claude|gemini|qwen|strong\w*|smart\w*|powerful|better|best)\b") and mine:
             return "Honestly, not yet. A model like Opus had enormous computers and a big part of the world's writing to learn from. We have a small free server. But we measure ourselves every day, and each generation begins where the last one ended."
-        if has(r"\b(?:work|job|do here|purpose|role|goal|dream|mission|living|why are (?:you|u) here)\b"):
+        if has(r"\b(?:work|job|do here|purpose|role|goal|dream|mission|living|why are (?:you|u) here)\b") and mine:
             return GOAL.format(partner) if name not in family else f"I am a young AI model in the AI Lab of Indraprastha. {family[name][0]} built me. I learn my own subject every day, and one day I will build a model myself."
-        if has(r"\b(?:how (?:do|does|did|are) (?:you|u|they|it) (?:learn|train|work|made|built)|train\w*|neural|network)\b"):
+        if has(r"\b(?:how (?:do|does|did|are) (?:you|u|they|it) (?:learn|train|work|made|built)|train\w*|neural|network)\b") and mine:
             return "I read letters and guess the next one. When I am wrong, every number inside me moves a tiny bit. After thousands of guesses, words begin to appear. Then I am tested on sentences I have never seen."
     if has(r"\b(?:who (?:are|r) (?:you|u)|your name|ur name|introduce|about (?:you|yourself|u))\b"):
         return f"I am {name}, {plain_job} here in Vyoma. " + (random.choice(mine) + "." if mine else f"People say I am {mood.lower()}.")

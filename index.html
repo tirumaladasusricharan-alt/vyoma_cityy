@@ -18,7 +18,7 @@
   <script src="farm.js?v=2"></script>
   <script src="growth.js?v=4"></script>
   <script src="people.js?v=5"></script>
-  <script src="graphics.js?v=23"></script>
+  <script src="graphics.js?v=24"></script>
   <script src="rooms.js?v=7"></script>
   <script src="brain.js?v=3"></script>
   <script src="heart.js?v=2"></script>
@@ -437,7 +437,7 @@
     const container = document.getElementById('viewport');
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(62, container.clientWidth / container.clientHeight, 0.02, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: !window.VyomaGraphics, powerPreference: 'high-performance' });
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     const _isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(_isMobile ? 1 : Math.min(window.devicePixelRatio, 1.5));
@@ -4454,7 +4454,7 @@
       }
 
       if (year % 5 === 0) updateTelemetry();
-      if (window.VyomaGraphics) window.VyomaGraphics.render(); else renderer.render(scene, camera);
+      window.VyomaGraphics.render();
     }
 
     window.addEventListener('resize', () => {
