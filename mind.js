@@ -10,7 +10,7 @@
   const GAP = 150000, GAP_IDLE = 600000, GAP_OFF = 180000;  // time between their own thoughts (each one uses up some of the free AI allowance that people's questions need)
   const STORE = 'vyomaMind1';
   const PLACES = {
-    cafe: [-4.6, -2.4, 'the Café'], clinic: [5.2, -9.7, 'the Hospital'], salon: [-4.6, -9.6, 'the Salon'], temple: [0, -13.2, 'the Temple'],
+    cafe: [-4.6, -2.4, 'the Café'], clinic: [5.5, -9.7, 'the Hospital'], salon: [-4.6, -9.6, 'the Salon'], temple: [0, -13.2, 'the Temple'],
     tower: [-5, -14.2, 'the Tower Lobby'], park: [5.2, 1.9, 'the Park'], plaza: [2.4, -1.2, 'the Plaza'], construction: [9.5, 2.2, 'the Construction Site'],
     farm: [-19.3, 44.2, 'the Farm'], mall: [-30.6, -52.6, 'the Grand Mall'], casino: [19.2, -51.7, 'the Casino'], theatre: [-19.2, -51.5, 'the Theatre']
   };

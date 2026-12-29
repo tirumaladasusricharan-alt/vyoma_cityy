@@ -273,7 +273,7 @@ window.VyomaTrips = (() => {
   }
 
   // ---------------------------------------------------------------- starting, running, ending
-  const canReach = (x, z) => { const g = walls(), k = Math.round((z - OZ) / S) * W + Math.round((x - OX) / S); return !!g[k]; };
+  const canReach = (x, z) => { if (x > 96) return false; const g = walls(), k = Math.round((z - OZ) / S) * W + Math.round((x - OX) / S); return !!g[k]; };
   const doorOf = (b) => { const foot = (window._cityBuildingFootprints || []).find(q => Math.hypot(q.x - b.x, q.z - b.z) < 0.3); return b.z + (foot && foot.d ? foot.d / 2 + 0.6 : foot ? foot.r + 0.5 : b.half * 1.4 + 0.5); };
   const alive = () => organisms.filter(o => o.stage >= 4);
   const count = (kind) => alive().filter(o => o.trip && o.trip.kind === kind).length;

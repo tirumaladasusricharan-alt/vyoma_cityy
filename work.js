@@ -41,7 +41,7 @@ window.VyomaWork = (() => {
   // Who works in which room, and at what
   const IN = {
     Nikki: [-4.6, -2.4, 'kitchen', 0, 'Working at the counter of the Café'], Uma: [13.5, -2.4, 'kitchen', 1, 'Working at the bakery oven'], Vinita: [-4.6, -9.6, 'salon', 0, 'Working on a haircut at the Salon'],
-    Anell: [5.2, -10.7, 'care', 0, 'Working with a patient at the Hospital'], Bindu: [5.2, -10.7, 'care', 1, 'Working on patient reports at the Hospital', 1], Nimmu: [5.2, -10.7, 'care', 2, 'Working on the medicine shelves at the Hospital'], Sofie: [5.2, -10.7, 'care', 0, 'Working on the ward round at the Hospital', 1],
+    Anell: [5.5, -10.65, 'care', 0, 'Working with a patient at the Hospital'], Bindu: [5.5, -10.65, 'care', 1, 'Working on patient reports at the Hospital', 1], Nimmu: [5.5, -10.65, 'care', 2, 'Working on the medicine shelves at the Hospital'], Sofie: [5.5, -10.65, 'care', 0, 'Working on the ward round at the Hospital', 1],
     Tanishma: [-13.5, -9.6, 'books', 0, 'Studying at the City Library'], Madhav: [-13.5, -9.6, 'books', 1, 'Studying at the City Library'], Maya: [-18, -38, 'museum', 0, 'Working as a guide at the Museum'], Zara: [-32, 12, 'shop', 0, 'Working at the till of the mall'],
     Vamshi: [-5, 7.5, 'work', 0, 'Working on a new program at the Tech Hub'], Dev: [-5, 7.5, 'work', 1, 'Working on a circuit at the Tech Hub'], Pavan: [-5, 7.5, 'work', 2, 'Working on spare parts at the Tech Hub'], Kiran: [-5, 7.5, 'work', 3, 'Working on a solar battery at the Tech Hub']
   };
@@ -112,7 +112,7 @@ window.VyomaWork = (() => {
   }
 
   // A break: tea at the café, a haircut, a check-up, a book. So the people at work have somebody to look after.
-  const SEATS = [[-4.6, -9.6, 'salon', [0, -.68, 0, -1, 'sit', .31], 'Having a haircut at the Salon'], [5.2, -10.7, 'care', [-.86, -.42, 1, 0, 'sit', .38], 'Having a check-up at the Hospital', 0], [5.2, -10.7, 'care', [-.86, -.42, 1, 0, 'sit', .38], 'Having a check-up at the Hospital', 1],
+  const SEATS = [[-4.6, -9.6, 'salon', [0, -.68, 0, -1, 'sit', .31], 'Having a haircut at the Salon'], [5.5, -10.65, 'care', [-.86, -.42, 1, 0, 'sit', .38], 'Having a check-up at the Hospital', 0], [5.5, -10.65, 'care', [-.86, -.42, 1, 0, 'sit', .38], 'Having a check-up at the Hospital', 1],
     ...[[-4.6, 'Having tea at the Café'], [13.5, 'Having a snack at the Bakery']].flatMap(([x, text]) => [[-.98, -.06, 1], [.98, .66, -1], [-.98, .66, -1], [.98, -.06, 1]].map(([a, b, f]) => [x, -2.4, 'kitchen', [a, b, 0, f, 'sip', .24], text])), [-13.5, -9.6, 'books', [-1.02, .5, 1, 0, 'read', .205], 'Reading on the library sofa']];
   function treat(o, i) { // a free seat for this break, or null: then they look round the city
     const b = block(i), had = o.treat; if (had && had.b === b) return had.s;
