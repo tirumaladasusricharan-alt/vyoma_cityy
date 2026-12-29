@@ -1,4 +1,4 @@
-"""Spare minds: other free AI services that answer when the usual one has reached its limit for now.
+"""Spare minds: other AI services (Claude, then free ones) that answer when the usual one has reached its limit for now.
 
 Each is used only when its key is set (as an environment variable, or in a local file ending in .key, which git ignores)
 and only for people's questions, so background life never spends it. A service that says "slow down" is left alone for a while.
@@ -6,9 +6,11 @@ and only for people's questions, so background life never spends it. A service t
 import json
 import os
 import pathlib
+import threading
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 
 HERE = pathlib.Path(__file__).parent
 # (environment variable, local key file, address, models in order, how much to reason)
@@ -18,8 +20,12 @@ SERVICES = (
     ("OPENROUTER_API_KEY", "openrouter.key", "https://openrouter.ai/api/v1/chat/completions",
      ("google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free", "openrouter/free"), None),
 )
+CLAUDE = "claude-haiku-5-5"  # paid, but the least costly Claude: about 0.05 US cents an answer
+CLAUDE_PER_DAY = 500  # the site is public, so its owner's money is protected: roughly 25 US cents a day at most
 TIME = 14.0  # seconds a person is kept waiting at most
 _rest: dict[str, float] = {}  # model -> when it may be asked again
+_claude_used: deque = deque()
+_lock = threading.Lock()
 
 
 def key(name: str, file: str) -> str:
@@ -40,8 +46,40 @@ def _post(url: str, secret: str, body: dict, timeout: float) -> str:
     return str(data["choices"][0]["message"].get("content") or "").strip()
 
 
+def _post_claude(secret: str, body: dict, timeout: float) -> dict:
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=json.dumps(body).encode("utf-8"), method="POST", headers={
+        "Content-Type": "application/json", "x-api-key": secret, "anthropic-version": "2026-10-21"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read(400_000).decode("utf-8"))
+
+
+def ask_claude(system: str, user: str) -> str | None:
+    secret, now = key("ANTHROPIC_API_KEY", "claude.key"), time.time()
+    if not secret or _rest.get(CLAUDE, 0) > now:
+        return None
+    with _lock:
+        while _claude_used and _claude_used[0] < now - 86_400:
+            _claude_used.popleft()
+        if len(_claude_used) >= CLAUDE_PER_DAY:
+            return None
+        _claude_used.append(now)
+    try:
+        data = _post_claude(secret, {"model": CLAUDE, "max_tokens": 900, "thinking": {"type": "disabled"}, "system": system, "messages": [{"role": "user", "content": user}]}, 9.0)
+        if data.get("stop_reason") == "refusal":
+            return None
+        return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip() or None
+    except urllib.error.HTTPError as err:  # 429 and 529 pass quickly; a wrong key or no credit does not
+        _rest[CLAUDE] = time.time() + (60 if err.code in (429, 500, 529) else 600)
+    except Exception:
+        pass
+    return None
+
+
 def ask(system: str, user: str) -> str | None:
     until = time.time() + TIME
+    words = ask_claude(system, user)
+    if words:
+        return words
     for name, file, url, models, effort in SERVICES:
         secret = key(name, file)
         if not secret:

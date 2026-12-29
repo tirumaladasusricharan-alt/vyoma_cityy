@@ -632,6 +632,23 @@ class SpareMind(unittest.TestCase):
             self.assertEqual(self.s.ask("s", "u"), "plain")
         self.assertEqual([a[2] for a in self.asked], [True, False])
 
+    def test_claude_comes_first_and_has_a_daily_share(self):
+        self.s._claude_used.clear()
+        self.addCleanup(self.s._claude_used.clear)
+        good = {"stop_reason": "end_turn", "content": [{"type": "thinking"}, {"type": "text", "text": "hello"}]}
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a"}), mock.patch.object(self.s, "CLAUDE_PER_DAY", 2), self.post("free"), \
+                mock.patch.object(self.s, "_post_claude", return_value=good) as call:
+            self.assertEqual([self.s.ask("s", "u") for _ in range(3)], ["hello", "hello", "free"])
+            self.assertEqual(call.call_count, 2)
+
+    def test_claude_without_credit_hands_over_and_rests(self):
+        self.s._claude_used.clear()
+        self.addCleanup(self.s._claude_used.clear)
+        err = urllib.error.HTTPError("u", 400, "x", {}, None)
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "a"}), self.post("free", "free"), mock.patch.object(self.s, "_post_claude", side_effect=err) as call:
+            self.assertEqual([self.s.ask("s", "u") for _ in range(2)], ["free", "free"])
+            self.assertEqual(call.call_count, 1)
+
     def test_nothing_happens_without_a_key(self):
         with mock.patch.object(self.s, "key", lambda *a: ""), self.post():
             self.assertIsNone(self.s.ask("s", "u"))

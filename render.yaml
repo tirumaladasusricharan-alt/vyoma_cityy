@@ -11,6 +11,8 @@ services:
         value: "3.11.9"
       - key: GROQ_API_KEY
         sync: false
+      - key: ANTHROPIC_API_KEY # a spare for when Groq reaches its limit; paid, capped per day in citizen_spare.py
+        sync: false
       - key: GEMINI_API_KEY # a free spare for when Groq reaches its limit (aistudio.google.com/apikey)
         sync: false
       - key: OPENROUTER_API_KEY # another free spare (openrouter.ai/keys)
