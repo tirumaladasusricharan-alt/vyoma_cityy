@@ -963,7 +963,8 @@
 
     const addMesh = (batch, mat, shadow, name) => {
       if (batch.empty) return null;
-      const mesh = new THREE.Mesh(batch.geometry(), mat); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = name;
+      const mesh = new THREE.Mesh(batch.geometry(), mat); mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.name = name; for (const k of ['p', 'n', 'f', 'c', 's', 'm', 'i']) batch[k] = null; // the builder's own copy is not needed any more
+     
       if (name === 'vyCity' || name === 'vyTrim') { mesh.geometry.computeBoundingBox(); mesh.raycast = () => {}; const free = function () { this.array = new this.array.constructor(0); }; for (const a of [...Object.values(mesh.geometry.attributes), mesh.geometry.index]) a.onUpload(free); } // the graphics chip keeps its own copy
       localLifeGroup.add(mesh); seen.add(mesh); return mesh;
     };
