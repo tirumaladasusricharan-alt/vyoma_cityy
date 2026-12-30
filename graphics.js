@@ -1654,14 +1654,14 @@ ${ANIMAL_MOVE}
   function draw() {
     if (!G.ready) {
       if (!starting) {
-        wait = document.createElement('div'); wait.textContent = 'Preparing the city…'; // removed as soon as the first picture is ready
+        wait = document.createElement('div'); wait.innerHTML = '<div style="text-align:center">Preparing the city…<div style="width:220px;height:6px;margin:14px auto 10px;border-radius:3px;background:#ffffff33;overflow:hidden"><div id="vyLoad" style="width:5%;height:100%;background:#fde68a;transition:width .4s"></div></div><div id="vyLoadNote" style="font-weight:400;font-size:13px;opacity:.85;min-height:18px"></div></div>'; const w0 = performance.now(), grow = setInterval(() => { const b = document.getElementById('vyLoad'), t = (performance.now() - w0) / 1000; if (!b) return clearInterval(grow); b.style.width = Math.round(96 * (1 - Math.exp(-t / 7))) + '%'; if (t > 5) document.getElementById('vyLoadNote').textContent = 'The first visit after an update takes a little longer.'; }, 400); // removed as soon as the first picture is ready
         wait.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;color:#dbe9f7;font:600 16px system-ui,sans-serif;background:linear-gradient(#2f5f9a,#a9c4dc)';
         renderer.domElement.after(wait);
         starting = init(); G.stats.t0 = performance.now(); renderer.debug.onShaderError = (gl, prog, vs, fs) => giveUp((gl.getShaderInfoLog(vs) || '') + (gl.getShaderInfoLog(fs) || '') + (gl.getProgramInfoLog(prog) || ''));
         renderer.domElement.addEventListener('webglcontextlost', lost);
         return;
       }
-      for (const t = performance.now(); performance.now() - t < 30;) if (starting.next().done) break;
+      for (const t = performance.now(); performance.now() - t < 110;) if (starting.next().done) break;
       if (!G.ready) return;
       G.stats.init = performance.now() - G.stats.t0;
     }
@@ -1680,10 +1680,12 @@ ${ANIMAL_MOVE}
     sunLight.castShadow = outdoor && !LITE;
     if (!compiled) { // let the graphics driver build the shaders in the background instead of freezing the page
       if (!compiling) {
-        compiling = true; const jobs = []; renderer.setRenderTarget(rt); jobs.push(renderer.compileAsync(scene, camera));
+        compiling = true; const jobs = []; renderer.setRenderTarget(rt); // first what is in the picture, the rest while the city is already on the screen
+        const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), first = { traverse: (f) => scene.traverseVisible((o) => { if (!o.material || !o.frustumCulled || o.isSprite || view.intersectsObject(o)) f(o); }), traverseVisible: () => {} };
+        jobs.push(renderer.compileAsync(first, camera, scene));
         for (const [m, t] of [[pDown, chain[0]], [pUp, chain[0]], [pAO, aoA], [pBlur, aoA], [pFinal, null]]) { if (t === undefined || (!t && m !== pFinal)) continue; fsMesh.material = m; renderer.setRenderTarget(t); jobs.push(renderer.compileAsync(fsScene, fsCam)); }
         renderer.setRenderTarget(null);
-        const go = () => { if (!compiled) { compiled = true; G.stats.ready = performance.now() - G.stats.t0; } };
+        const go = () => { if (!compiled) { compiled = true; G.stats.ready = performance.now() - G.stats.t0; setTimeout(() => { const t = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.compileAsync(scene, camera).catch(() => {}); renderer.setRenderTarget(t); }, 300); } };
         Promise.all(jobs).then(go, go); setTimeout(go, 60000);
       }
       return;
