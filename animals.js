@@ -150,11 +150,11 @@
     if (is(/Cat|Tiger|Lion|Cheetah|Leopard/)) pair((e) => ball(head, e * m1 * .55, b[1] - m1 * .22, b[2] + m1 * .10, m1 * .62, m1 * .52, m1 * .60, light));
     const nose = [0, b[1] + m1 * (q.hoof ? .12 : .38), b[2] + m1 * .2];
     if (!is(/Elephant|Rhino|Hippo|Mammoth|Mastodon/)) crisp(SPH, nose, [m1 * (q.hoof ? .72 : is(/Tiger|Lion|Cheetah|Leopard/) ? .34 : .46), m1 * (is(/Tiger|Lion|Cheetah|Leopard/) ? .22 : .34), m1 * .30], is(/Cat|Tiger|Lion/) ? 0x7a4038 : is(/Cow/) ? 0x8c6258 : BLACK, 'SLICK', { snap: { from: [0, b[1] + y0 + m1 * (q.hoof ? .12 : .42), b[2] - m1], dir: [0, 0, 1], sink: .45 } });
-    const hoofed = q.hoof || is(/Rhino|Elephant|Hippo|Mammoth|Mastodon|Sloth|Glyptodon/), eye = s * (is(/Elephant|Rhino|Hippo|Bear|Mammoth|Mastodon|Sloth|Glyptodon/) ? .105 : is(/Cat/) ? .20 : is(/Tiger|Lion|Cheetah|Leopard/) ? .185 : .165), ed = hoofed ? [.95, .42, .62] : [.56, .34, .95];
+    const hoofed = q.hoof || is(/Rhino|Elephant|Hippo|Mammoth|Mastodon|Sloth|Glyptodon/), eye = s * (is(/Elephant|Rhino|Hippo|Bear|Mammoth|Mastodon|Sloth|Glyptodon/) ? .105 : is(/Cat/) ? .15 : is(/Tiger|Lion|Cheetah|Leopard/) ? .135 : .135), ed = hoofed ? [.95, .42, .62] : [.56, .34, .95];
     pair((e) => {
       const d = [e * ed[0], ed[1], ed[2]];
-      if (q.slit && !hoofed) { crisp(SPH, X, [eye, eye, eye], q.slit, 'SLICK', { snap: snap(d, .45) }); crisp(SPH, X, [eye * .6, eye * .72, eye * .6], BLACK, 'SLICK', { snap: snap(d, -.12), fine: 1 }); }
-      else crisp(SPH, X, [eye, eye, eye], BLACK, 'SLICK', { snap: snap(d, .35) });
+      if (q.slit && !hoofed) { crisp(SPH, X, [eye, eye, eye], q.slit, 'SLICK', { snap: snap(d, .78) }); crisp(SPH, X, [eye * .6, eye * .72, eye * .6], BLACK, 'SLICK', { snap: snap(d, .20), fine: 1 }); }
+      else crisp(SPH, X, [eye, eye, eye], BLACK, 'SLICK', { snap: snap(d, .62) });
       const [type, size] = q.ear, z = size * H, inner = is(/Elephant|Hippo|Rhino/) ? main : PINK, tint = is(/Giant Panda/) ? C(0x15130f) : is(/Red Panda/) ? C(0xe9dfd0) : is(/Fennec|Arctic/) ? M : is(/Fox|Cheetah/) ? C(0x2a1c14) : is(/Sheep/) ? MZ : M, ek = o.coat === 'HIDE' ? 'HIDE' : 'FUR';
       const ear = (rot, w, h, t, dir) => { crisp(EAR, X, [w, h, t], tint, ek, { rot, snap: snap(dir, .18) }); crisp(EAR, X, [w * .68, h * .80, t * .7], inner, ek, { rot, snap: snap(dir, .16), push: [0, 0, t * .75], fine: 1 }); };
       if (type === 'point') ear([.05, 0, -e * .24], z * .42, z, z * .16, [e * .62, 1, -.05]);

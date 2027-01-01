@@ -120,6 +120,7 @@
   U.vyDeep = { value: { x: 0, y: 1, z: 0, w: 1 } }; // the visitor is under water: on, how murky, sea or lake, daylight
   U.vyNoise = { value: NOISE.tex };
   U.vyNrm = { value: NOISE.nrm };
+  const FLORA = window.VyomaFlora; U.vyDet = { value: FLORA.detail };
   const lampData = new Uint8Array(CITY.res * CITY.res * 4);
   U.vyLamp = { value: dataTexture(lampData, CITY.res, false) };   // rgb: baked street light, a: indoors
   const maskData = new Uint8Array(CITY.res * CITY.res * 4);
@@ -130,7 +131,7 @@
   // ---------------------------------------------------------------------------
   const GLSL_UNIFORMS = `
     uniform vec4 vyCam, vySun, vyMoon, vyZen, vyHor, vyGlow, vyEnv, vyDeep;
-    uniform sampler2D vyNoise, vyNrm, vyLamp, vyMask;`;
+    uniform sampler2D vyNoise, vyNrm, vyLamp, vyMask, vyDet;`; // vyDet: close-up pictures of meadow, road, rock and bark (flora.js)
   const GLSL_SKY = `
     vec3 vySkyBase(vec3 d) {
       float h = max(d.y, 0.0);
@@ -182,8 +183,13 @@
   // City surface shader: one material draws every static surface in the city. A per-vertex
   // "kind" picks the look (glass facade, stone, brick, asphalt, paving, tiles, ...).
   // ---------------------------------------------------------------------------
-  const K = { PLAIN: 0, PANEL: 1, CURTAIN: 2, WINDOW: 3, ASPHALT: 4, PAVING: 5, PAINT: 6, LAMP: 7, TILE: 8, LAWN: 9, BRICK: 10, STONE: 11, DOME: 12, BARK: 13, SKIN: 14, FLOOR: 16, STUCCO: 17,
+  const K = { PLAIN: 0, PANEL: 1, CURTAIN: 2, WINDOW: 3, ASPHALT: 4, PAVING: 5, PAINT: 6, LAMP: 7, TILE: 8, LAWN: 9, BRICK: 10, STONE: 11, DOME: 12, BARK: 13, SKIN: 14, ROCK: 15, FLOOR: 16, STUCCO: 17,
     FUR: 18, STRIPE: 19, SPOT: 20, GIRAFFE: 21, COW: 22, HIDE: 23, FEATHER: 24, SLICK: 25, CLOTH: 26, HAIR: 27, FACE: 28 };
+
+  // the meadow at two sizes, so it never repeats in rows; and the dents of a surface read from its picture
+  const DENT = `
+    float vyMeadow(vec2 w) { return texture2D(vyDet, w * 0.8).r * 0.62 + texture2D(vyDet, mat2(0.28, -0.96, 0.96, 0.28) * w * 0.31).r * 0.38; }
+    vec2 vyDent(vec2 p, vec4 c) { ${PHONE ? 'return vec2(0.0);' : 'float a = dot(texture2D(vyDet, p), c); return vec2(a - dot(texture2D(vyDet, p + vec2(0.004, 0.0)), c), a - dot(texture2D(vyDet, p + vec2(0.0, 0.004)), c));'} }`;
 
   // How animals move. The step comes from the distance travelled (hidden in a small widening, see pace in wild.js), so a foot
   // stays where it was put down. Each foot lands at its own moment, knees bend, the back sways, the chest breathes, the head
@@ -210,6 +216,7 @@
         float o = max(0.0, abs(q.x) + aMisc.w);
         D.y = o * sin(T * 11.0 + here.x * 2.0 + here.z) * 0.85;
       } else D.x = q.x * 0.028 * sin(T * mix(1.7, 5.0, run) + who * 2.4) * smoothstep(0.35, 0.7, high); // breath
+      if (aSurf.y < -0.5 && aSurf.z > 0.0) D.x += aSurf.z * aSurf.z * big * (0.16 * sin(T * 1.9 + who * 3.1) * (0.4 + 0.6 * sin(T * 0.37 + who)) + 0.10 * amp * sin(cyc * 6.28318)); // a living tail
       D.y -= cos(cyc * 12.56637) * amp * big * mix(0.012, 0.0, run) * high; D.x += sin(cyc * 6.28318) * amp * big * mix(0.022, 0.0, run) * high;
       if (aNeck.z > 0.001) {
         float w = min(aNeck.z, 1.0), h = max(aNeck.z - 1.0, 0.0), idle = 1.0 - amp, down = aNeck.w > 0.0 ? smoothstep(-0.45, 0.15, sin(T * 0.21 + who * 1.9)) * idle * idle : 0.0; down = max(down, eat); float deep = abs(aNeck.w), back = h * down * aHead.z;
@@ -294,6 +301,7 @@ ${ANIMAL_MOVE}
       vyBump = (vec2(pane, vyHash(id + 9.0)) - 0.5) * 0.034;
       A = mix(A, vec3(0.16, 0.165, 0.17), frame); vyR = mix(vyR, 0.45, frame); vyM = mix(vyM, 0.4, frame);
     }
+    ${DENT}
     void vySurface(inout vec3 A) {
       int k = int(vSurf.w + 0.5);
       vec3 N = normalize(vWNrm), aN = abs(N), V = normalize(vWPos - cameraPosition);
@@ -305,14 +313,24 @@ ${ANIMAL_MOVE}
         float rim = pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 3.0);
         vec2 fb = texture2D(vyNrm, vec2(o.z * 1.7 + o.x, o.y * 4.5 + o.x * 1.3)).xy * 2.0 - 1.0;
         vyM = 0.0; vyR = 0.92;
-        if (k == ${K.FACE}) { A *= 0.95 + 0.1 * a1.r; vyE = A * vec3(0.16, 0.045, 0.025) * (vyHor.rgb + 0.1); vyR = 0.50; return; }
+        if (vSurf.y < -0.5) { // a photographed coat: only the lie of the hair, the soft rim of fur and dusty feet are added
+          float near = 1.0 - smoothstep(0.0015, 0.006, fwidth(o.y) + fwidth(o.z)); vec4 h1 = texture2D(vyDet, vec2((o.y + abs(o.x) * 0.7) * 7.0, o.z * 2.4 + o.y * 0.6)); A *= 1.02 + 0.22 * a1.r; A *= mix(1.0, 0.72 + 0.56 * h1.a, near * 0.8); A *= mix(0.80, 1.05, smoothstep(-0.7, 0.5, N.y)); A = mix(A, vec3(0.20, 0.15, 0.095), 0.20 * smoothstep(0.12, 0.0, o.y));
+          vyR = 0.80; vyBump = fb * 0.16 * near; vyE = A * rim * 0.30 * vyHor.rgb; return; }
+        if (k == ${K.FACE}) { 
+          // skin: pores and fine creases that catch the light, blood under the surface, a soft oily sheen and down at the edges
+          vec2 sp = vec2(o.x + o.z * 0.8, o.y + o.z * 0.3); float sf = 1.0 - smoothstep(0.0008, 0.0040, fwidth(sp.x) + fwidth(sp.y));
+          vec2 pore = (texture2D(vyNrm, sp * 34.0).xy + texture2D(vyNrm, sp.yx * 71.0).xy) - 1.0; float mot = texture2D(vyNoise, sp * 5.5).g;
+          A *= 0.93 + 0.14 * mot; A = mix(A, A * vec3(1.10, 0.90, 0.86), smoothstep(0.45, 0.75, a1.r) * 0.6); A *= 1.0 - 0.16 * sf * clamp(length(pore) - 0.25, 0.0, 1.0);
+          vyE = A * (vec3(0.13, 0.038, 0.020) + rim * vec3(0.24, 0.13, 0.09)) * (vyHor.rgb + 0.1); vyR = 0.40 + 0.20 * texture2D(vyNoise, sp * 11.0).b; vyBump = pore * 0.16 * sf; return; }
         if (k == ${K.CLOTH}) { 
           float seen = 1.0 - smoothstep(0.002, 0.007, fwidth(o.x) + fwidth(o.y) + fwidth(o.z)), ax = atan(o.x, o.z) * 0.075;
           if (z > 0.5 && z < 1.5) A *= mix(0.80, (0.62 + 0.38 * step(0.32, fract(ax * 62.0))) * (0.62 + 0.38 * step(0.32, fract(o.y * 62.0))) + 0.08, seen); // checks
           else if (z > 1.5 && z < 2.5) A = mix(A, A * 0.45 + 0.30, step(0.74, fract(o.y * 38.0)) * seen); // stripes
           else if (z > 2.5) { vec2 g = vec2(ax, o.y) * 78.0; g.x += 0.5 * mod(floor(g.y), 2.0); A = mix(A, A * 0.25 + 0.55, (1.0 - smoothstep(0.17, 0.25, length(fract(g) - 0.5))) * seen); } // small print
           A *= 0.92 + 0.16 * texture2D(vyNoise, o.zy * 1.6 + o.x * 1.1).g; vyBump = (texture2D(vyNrm, vec2(o.z + o.x, o.y * 0.55) * 1.1).xy * 2.0 - 1.0) * 0.15; vyR = 0.88; return; }
-        if (k == ${K.HAIR}) { float st = texture2D(vyNoise, vec2((o.x + o.z) * 7.0, o.y * 0.5)).b; A *= 0.55 + 0.9 * st; vyR = 0.42 + 0.2 * st; vyBump = vec2(st - 0.5) * 0.5; return; }
+        if (k == ${K.HAIR}) { float st = texture2D(vyNoise, vec2((o.x + o.z) * 7.0, o.y * 0.5)).b; float s2 = texture2D(vyNoise, vec2((o.x + o.z) * 31.0, o.y * 1.3)).g; st = st * 0.5 + s2 * 0.5; A *= 0.45 + 1.1 * st; vyR = 0.46 + 0.2 * st; vyBump = vec2(st - 0.5) * 0.45;
+          vec3 T = vec3(0.0, -1.0, 0.0) + N * N.y; T /= max(length(T), 0.05); vec3 Hh = normalize(normalize(vec3(0.35, 0.85, 0.40)) - V); float th = dot(T, Hh) + (s2 - 0.5) * 0.22, band = pow(max(0.0, 1.0 - th * th), 22.0); // the bright ring hair shows under the sky
+          vyE = (A * 1.5 + 0.012) * band * 0.45 * vyHor.rgb; return; }
         if (k == ${K.STRIPE}) {
           float q = sin(o.z * 46.0 + (a1.g - 0.5) * 9.0 + o.y * 5.0);
           A = mix(A, vec3(0.018, 0.014, 0.012), smoothstep(0.30, 0.55, q + (a1.b - 0.5) * 1.2) * z);
@@ -332,11 +350,12 @@ ${ANIMAL_MOVE}
           float w3 = abs(texture2D(vyNoise, vec2(o.z * 1.3 + o.x * 1.1, o.y * 5.2)).g - 0.5) * 2.0, fold = smoothstep(0.0, 0.22, w3); A *= 0.80 + 0.32 * a1.g; A *= (0.90 + 0.10 * smoothstep(0.0, 0.10, w1)) * (0.84 + 0.16 * fold); A = mix(A, vec3(0.21, 0.155, 0.10), 0.30 * smoothstep(0.45, 0.0, o.y) + 0.10 * a2.r); vyBump = fb * 0.40 + vec2(0.0, fold - 0.5) * 0.18; vyR = 0.92; return;
         } else if (k == ${K.FEATHER}) {
           A *= 0.72 + 0.55 * texture2D(vyNoise, vec2(o.x * 2.0 + o.y, o.z * 8.0)).g; vyE = A * rim * 0.25 * vyHor.rgb; vyBump = fb * 0.25; vyR = 0.7; return;
-        } else if (k == ${K.SLICK}) { A *= 0.8 + 0.35 * a1.r; vyR = 0.24; return; }
-        A *= (0.80 + 0.38 * a2.g) * (0.86 + 0.28 * a1.r) * mix(0.86, 1.06, smoothstep(-0.6, 0.5, N.y)); // softer patches, darker underneath
+        } else if (k == ${K.SLICK} && vSurf.x < 0.1) { vyR = 0.05; vyE = A * 0.05 * vyHor.rgb; return; } // a wet, living eye
+        if (k == ${K.SLICK}) { A *= 0.8 + 0.35 * a1.r; vyR = 0.24; return; }
+        A *= (0.80 + 0.38 * a2.g) * (0.86 + 0.28 * a1.r) * mix(0.86, 1.06, smoothstep(-0.6, 0.5, N.y)) * (0.66 + 0.68 * mix(0.5, mix(texture2D(vyDet, vec2((o.y + abs(o.x) * 0.7) * 3.1, o.z * 1.5 + o.y * 0.4)).a * 0.55 + texture2D(vyDet, vec2((o.y + abs(o.x) * 0.7) * 9.0, o.z * 3.4 + o.y)).a * 0.45, texture2D(vyDet, vec2((o.z + o.x) * 7.0, o.y * 2.2)).a, vSurf.y), 0.62)); // softer patches, darker underneath
         A = mix(A, vec3(0.20, 0.15, 0.095), 0.28 * smoothstep(0.16, 0.0, o.y)); // dust on the feet
         // single hairs, lying back along the body; they fade out before they could shimmer
-        vec2 hp = vec2(o.z * 3.2 + o.x, (o.y + abs(o.x) * 0.7) * 17.0); float hf = 1.0 - smoothstep(0.02, 0.10, fwidth(hp.y));
+        vec2 hp = mix(vec2(o.z * 3.2 + o.x, (o.y + abs(o.x) * 0.7) * 17.0), vec2(o.y * 3.2, (o.z + o.x) * 17.0), step(0.5, vSurf.y)); float hf = 1.0 - smoothstep(0.02, 0.10, fwidth(hp.y));
         A *= 1.0 + (texture2D(vyNoise, hp).b - 0.5) * 0.9 * hf; fb = mix(fb, texture2D(vyNrm, hp * vec2(1.0, 0.6)).xy * 2.0 - 1.0, 0.5 * hf);
         vyE = A * rim * 0.55 * vyHor.rgb; vyBump = fb * 0.50;
         return;
@@ -393,22 +412,30 @@ ${ANIMAL_MOVE}
           A *= mix(1.0, 0.72 + 0.5 * vyHash(floor(q)), near);
           A = mix(A, vec3(0.42, 0.39, 0.35), m * 0.75 * near); vyBump += vec2(0.0, m * 0.2 * near);
         }
-        A *= (0.82 + 0.3 * n1.r) * (0.9 + 0.2 * n2.g) * streak * grime;
-        vyR = max(vyR, 0.72) + 0.12 * n2.b; vyM = 0.0; vyBump += nb * 0.10;
+        A *= (0.82 + 0.3 * n1.r) * (0.9 + 0.2 * n2.g) * (0.86 + 0.28 * texture2D(vyDet, w * 1.3).g) * streak * grime;
+        { // sun, rain and years: faded paint, runs of dirt, old repairs, hairline cracks, damp and moss near the ground
+          float lm = dot(A, vec3(0.30, 0.59, 0.11)); A = mix(vec3(lm) * vec3(1.06, 1.0, 0.90), A, 0.52) * 0.90; A = A / (1.0 + 0.30 * A);
+          if (!up) {
+            float run = texture2D(vyNoise, vec2(w.x * 0.50, w.y * 0.045 + 0.3)).g * 0.65 + texture2D(vyNoise, vec2(w.x * 1.7, w.y * 0.10)).r * 0.35, old = texture2D(vyNoise, w * 0.17 + 0.21).a, wet = smoothstep(0.95, 0.10, vWPos.y + (n2.g - 0.5) * 0.9 - 0.15 * n1.b);
+            A *= 1.0 - 0.34 * smoothstep(0.48, 0.74, run); A *= 1.0 + 0.13 * (smoothstep(0.56, 0.585, old) - smoothstep(0.40, 0.375, old)); A = mix(A, A * vec3(0.50, 0.53, 0.42), 0.72 * wet);
+            float ck = 1.0 - smoothstep(0.0, 0.007 + fwidth(w.x) * 0.6, abs(texture2D(vyNoise, w * 0.21 + 0.02 * n2.rg).b - 0.5)); A *= 1.0 - 0.38 * ck * smoothstep(0.56, 0.70, n1.a) * (1.0 - smoothstep(0.01, 0.05, fwidth(w.x)));
+          } else A *= 0.74 + 0.40 * n2.r;
+        }
+        vyR = max(vyR, 0.72) + 0.12 * n2.b; vyM = 0.0; vyBump += nb * 0.05 + vyDent(w * 1.3, vec4(0.0, 1.0, 0.0, 0.0)) * 0.10;
       } else if (k == ${K.ASPHALT}) {
         vec2 r = mat2(0.80, 0.60, -0.60, 0.80) * w;
-        float grain = texture2D(vyNoise, r * 8.5).a;
-        A = vec3(0.068, 0.067, 0.066) * (0.80 + 0.40 * n1.r) * (0.70 + 0.60 * grain) * (0.84 + 0.32 * texture2D(vyNoise, r * 0.021).g);
+        float grain = texture2D(vyDet, w * 0.95).g * 0.7 + texture2D(vyDet, r * 2.3).g * 0.3;
+        A = vec3(0.068, 0.067, 0.066) * (0.80 + 0.40 * n1.r) * (0.40 + 1.20 * grain) * (0.84 + 0.32 * texture2D(vyNoise, r * 0.021).g);
         float cr = 1.0 - smoothstep(0.0, 0.010, abs(texture2D(vyNoise, r * 0.11 + 0.013 * n2.rg).g - 0.5));
         A *= 1.0 - 0.45 * cr * smoothstep(0.60, 0.72, texture2D(vyNoise, r * 0.034).b);
         A *= 1.0 - 0.28 * smoothstep(0.66, 0.67, texture2D(vyNoise, w * 0.031 + 0.37).b);
-        vyR = 0.88 - 0.16 * n1.a; vyM = 0.0; vyBump = (texture2D(vyNrm, r * 6.5).xy * 2.0 - 1.0) * 0.26;
+        vyR = 0.90 - 0.16 * n1.a - 0.12 * smoothstep(0.6, 0.9, grain); vyM = 0.0; vyBump = vyDent(w * 0.95, vec4(0.0, 1.0, 0.0, 0.0)) * 0.45;
       } else if (k == ${K.PAVING} || k == ${K.FLOOR}) {
         float s = k == ${K.PAVING} ? 0.4 : 0.35;
         vec2 f = fract(w / s), b = min(f, 1.0 - f) * s;
         float far = 1.0 - smoothstep(0.15, 0.6, fwidth(w.x / s) + fwidth(w.y / s));
         float j = (1.0 - smoothstep(0.006, 0.012, min(b.x, b.y))) * far;
-        if (k == ${K.PAVING}) { A = vec3(0.25, 0.24, 0.225) * (0.7 + 0.55 * n1.r) * (0.85 + 0.3 * n2.g); vyR = 0.84; vyBump = nb * 0.10; }
+        if (k == ${K.PAVING}) { A = vec3(0.25, 0.24, 0.225) * (0.7 + 0.55 * n1.r) * (0.85 + 0.3 * n2.g); A *= 0.70 + 0.60 * texture2D(vyDet, w * 1.7).g; vyR = 0.84; vyBump = nb * 0.10; }
         else { A *= 0.82 + 0.22 * n1.g; vyR = 0.28; vyBump = nb * 0.012; }
         A *= mix(1.0, 0.86 + 0.26 * vyHash(floor(w / s)), far) * (1.0 - 0.5 * j); vyM = 0.0;
       } else if (k == ${K.PAINT}) {
@@ -421,24 +448,33 @@ ${ANIMAL_MOVE}
         float near = 1.0 - smoothstep(0.3, 1.0, fwidth(q.x) + fwidth(q.y));
         vec2 f = fract(q);
         A *= (0.75 + 0.4 * n1.g) * mix(1.0, (0.72 + 0.4 * vyHash(floor(q))) * (0.55 + 0.45 * smoothstep(0.0, 0.3, f.y)), near);
+        { float lm = dot(A, vec3(0.30, 0.59, 0.11)); A = mix(vec3(lm) * vec3(1.10, 0.98, 0.84), A, 0.55) * 0.92; A = mix(A, vec3(0.115, 0.118, 0.075) * (0.6 + 0.8 * n2.r), 0.55 * smoothstep(0.50, 0.72, n1.r * 0.6 + n2.b * 0.45)); A *= 0.80 + 0.35 * texture2D(vyNoise, w * 0.05).g; } // weather and lichen on the tiles
         vyR = 0.78; vyM = 0.0; vyBump = vec2((f.x - 0.5) * 0.35, 0.12) * near;
       } else if (k == ${K.LAWN}) {
-        A = mix(vec3(0.060, 0.115, 0.024), vec3(0.135, 0.170, 0.042), n1.r * 0.8 + 0.2 * n2.g) * (0.65 + 0.7 * texture2D(vyNoise, w * 2.7).b);
-        vyR = 0.95; vyM = 0.0; vyBump = nb * 0.35;
+        A = mix(vec3(0.060, 0.115, 0.024), vec3(0.135, 0.170, 0.042), n1.r * 0.8 + 0.2 * n2.g) * (0.22 + 1.56 * vyMeadow(w));
+        vyR = 0.95; vyM = 0.0; vyBump = nb * 0.15 + vyDent(w * 0.8, vec4(1.0, 0.0, 0.0, 0.0)) * 0.5;
       } else if (k == ${K.STONE}) {
         vec2 q = w / vec2(0.42, 0.21); q.x += 0.5 * mod(floor(q.y), 2.0);
         vec2 f = fract(q), b = min(f, 1.0 - f) * vec2(0.42, 0.21);
         float j = (1.0 - smoothstep(0.004, 0.011, min(b.x, b.y))) * wall;
-        A *= (0.74 + 0.42 * n1.r) * (0.84 + 0.3 * n2.r) * (0.94 + 0.12 * vyHash(floor(q))) * (1.0 - 0.32 * j) * grime;
-        vyR = max(vyR, 0.6) + 0.1 * n2.a; vyM = 0.0; vyBump = nb * 0.20; vyE = A * vec3(1.0, 0.66, 0.34) * vSurf.z * vyEnv.x; // floodlit at night
+        A *= (0.74 + 0.42 * n1.r) * (0.84 + 0.3 * n2.r) * (0.94 + 0.12 * vyHash(floor(q))) * (1.0 - 0.32 * j) * grime * (0.72 + 0.56 * texture2D(vyDet, w * 1.1).b);
+        { // carved stone that has stood in sun and rain for an age: dark runs, pale wear, moss at the foot, softened colour
+          float lm = dot(A, vec3(0.30, 0.59, 0.11)), run = texture2D(vyNoise, vec2(w.x * 0.42, w.y * 0.05)).g * 0.65 + texture2D(vyNoise, vec2(w.x * 1.5, w.y * 0.11)).r * 0.35;
+          A = mix(vec3(lm) * vec3(1.10, 1.0, 0.84), A, 0.66); A = A / (1.0 + 0.34 * A); A *= 1.0 - 0.22 * smoothstep(0.50, 0.76, run) * wall; A *= 0.90 + 0.24 * smoothstep(0.50, 0.66, texture2D(vyNoise, w * 0.15 + 0.4).a);
+          A = mix(A, A * vec3(0.50, 0.55, 0.40), 0.60 * smoothstep(1.1, 0.0, vWPos.y + (n2.g - 0.5) * 1.1));
+        }
+        vyR = max(vyR, 0.6) + 0.1 * n2.a; vyM = 0.0; vyBump = nb * 0.10 + vyDent(w * 1.1, vec4(0.0, 0.0, 1.0, 0.0)) * 0.5; vyE = A * vec3(1.0, 0.66, 0.34) * vSurf.z * vyEnv.x; // floodlit at night
       } else if (k == ${K.DOME}) {
         vec2 q = vec2(atan(N.z, N.x) * 3.82, N.y * 5.0);
         float l = max(vyLine(fract(q.x) - 0.5, 0.05), vyLine(fract(q.y) - 0.5, 0.05));
         A = mix(vec3(0.10, 0.15, 0.17), vec3(0.5), l); vyR = mix(0.06, 0.4, l); vyM = 0.6;
         vyE = vec3(1.0, 0.78, 0.5) * 0.30 * vyEnv.x * (1.0 - l);
       } else if (k == ${K.BARK}) {
-        float b = texture2D(vyNoise, vec2(w.x * 2.2, w.y * 0.35)).g;
-        A *= 0.45 + 0.95 * b; vyR = 0.95; vyBump = nb * vec2(0.5, 0.15);
+        vec2 q = vec2(w.x * 1.9, w.y * 0.85); float b = texture2D(vyDet, q).a;
+        A *= (0.25 + 1.45 * b) * (0.8 + 0.4 * n1.r); A = mix(A, vec3(0.06, 0.085, 0.03), 0.35 * smoothstep(0.55, 0.75, n2.r) * step(N.y, 0.9)); vyR = 0.95; vyBump = vyDent(q, vec4(0.0, 0.0, 0.0, 1.0)) * 1.1;
+      } else if (k == ${K.ROCK}) { // weathered stone, moss where rain stays
+        float b = texture2D(vyDet, w * 0.55).b, c = texture2D(vyDet, w * 2.1 + 0.3).b; A *= (0.30 + 1.4 * b) * (0.70 + 0.6 * c) * (0.75 + 0.5 * n1.r);
+        A = mix(A, vec3(0.075, 0.095, 0.035) * (0.5 + b), 0.55 * smoothstep(0.35, 0.85, N.y) * smoothstep(0.48, 0.66, n1.g) * step(A.b * 1.02, A.g + 0.02) * step(A.r, A.g * 1.35)); vyR = 0.93; vyM = 0.0; vyBump = vyDent(w * 0.55, vec4(0.0, 0.0, 1.0, 0.0)) * 1.1 + vyDent(w * 2.1 + 0.3, vec4(0.0, 0.0, 1.0, 0.0)) * 0.5;
       } else {
         A *= (0.88 + 0.2 * n1.g) * (0.94 + 0.12 * n2.r) * mix(1.0, grime, 0.5);
         vyE = A * vSurf.z; vyBump = nb * 0.03 * (1.0 - vyM);
@@ -457,7 +493,7 @@ ${ANIMAL_MOVE}
       normal = normalize(normal + mat3(viewMatrix) * (T * vyBump.x + B * vyBump.y));
     }`;
 
-  function surfaceMaterial(opts) {
+  function surfaceMaterial(opts, fur) {
     const m = new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 1, metalness: 0 }, opts));
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + SURF_VERT_PARS)
@@ -469,12 +505,14 @@ ${ANIMAL_MOVE}
         .replace('#include <normal_fragment_maps>', BUMP_WORLD)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vyE + diffuseColor.rgb * vyLamps(vWPos.xz);');
     };
-    m.customProgramCacheKey = () => 'vySurface';
+    if (fur) { const base = m.onBeforeCompile; m.onBeforeCompile = (s) => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <alphatest_fragment>', '{ vec2 d = fwidth(vMapUv) * 512.0; diffuseColor.a *= 1.0 + 0.16 * max(0.0, log2(max(d.x, d.y))); }\n#include <alphatest_fragment>'); }; }
+    m.customProgramCacheKey = () => fur ? 'vyFur' : 'vySurface';
     return m;
   }
   const matCity = surfaceMaterial();
   const matPaint = surfaceMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); blank.colorSpace = THREE.SRGBColorSpace; blank.needsUpdate = true;
+  const matFur = surfaceMaterial({ side: THREE.DoubleSide, map: FLORA.map('tuft'), alphaTest: 0.42 }, true);
   const matActor = surfaceMaterial({ side: THREE.DoubleSide, map: blank }); // the plain white picture lets painted faces share this shader: a second one would freeze the page while it compiles
 
   // ---------------------------------------------------------------------------
@@ -489,7 +527,7 @@ ${ANIMAL_MOVE}
       if (this.ni + ix > this.i.length) this.i = more(this.i, Math.max(Math.ceil(this.i.length * 1.7), this.ni + ix));
     }
     add(geo, matrix, d) {
-      const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, base = this.nv, N = pos.count, ix = geo.index, cnt = ix ? ix.count : N;
+      const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv, shade = geo.attributes.shade, base = this.nv, N = pos.count, ix = geo.index, cnt = ix ? ix.count : N;
       this.grow(N, cnt); const P = this.p, Q = this.n, FF = this.f, CC = this.c, SS = this.s, MM = this.m, plain = !pos.isInterleavedBufferAttribute && !nor.isInterleavedBufferAttribute && !pos.normalized && !nor.normalized, A = pos.array, B = nor.array, e = matrix.elements; _nm.getNormalMatrix(matrix); const w = _nm.elements;
       let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
       for (let i = 0; i < N; i++) {
@@ -502,7 +540,7 @@ ${ANIMAL_MOVE}
         Q[j] = a; Q[j + 1] = b; Q[j + 2] = c; if (this.keepUv) { FF[v * 2] = uv.getX(i); FF[v * 2 + 1] = uv.getY(i); continue; }
         const px = P[j] - cx, py = P[j + 1] - cy, pz = P[j + 2] - cz, ax = Math.abs(a), ay = Math.abs(b), az = Math.abs(c), k = v * 4; let hu, hv;
         if (ay > ax && ay > az) { FF[v * 2] = px; FF[v * 2 + 1] = pz; hu = hx; hv = hz; } else if (ax > az) { FF[v * 2] = pz; FF[v * 2 + 1] = py; hu = hz; hv = hy; } else { FF[v * 2] = px; FF[v * 2 + 1] = py; hu = hx; hv = hy; }
-        CC[j] = d.color.r; CC[j + 1] = d.color.g; CC[j + 2] = d.color.b; SS[k] = d.rough; SS[k + 1] = d.metal; SS[k + 2] = d.emi || 0; SS[k + 3] = d.kind; MM[k] = hu; MM[k + 1] = hv; MM[k + 2] = d.seed || 0; MM[k + 3] = 0;
+        const sh = shade ? shade.getX(i) : 1; CC[j] = d.color.r * sh; CC[j + 1] = d.color.g * sh; CC[j + 2] = d.color.b * sh; SS[k] = d.rough; SS[k + 1] = d.metal; SS[k + 2] = d.emi || 0; SS[k + 3] = d.kind; MM[k] = hu; MM[k + 1] = hv; MM[k + 2] = d.seed || 0; MM[k + 3] = 0;
       }
       const I = this.i, o = this.ni; for (let i = 0; i < cnt; i++) I[o + i] = base + (ix ? ix.array[i] : i); this.nv += N; this.ni += cnt;
     }
@@ -586,7 +624,7 @@ ${ANIMAL_MOVE}
   // ---------------------------------------------------------------------------
   // Foliage
   // ---------------------------------------------------------------------------
-  let matLeaf, matFrond, matPine, matGrass;
+  let matLeaf, matFrond, matPine, matGrass, matMeadow, meadow;
   const windUniform = { value: 0 };
   function leafTexture(frond, fine) {
     const S = fine ? 512 : 256, c = document.createElement('canvas'); c.width = c.height = S;
@@ -620,15 +658,16 @@ ${ANIMAL_MOVE}
             #ifdef USE_INSTANCING
               o = instanceMatrix[3].xyz;
             #endif
-            float ph = vyWind * 1.3 + dot(o.xz, vec2(0.21, 0.17));
-            transformed.x += (sin(ph + position.y * 2.0) * 0.5 + sin(ph * 2.7 + position.z * 9.0) * 0.22) * ${sway.toFixed(3)} * max(position.y + 0.6, 0.0); }`);
+            float ph = vyWind * 1.3 + dot(o.xz, vec2(0.21, 0.17)), gust = 0.55 + 1.9 * pow(0.5 + 0.5 * sin(vyWind * 0.55 - dot(o.xz, vec2(0.050, 0.031))), 3.0);
+            transformed.x += 0.9 * gust * ${sway.toFixed(3)} * max(position.y + 0.6, 0.0);
+            transformed.x += (sin(ph + position.y * 2.0) * 0.5 + sin(ph * 2.7 + position.z * 9.0) * 0.22) * gust * ${sway.toFixed(3)} * max(position.y + 0.6, 0.0); }`);
       s.fragmentShader = s.fragmentShader
-        .replace('#include <alphatest_fragment>', `{ vec2 d = fwidth(vMapUv) * ${map.image.width.toFixed(1)}; diffuseColor.a *= 1.0 + 0.28 * max(0.0, log2(max(d.x, d.y))); }\n#include <alphatest_fragment>`)
+        .replace('#include <alphatest_fragment>', `{ vec2 d = fwidth(vMapUv) * 512.0; diffuseColor.a *= 1.0 + 0.20 * max(0.0, log2(max(d.x, d.y))); }\n#include <alphatest_fragment>`)
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);')
         .replace('#include <emissivemap_fragment>', `{ vec3 vd = normalize(-vViewPosition) * mat3(viewMatrix);
             totalEmissiveRadiance += diffuseColor.rgb * vec3(1.15, 1.1, 0.5) * vyGlow.rgb * (0.030 + 0.16 * pow(max(dot(vd, vySun.xyz), 0.0), 3.0)) * vySun.w; }`);
     };
-    m.customProgramCacheKey = () => 'vyLeaf' + sway + (map.image.width > 256 ? 'f' : '');
+    m.customProgramCacheKey = () => 'vyLeaf' + sway;
     return m;
   }
   function cardCrown(blobs, count, size) {
@@ -660,10 +699,10 @@ ${ANIMAL_MOVE}
   }
   function palmCrown(radius) {
     const p = [], n = [], uv = [], c = [], ix = [];
-    for (let f = 0; f < 13; f++) {
-      const a = f / 13 * 6.283 + rnd() * 0.3, up = 0.25 + rnd() * 0.75, ca = Math.cos(a), sa = Math.sin(a), k = p.length / 3;
+    const FR = PHONE ? 15 : 22; for (let f = 0; f < FR; f++) {
+      const a = f / FR * 12.566 + rnd() * 0.3, up = 0.25 + rnd() * 0.75, ca = Math.cos(a), sa = Math.sin(a), k = p.length / 3;
       for (let s = 0; s <= 5; s++) {
-        const t = s / 5, r = radius * 1.35 * t, y = 0.1 + radius * (up * t - 1.15 * t * t), w = radius * 0.34;
+        const t = s / 5, r = radius * 1.35 * t, y = 0.1 + radius * (up * t - 1.15 * t * t), w = radius * 0.23;
         for (const e of [-1, 1]) { p.push(ca * r - sa * w * e, y - 0.12 * t, sa * r + ca * w * e); n.push(ca * 0.4, 0.85, sa * 0.4); uv.push(t, e * 0.5 + 0.5); const l = 0.55 + 0.45 * t; c.push(l, l, l); }
         if (s < 5) { const i = k + s * 2; ix.push(i, i + 1, i + 3, i, i + 3, i + 2); }
       }
@@ -671,15 +710,15 @@ ${ANIMAL_MOVE}
     return leafGeometry(p, n, uv, c, ix);
   }
   function pineCrown(r, h) { // whorls of drooping branches round the trunk, narrowing to a tip
-    const p = [], n = [], uv = [], c = [], ix = [], LAY = 12;
+    const p = [], n = [], uv = [], c = [], ix = [], LAY = PHONE ? 13 : 18;
     const card = (pts, w, wx, wy, wz, nx, ny, nz, dark) => {
       const k = p.length / 3; pts.forEach((q, i) => { const t = i / (pts.length - 1), l = dark + (1 - dark) * t; for (const e of [-1, 1]) { p.push(q[0] + wx * w * e, q[1] + wy * w * e, q[2] + wz * w * e); n.push(nx, ny, nz); uv.push(.03 + t * .95, e * .5 + .5); c.push(l, l, l); } if (i) { const j = k + i * 2 - 2; ix.push(j, j + 1, j + 3, j, j + 3, j + 2); } });
     };
     for (let l = 0; l < LAY; l++) {
-      const t = l / (LAY - 1), y = -h * .46 + t * h * 1.02, R = r * 1.12 * (1 - t * .90), num = Math.round(9 - 4 * t);
+      const t = l / (LAY - 1), y = -h * .46 + t * h * 1.02, R = r * 1.12 * (1 - t * .90), num = Math.round(10 - 5 * t);
       for (let i = 0; i < num; i++) {
         const a = i / num * 6.283 + l * 1.9 + rnd() * .5, ca = Math.cos(a), sa = Math.sin(a), q = R * (.86 + rnd() * .26), dr = .18 + .24 * (1 - t), roll = ((i + l) % 3 - 1) * .85;
-        card([[ca * q * .04, y + q * .12, sa * q * .04], [ca * q * .55, y - q * dr * .25, sa * q * .55], [ca * q, y - q * dr, sa * q]], q * .46, -sa * Math.cos(roll), Math.sin(roll), ca * Math.cos(roll), ca * .62, .62, sa * .62, .30);
+        card([[ca * q * .04, y + q * .12, sa * q * .04], [ca * q * .55, y - q * dr * .25, sa * q * .55], [ca * q, y - q * dr, sa * q]], q * .33, -sa * Math.cos(roll), Math.sin(roll), ca * Math.cos(roll), ca * .62, .62, sa * .62, .30);
       }
     }
     for (const a of [0, 1.57]) card([[0, h * .40, 0], [0, h * .52, 0], [0, h * .70, 0]], r * .13, Math.cos(a), 0, Math.sin(a), .2, .9, .2, .7);
@@ -697,11 +736,13 @@ ${ANIMAL_MOVE}
       s.fragmentShader = s.fragmentShader.replace('#include <fog_pars_fragment>', `#include <fog_pars_fragment>
         varying vec3 vWPos; varying vec3 vWNrm; float vyR; vec2 vyBump;
         ${window.VyomaMayuri.GROUND}
+        ${DENT}
         void vyGround(inout vec3 A) {
           vec3 N = normalize(vWNrm); vec2 w = vWPos.xz;
           vec2 r = mat2(0.80, 0.60, -0.60, 0.80) * w;
           vec4 n0 = texture2D(vyNoise, r * 0.011), n1 = texture2D(vyNoise, w * 0.061 + n0.rg * 0.2), n2 = texture2D(vyNoise, r * 0.53), n3 = texture2D(vyNoise, w * 2.3);
-          vec2 side = abs(N.x) > abs(N.z) ? vWPos.zy : vWPos.xy;
+          n3.b = clamp(0.5 + (vyMeadow(w) - 0.5) * 2.1, 0.0, 1.4); n3.g = mix(n3.g, texture2D(vyDet, w * 0.8).g, 0.7); // blades and pebbles instead of a blur
+          vec2 side = N.y > 0.80 ? w : abs(N.x) > abs(N.z) ? vWPos.zy : vWPos.xy; // flat stone is seen from above
           vec4 c1 = texture2D(vyNoise, side * vec2(0.045, 0.03)), c2 = texture2D(vyNoise, side * 0.33);
           float green = smoothstep(0.0, 0.05, A.g - max(A.r, A.b)), hot = step(A.g * 2.2, A.r), sand = (1.0 - green) * step(A.b * 1.35, A.r) * (1.0 - hot);
           vec3 lush = mix(vec3(0.060, 0.110, 0.022), vec3(0.115, 0.150, 0.036), n1.r), dry = mix(vec3(0.25, 0.215, 0.085), vec3(0.18, 0.165, 0.060), n1.g);
@@ -709,7 +750,7 @@ ${ANIMAL_MOVE}
           grass = mix(grass, vec3(0.115, 0.085, 0.052), smoothstep(0.66, 0.78, n1.a * 0.75 + n2.g * 0.28) * 0.75);
           grass *= 0.62 + 0.75 * n3.b;
           vec3 rock = mix(vec3(0.17, 0.155, 0.14), vec3(0.33, 0.31, 0.285), c1.r) * (0.55 + 0.75 * c2.g);
-          rock *= 0.72 + 0.35 * texture2D(vyNoise, vec2(side.x * 0.02, side.y * 0.22)).b;
+          rock *= 0.72 + 0.35 * texture2D(vyNoise, vec2(side.x * 0.02, side.y * 0.22)).b; { vec2 s2 = mat2(0.83, -0.56, 0.56, 0.83) * side; float big = smoothstep(9.0, 20.0, vWPos.y); rock *= (0.35 + 1.3 * mix(texture2D(vyDet, side * 0.11).b, texture2D(vyDet, s2 * 0.029).b * 0.6 + texture2D(vyDet, side * 0.071 + 0.3).b * 0.4, big)) * (0.55 + 0.9 * texture2D(vyDet, side * 0.43 + 0.2).b); rock = mix(rock, rock * vec3(0.84, 0.90, 1.02), big); }
           vec3 base = mix(A * (0.72 + 0.5 * n2.r), grass, green);
           base = mix(base, vec3(0.37, 0.295, 0.19) * (0.82 + 0.3 * n2.r) * (0.85 + 0.3 * n3.g), sand);
           float slate = (1.0 - green) * (1.0 - hot) * step(A.r, A.b) * step(A.r, 0.4);
@@ -721,12 +762,16 @@ ${ANIMAL_MOVE}
           float alt = vWPos.y + (n1.r - 0.5) * 5.0;
           float rk = max(smoothstep(0.86, 0.68, N.y + (n2.r - 0.5) * 0.14), smoothstep(4.0, 7.0, alt)) * alive;
           base = mix(base, rock, rk);
-          float snow = smoothstep(7.5, 10.5, alt) * smoothstep(0.26, 0.46, N.y + (c2.r - 0.5) * 0.5) * (1.0 - hot);
+          float snow = smoothstep(7.5, 10.5, alt) * smoothstep(0.34, 0.56, N.y + (texture2D(vyNoise, vec2(side.x * 0.021, side.y * 0.0075)).g - 0.5) * 0.55 + (texture2D(vyNoise, side * 0.083).r - 0.5) * 0.16 + 0.12 * smoothstep(26.0, 46.0, alt)) * (1.0 - hot);
+          if (w.x > 250.0) { // bare crags and gullies on the peaks around Indraprastha
+            float cr = abs(texture2D(vyNoise, vec2(side.x * 0.016, side.y * 0.007)).g - 0.5) * 2.2 + abs(texture2D(vyNoise, side * 0.047 + 0.3).r - 0.5) * 0.8;
+            snow *= smoothstep(0.24, 0.40, cr + (N.y - 0.62) * 0.55);
+          }
           base = mix(base, vec3(0.80, 0.84, 0.90) * (0.9 + 0.14 * n2.g), snow);
           vyLands(base, snow, w, vWPos.y, N, n1, n2, n3);
           A = base; vyR = mix(0.95, 0.55, snow) ;
           vyBump = ((texture2D(vyNrm, r * 0.37).xy * 2.0 - 1.0) * 0.34 + (texture2D(vyNrm, w * 1.7).xy * 2.0 - 1.0) * 0.34) * (1.0 - 0.75 * snow);
-          if (rk > 0.0) vyBump += (texture2D(vyNrm, side * 0.16).xy * 2.0 - 1.0) * 0.95 * rk * (1.0 - 0.6 * snow);
+          vyBump *= 0.6; if (rk > 0.0) vyBump += ((texture2D(vyNrm, side * 0.16).xy * 2.0 - 1.0) * 0.6 + (vWPos.y > 14.0 ? vyDent(mat2(0.83, -0.56, 0.56, 0.83) * side * 0.037, vec4(0.0, 0.0, 1.0, 0.0)) : vyDent(side * 0.11, vec4(0.0, 0.0, 1.0, 0.0))) * 1.2) * rk * (1.0 - 0.6 * snow); else if (green > 0.5) vyBump += vyDent(w * 0.8, vec4(1.0, 0.0, 0.0, 0.0)) * 0.5;
           A *= 1.0 - 0.35 * vyGlow.w; vyR = mix(vyR, 0.55, vyGlow.w);
         }`)
         .replace('#include <color_fragment>', (window.VyomaWall ? window.VyomaWall.CUT : '') + '\n#include <color_fragment>\n vyGround(diffuseColor.rgb);')
@@ -804,8 +849,8 @@ ${ANIMAL_MOVE}
   const DAY = [
     [0.0, [.0022, .0042, .0115], [.0105, .0150, .0290], [0, 0, 0], 1.55, 1], [5.0, [.0022, .0042, .0115], [.0120, .0160, .0300], [0, 0, 0], 1.55, 1],
     [5.8, [.020, .036, .095], [.30, .16, .13], [.5, .20, .09], 1.30, .7], [6.6, [.085, .155, .34], [.74, .46, .30], [2.3, 1.25, .62], 1.05, .15],
-    [8.0, [.085, .250, .66], [.66, .74, .80], [4.9, 3.9, 2.7], 1.10, 0], [12.0, [.060, .205, .64], [.45, .65, .92], [6.1, 5.4, 4.4], 1.02, 0],
-    [15.5, [.064, .208, .62], [.49, .65, .87], [6.1, 5.0, 3.6], 1.05, 0], [16.8, [.085, .200, .48], [.94, .72, .48], [5.6, 3.8, 2.1], 1.10, 0],
+    [7.3, [.092, .200, .48], [.98, .72, .48], [4.6, 2.9, 1.5], 1.10, 0], [8.4, [.085, .250, .66], [.66, .74, .80], [5.0, 3.9, 2.7], 1.10, 0], [12.0, [.060, .205, .64], [.45, .65, .92], [6.1, 5.4, 4.4], 1.02, 0],
+    [15.5, [.064, .208, .62], [.49, .65, .87], [6.1, 5.0, 3.6], 1.05, 0], [16.5, [.090, .190, .44], [1.02, .70, .40], [5.9, 3.6, 1.65], 1.12, 0], [17.1, [.100, .172, .38], [1.20, .66, .29], [5.4, 2.75, 1.02], 1.15, .06],
     [17.7, [.100, .150, .33], [1.25, .56, .22], [4.0, 1.75, .62], 1.15, .25], [18.4, [.048, .064, .18], [.78, .27, .13], [.9, .30, .10], 1.22, .75],
     [19.3, [.0060, .0105, .035], [.045, .032, .050], [0, 0, 0], 1.5, 1], [24.0, [.0022, .0042, .0115], [.0105, .0150, .0290], [0, 0, 0], 1.55, 1]
   ];
@@ -884,7 +929,7 @@ ${ANIMAL_MOVE}
     { scale: 1.2, msaa: 4, shadow: 2048, every: 1, ao: 1, grass: 1, env: 1 },
     { scale: 1.0, msaa: 2, shadow: 2048, every: 2, ao: 1, grass: 0.7, env: 1 },
     { scale: 0.85, msaa: 0, shadow: 1024, every: 3, ao: 1, grass: 0.4, env: 1 },
-    { scale: 0.66, msaa: 0, shadow: 1024, every: 5, ao: 0, grass: 0, env: 1 }
+    { scale: 0.66, msaa: 0, shadow: 1024, every: 5, ao: 0, grass: PHONE ? 0 : 0.35, env: 1 }
   ];
 
   const G = { level: 2, pinned: false, ready: false, failed: false, stats: {} };
@@ -980,20 +1025,15 @@ ${ANIMAL_MOVE}
 
     // Park trees: same spots and sizes, real canopies
     const barkCol = new THREE.Color(0x6b5238), im = new THREE.Matrix4();
-    const crownA = cardCrown([[0, 1.42, 0, .62], [.34, 1.62, .14, .46], [-.36, 1.46, .2, .44], [.05, 1.95, -.08, .44], [.1, 1.4, -.42, .42], [-.2, 1.75, -.3, .38]], 330, 0.40);
+    const crownA = FLORA.crown('city', PHONE ? .55 : 1, 0, !PHONE);
     const treeInst = new THREE.InstancedMesh(crownA, matLeaf.city, Math.max(1, trees.length));
+    const woodInst = new THREE.InstancedMesh(stemGeometry('city', PHONE ? .022 : .012, PHONE ? 6 : 9, 0, 0x6b5238), matCity, Math.max(1, trees.length)); woodInst.castShadow = woodInst.receiveShadow = true; woodInst.frustumCulled = false; woodInst.name = 'vyStems'; localLifeGroup.add(woodInst); seen.add(woodInst);
     trees.forEach((t, i) => {
       const sc = (t.children.find(c => c.material === window._pixLeafMats.oak).geometry.parameters.radius) / 0.68, yaw = i * 2.4;
       im.makeRotationY(yaw).scale(new THREE.Vector3(sc, sc, sc)).setPosition(t.position); treeInst.setMatrixAt(i, im);
       const key = Math.round(t.position.x / 27) + ',' + Math.round((t.position.z + 6) / 27);
       if (!chunks.has(key)) chunks.set(key, new Batch());
-      const limb = (r0, r1, a, b) => {
-        const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B), geo = new THREE.CylinderGeometry(r1, r0, len, 7);
-        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.clone().sub(A).normalize());
-        chunks.get(key).add(geo, new THREE.Matrix4().multiplyMatrices(im, new THREE.Matrix4().compose(A.add(B).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1))), { kind: K.BARK, color: barkCol, rough: 0.95, metal: 0, seed: 0 });
-      };
-      limb(.15, .085, [0, -0.05, 0], [.02, .62, .01]); limb(.085, .06, [.02, .6, .01], [-.02, 1.2, -.02]); limb(.21, .12, [0, -0.06, 0], [0, .14, 0]);
-      limb(.05, .02, [.02, .7, .01], [.36, 1.45, .14]); limb(.05, .02, [.01, .78, 0], [-.36, 1.4, .18]); limb(.045, .02, [0, .85, 0], [.1, 1.4, -.4]); limb(.05, .015, [-.02, 1.15, -.02], [.04, 1.8, -.06]);
+      woodInst.setMatrixAt(i, im);
       rect(maskData, 0, t.position.x, t.position.z, 0.3, 0.3, 255);
       localLifeGroup.remove(t);
     });
@@ -1036,7 +1076,7 @@ ${ANIMAL_MOVE}
     if (window.VyomaWall) window.VyomaWall.bake(K, Batch, addMesh, bulbs, matCity); // the city wall and its gates
     if (window.VyomaTemple) window.VyomaTemple.bake(K, Batch, addMesh, bulbs, matCity, { melt, ball, limb }); // the grand temple
     if (window.VyomaGrowth) window.VyomaGrowth.bake(K, Batch, addMesh, bulbs, matCity); // malls, casinos, theatres and the farmyard
-    window.VyomaMayuri.bake(K, Batch, addMesh, matCity, { palmCrown, pineCrown, cardCrown, rock: rockGeometry, matLeaf, matFrond, matPine, beastGeometry, matActor, MAKERS, animalShade }); // the rest of planet Mayuri
+    window.VyomaMayuri.bake(K, Batch, addMesh, matCity, { palmCrown, pineCrown, cardCrown, rock: rockGeometry, matLeaf, matFrond, matPine, beastGeometry, matActor, matFur, MAKERS, animalShade }); // the rest of planet Mayuri
     // Light map: street lamps, shop-front spill, rooms, shrine and statue lights
     bulbs.forEach(b => { if (b[3]) splat(lampData, b[0], b[2], 8.6, [.86, .69, .48]); });
     (window._buildingBots || []).forEach((b) => {
@@ -1055,7 +1095,7 @@ ${ANIMAL_MOVE}
     if (window.VyomaGrowth) window.VyomaGrowth.ground((x, z, w, d) => rect(maskData, 0, x, z, w, d, 255), (x, z, w, d) => rect(lampData, 3, x, z, w, d, 255), (x, z, r, c) => splat(lampData, x, z, r, c));
     U.vyLamp.value.needsUpdate = true; U.vyMask.value.needsUpdate = true;
 
-    buildHalos(bulbs); buildSpray(jets); buildGrass();
+    buildHalos(bulbs); buildSpray(jets); buildGrass(); buildMeadow();
     bakedLife = localLifeGroup;
   }
 
@@ -1079,8 +1119,56 @@ ${ANIMAL_MOVE}
     if (!jets.length) return;
     jets.forEach(j => seen.add(window.VyomaSea.jet(U, GLSL_UNIFORMS, localLifeGroup, j[0], j[1] - 0.3, j[2])));
   }
+  function buildMeadow() {
+    const N = PHONE ? 5200 : 30000, T = PHONE ? 30 : 50, p = [], nrm = [], col = [], off = [];
+    const uv = [], ix = []; for (let c = 0; c < 2; c++) { const a = c * 1.57, k = p.length / 3; for (const [x, y] of [[-.5, 0], [.5, 0], [.5, 1], [-.5, 1]]) { p.push(Math.cos(a) * x, y, Math.sin(a) * x); nrm.push(Math.cos(a) * x * .5, 1, Math.sin(a) * x * .5); uv.push(x + .5, y); const l = y ? 1.12 : .42; col.push(l, l, l); } ix.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    for (let i = 0; i < N; i++) off.push(rnd() * T, rnd() * T, rnd(), rnd());
+    g.setAttribute('aOff', new THREE.InstancedBufferAttribute(new Float32Array(off), 4)); g.instanceCount = N; g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+    const hts = new Float32Array(161 * 161); for (let i = 0; i < hts.length; i++) hts[i] = sPos.getY(i);
+    const terr = new THREE.DataTexture(hts, 161, 161, THREE.RedFormat, THREE.FloatType); terr.needsUpdate = true;
+    matMeadow = new THREE.MeshStandardMaterial({ map: FLORA.map('meadow'), alphaTest: 0.36, vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
+    const way = new Float32Array(256); for (let i = 0; i < 256; i++) way[i] = window.VyomaTrips.zAt(-40 - i); // middle line of the beach road
+    const wayTex = new THREE.DataTexture(way, 256, 1, THREE.RedFormat, THREE.FloatType); wayTex.needsUpdate = true;
+    matMeadow.onBeforeCompile = (s) => {
+      s.uniforms.vyTerr = { value: terr }; s.uniforms.vyWay = { value: wayTex };
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n attribute vec4 aOff; uniform vec4 vyHor; uniform sampler2D vyMask, vyNoise, vyTerr, vyWay;
+        float vyH(vec2 p) { // same triangles as the visible terrain
+          if (length(p + vec2(0.0, 6.0)) < 86.0) return 0.06;
+          vec2 g = clamp((p + 750.0) / 9.375, 0.0, 159.999); ivec2 i = ivec2(g); vec2 f = g - vec2(i);
+          float a = texelFetch(vyTerr, i, 0).r, b = texelFetch(vyTerr, i + ivec2(1, 0), 0).r, c = texelFetch(vyTerr, i + ivec2(0, 1), 0).r, d = texelFetch(vyTerr, i + ivec2(1, 1), 0).r;
+          return f.x + f.y <= 1.0 ? a + f.x * (b - a) + f.y * (c - a) : d + (1.0 - f.x) * (c - d) + (1.0 - f.y) * (b - d);
+        }`)
+        .replace('#include <begin_vertex>', `
+          vec2 gp = aOff.xy + floor((cameraPosition.xz - aOff.xy) / ${T.toFixed(1)} + 0.5) * ${T.toFixed(1)};
+          float gd = length(gp - cameraPosition.xz), keep = 1.0 - smoothstep(${(T * 0.3).toFixed(1)}, ${(T * 0.49).toFixed(1)}, gd);
+          keep *= step(texture2D(vyMask, (gp - vec2(${CITY.x.toFixed(1)}, ${CITY.z.toFixed(1)})) / ${CITY.size.toFixed(1)} + 0.5).r, 0.1) * (1.0 - step(108.4, length(gp + vec2(0.0, 6.0))) * (1.0 - step(length(gp + vec2(0.0, 6.0)), 900.0)));
+          ${window.VyomaMayuri.GRASS}
+          if (gp.x < -79.0 && gp.x > -269.0) keep *= step(2.95, abs(gp.y - texelFetch(vyWay, ivec2(int(-40.0 - gp.x + 0.5), 0), 0).r));
+          { float rr = length(gp + vec2(0.0, 6.0)); keep *= 1.0 - step(114.0, rr) * step(rr, 123.4); keep *= 1.0 - step(108.4, rr) * step(rr, 106.4) * step(min(abs(gp.x), abs(gp.y + 6.0)), 2.7); } // not in the river or on the bridges
+          float hy = vyH(gp), town = step(length(gp + vec2(0.0, 6.0)), 84.9);
+          keep *= (1.0 - town) * step(124.0, length(gp + vec2(0.0, 6.0))) * step(0.26, hy) * step(hy, 6.5) * step(-258.0, gp.x);
+          vec4 g0 = texture2D(vyNoise, mat2(0.80, 0.60, -0.60, 0.80) * gp * 0.011), g1 = texture2D(vyNoise, gp * 0.061 + g0.rg * 0.2);
+          float dry = smoothstep(0.42, 0.72, g0.r * 0.7 + g1.b * 0.35) * smoothstep(108.0, 132.0, length(gp + vec2(0.0, 6.0)));
+          keep *= 1.0 - 0.85 * smoothstep(0.50, 0.60, g1.a * 0.75 + 0.14) * (1.0 - town);
+          vec4 fl = texture2D(vyNoise, gp * 0.031), f2 = texture2D(vyNoise, gp * 0.083 + 0.4); float cell = aOff.w < 0.72 ? 0.0 : 1.0; // where the flowers grow: in drifts, as in a real meadow
+          if (fl.r + (f2.g - 0.5) * 0.5 > 0.66 && aOff.w < 0.42) cell = 2.0; else if (fl.g + (f2.b - 0.5) * 0.5 > 0.57 && aOff.w < 0.6) cell = 3.0;
+          keep *= smoothstep(0.30, 0.44, f2.r + fl.b * 0.35 - 0.12); keep *= step(0.06, keep);
+          float gh = (cell == 2.0 ? 0.50 : cell == 3.0 ? 0.36 : 0.42) * (0.72 + 0.5 * f2.a + 0.3 * fract(aOff.z * 7.3)), ga = aOff.z * 6.2831;
+          vMapUv = vec2((uv.x * 0.98 + 0.01 + cell) * 0.25, uv.y * 0.985 + 0.004);
+          vec3 transformed = vec3(position.x * cos(ga) - position.z * sin(ga), position.y * mix(0.35, 1.0, keep), position.x * sin(ga) + position.z * cos(ga)) * gh * step(0.05, keep);
+          { float gu = 0.5 + 1.7 * pow(0.5 + 0.5 * sin(vyHor.w * 0.9 - dot(gp, vec2(0.11, 0.07))), 3.0); transformed.x += (sin(vyHor.w * 1.3 + gp.x * 0.5 + gp.y * 0.35) * 0.045 * gu + sin(vyHor.w * 3.1 + gp.x * 1.7) * 0.016 * gu + 0.10 * gu) * position.y * min(1.0, 0.4 + position.y); transformed.y -= 0.02 * gu * position.y; }
+          transformed += vec3(gp.x, hy - 0.065 - 0.5 * step(keep, 0.05), gp.y);
+          vColor.rgb *= mix(vec3(1.0), vec3(1.5, 1.2, 0.85), dry * 0.5) * (0.82 + 0.36 * g1.g) * (cell == 2.0 ? vec3(0.66, 0.60, 0.74) : cell == 1.0 ? vec3(0.84, 0.82, 0.66) : vec3(0.74, 0.86, 0.56));`);
+      s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);').replace('#include <alphatest_fragment>', '{ vec2 d = fwidth(vMapUv) * vec2(2048.0, 512.0); diffuseColor.a *= 1.0 + 0.24 * max(0.0, log2(max(d.x, d.y))); }\n#include <alphatest_fragment>');
+    };
+    matMeadow.customProgramCacheKey = () => 'vyMeadow';
+    meadow = new THREE.Mesh(g, matMeadow); meadow.frustumCulled = false; meadow.receiveShadow = true; meadow.userData.max = N; meadow.name = 'vyMeadow'; localWorldGroup.add(meadow); seen.add(meadow);
+  }
+
   function buildGrass() {
-    const N = 9000, T = 22, p = [], nrm = [], col = [], off = [];
+    const N = PHONE ? 6000 : 15000, T = 22, p = [], nrm = [], col = [], off = [];
     for (let b = 0; b < 9; b++) {
       const a = b * 2.4, r = 0.015 + 0.052 * rnd(), x = Math.cos(a) * r, z = Math.sin(a) * r, h = 0.055 + rnd() * 0.06, d = rnd() * 6.28, w = 0.0065, lx = Math.cos(d + 1.57) * h * 0.45, lz = Math.sin(d + 1.57) * h * 0.45;
       p.push(x - Math.cos(d) * w, 0, z - Math.sin(d) * w, x + Math.cos(d) * w, 0, z + Math.sin(d) * w, x + lx, h, z + lz);
@@ -1118,7 +1206,7 @@ ${ANIMAL_MOVE}
           keep *= 1.0 - 0.85 * smoothstep(0.50, 0.60, g1.a * 0.75 + 0.14) * (1.0 - town);
           float gh = 0.45 + 0.9 * texture2D(vyNoise, gp * 0.09).r + 0.35 * aOff.w, ga = aOff.z * 6.2831;
           vec3 transformed = vec3(position.x * cos(ga) - position.z * sin(ga), position.y * gh, position.x * sin(ga) + position.z * cos(ga)) * keep * 1.25;
-          transformed.x += sin(vyHor.w * 1.7 + gp.x * 0.8 + gp.y * 0.6) * 0.16 * position.y;
+          { float gu = 0.5 + 1.6 * pow(0.5 + 0.5 * sin(vyHor.w * 1.1 - dot(gp, vec2(0.16, 0.10))), 3.0); transformed.x += (sin(vyHor.w * 1.7 + gp.x * 0.8 + gp.y * 0.6) * 0.10 * gu + 0.13 * gu) * position.y; }
           transformed += vec3(gp.x, hy - 0.006 - 0.2 * step(keep, 0.01), gp.y);
           vColor.rgb *= 2.5 * mix(mix(vec3(0.060, 0.112, 0.022), vec3(0.115, 0.150, 0.034), g1.r), mix(vec3(0.25, 0.215, 0.085), vec3(0.18, 0.165, 0.060), g1.g), dry);`);
       s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
@@ -1254,7 +1342,62 @@ ${ANIMAL_MOVE}
   // The anatomy comes from animals.js; here the muscles are melted into one skin, the head twice as fine as the body,
   // and eyes, ears, horns and feathers are set exactly on its surface.
   const _e = new THREE.Euler(), _q = new THREE.Quaternion();
+  // The muscles under the coat: shoulder blade, upper arm, ribs, hollow flank, hip and thigh, placed from the animal's own legs
+  function muscles(g, o) {
+    const legs = o.body.filter(p => p.leg), top = (f) => legs.filter(p => f(p.z)).sort((a, b) => b.y - a.y)[0], A = top(z => z > 0), B = top(z => z < 0); if (!A || !B || !(A.z - B.z > .05)) return;
+    const S = A.z - B.z, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, K0 = g.attributes.aNeck, yf = A.y, yh = B.y, amp = S * .044, top0 = Math.max(yf, yh), d = new Float32Array(P.count), skinned = g.attributes.aSurf;
+    // [z, y, half length, half height, tilt, strength]: positive swells, negative is the groove between two muscles
+    const F = [[A.z - .02 * S, yf + .05 * S, .075, .19, -.30, 1], [A.z - .13 * S, yf - .04 * S, .085, .11, .35, .85], [A.z - .075 * S, yf + .02 * S, .020, .15, -.25, -.75], [A.z - .235 * S, yf + .04 * S, .040, .20, -.12, -.70], [A.z + .10 * S, yf - .02 * S, .07, .11, .2, .55],
+      [B.z + .05 * S, yh + .10 * S, .15, .10, .25, .8], [B.z - .02 * S, yh - .04 * S, .12, .17, -.15, .8], [B.z - .055 * S, yh - .01 * S, .018, .18, .22, -.7], [B.z + .215 * S, yh + .01 * S, .060, .14, -.35, -.9], [B.z + .13 * S, yh - .10 * S, .05, .12, -.3, .4]].map(([z, y, a, b, t, k]) => [z, y, a * S, b * S, Math.cos(t), Math.sin(t), k]);
+    for (let i = 0; i < P.count; i++) {
+      const kind = Math.round(skinned.getW(i)); if (kind < 18 || kind > 22) continue; // eyes, horns and hooves stay as they are
+      const y = P.getY(i), z = P.getZ(i), side = Math.min(1, Math.abs(N.getX(i)) * 1.5); let v = 0;
+      for (const [cz, cy, a, b, c, s, k] of F) { const dz = z - cz, dy = y - cy, p = (dz * c + dy * s) / a, q = (dy * c - dz * s) / b, r = p * p + q * q; if (r < 6) v += k * Math.exp(-r); }
+      const mid = (z - B.z) / S; if (mid > .34 && mid < .80 && y > yf - .12 * S) v += .13 * Math.sin(mid * 62 + (y - top0) / S * 5) * Math.sin((mid - .34) / .46 * 3.1416); // ribs
+      if (z > A.z + .12 * S) v *= Math.max(0, 1 - (z - A.z - .12 * S) / (.12 * S)); d[i] = v * side;
+    }
+    for (let i = 0; i < P.count; i++) if (d[i]) { const v = d[i] * amp; P.setXYZ(i, P.getX(i) + N.getX(i) * v, P.getY(i) + N.getY(i) * v, P.getZ(i) + N.getZ(i) * v); const l = Math.max(.62, Math.min(1.16, 1 + d[i] * (d[i] < 0 ? .50 : .14))); C.setXYZ(i, C.getX(i) * l, C.getY(i) * l, C.getZ(i) * l); }
+    const old = N.array.slice(); g.computeVertexNormals(); const M = g.attributes.normal; for (let i = 0; i < M.count; i++) if (!d[i]) M.setXYZ(i, old[i * 3], old[i * 3 + 1], old[i * 3 + 2]);
+  }
+  // Real bodies: animals scanned and modelled by artists (beasts.js, credits.html), standing in the same frame and marked with the same
+  // legs, neck and tail, so they walk, graze, breathe and hunt exactly like the built ones.
+  const REAL = window.VyomaBeasts || {}, WHO = [[/^Dog/, 'dog'], [/^Cat$/, 'cat'], [/^Rabbit/, 'rabbitb'], [/^Cow/, 'cow'], [/^Irish/, ''], [/^Deer|^Chital/, 'deer'], [/^Reindeer/, 'reindeer'], [/^Arctic Fox/, 'arctic'], [/^Fennec/, 'fennec'], [/^Fox/, 'fox'], [/^Wolf/, 'wolf'], [/^Dire/, 'direwolf'], [/^Polar/, 'polar'], [/^(Short-faced )?Bear/, 'bear'], [/^Tiger/, 'tiger'], [/^(Cave )?Lion/, 'lion'], [/^Puma/, 'puma'], [/^Snow Leopard/, 'snow'], [/^Cheetah/, 'cheetah'], [/^Elephant/, 'elephant'], [/^Rhinoceros/, 'rhino'], [/^Giraffe/, 'giraffe'], [/^Mountain Goat/, 'goat'], [/^Bighorn/, 'ibex'], [/^Hippo/, 'hippob'], [/^Gazelle/, 'gazelle'], [/^Oryx/, 'oryx'], [/^Wildebeest/, 'wilde'], [/^Bison/, 'bison']];
+  const realOf = (d) => { const w = WHO.find(([r]) => r.test(d.kind || '')); let k = w && w[1]; if (k === 'cow') k = new THREE.Color(d.col).getHSL({}).l > .6 ? 'cowc' : 'cowb'; return k && REAL[k] ? k : null; };
+  if (window.VyomaAnimals && !window.VyomaAnimals.real) { const plan = window.VyomaAnimals; window.VyomaAnimals = (d, M) => { const o = plan(d, M), k = o && realOf(d); if (k) { o.real = k; o.maned = d.kind === 'Lion'; o.tail = null; } return o; }; window.VyomaAnimals.real = true; }
+  const coats = {}, bytes = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
+  function coatOf(k) {
+    if (coats[k]) return coats[k]; const t = new THREE.Texture(), im = new Image(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = PHONE ? 2 : 8;
+    const m = surfaceMaterial({ side: THREE.DoubleSide, map: blank }); im.onload = () => { t.image = im; t.needsUpdate = true; m.map = t; }; im.src = 'data:image/webp;base64,' + REAL[k].tex; return coats[k] = m;
+  }
+  function realBody(o, div, far) {
+    const R = REAL[o.real], D = R.of ? REAL[R.of] : R, E = D.lod[far ? 2 : div > 30 ? 0 : 1] || D.lod[1], p = bytes(E.p, Int16Array), m = bytes(E.m, Int8Array), u = bytes(E.u, Uint16Array), f = bytes(E.f, Uint8Array), n = E.n, F = (k) => new Float32Array(n * k);
+    const s = Math.max(...o.body.filter(q => !q.leg).map(q => q.t === 0 ? q.y + q.b : q.y + q.r0)), P = F(3), N = F(3), U = F(2), C = F(3).fill(1), S = F(4), M = F(4), A = F(2), G = D.G * s, J = D.nk;
+    const cs = R.of ? R.c && R.c[D.lod.indexOf(E)] : E.c, c = cs ? bytes(cs, Uint8Array) : null, sink = o.real === 'hippob' ? .40 * s : 0, coat = c ? F(3) : null, q = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[i * 3 + k] / 8000 * s; N[i * 3 + k] = m[i * 3 + k] / 127; } U[i * 2] = u[i * 2] / 65535; U[i * 2 + 1] = u[i * 2 + 1] / 65535;
+      const leg = f[i] & 7, tail = (f[i] >> 3) / 31, y = P[i * 3 + 1] / s, z = P[i * 3 + 2] / s;
+      S.set([.9, -1, tail, K.FUR], i * 4); M.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], leg ? G : 0], i * 4); A[i * 2] = leg ? (leg % 2 ? 0 : .5) + (leg < 3 ? .25 : 0) : 0;
+      if (coat) { q.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); coat.set([q.r, q.g, q.b], i * 3); }
+      P[i * 3 + 1] -= sink; if (o.maned && !leg) { const d = Math.hypot(y - J[1][0] + .10, (z - J[1][1] + .10) * 1.05), w = z > J[1][1] + .07 && y > J[2][0] - .16 || d > .46 || z < J[0][1] - .22 ? 0 : Math.min(1, (.46 - d) * 9); if (w > 0) { const v = [.30, .17, .10]; for (let k = 0; k < 3; k++) C[i * 3 + k] = 1 + (v[k] - 1) * w; if (w > .35 && coat) coat.set([.085, .040, .018], i * 3); } }
+    }
+    const g = new THREE.BufferGeometry(), set = (k, a, e) => g.setAttribute(k, new THREE.BufferAttribute(a, e)); set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('color', C, 3); set('aSurf', S, 4); set('aMisc', M, 4); set('aFuv', A, 2); g.setIndex(new THREE.BufferAttribute(bytes(E.i, Uint16Array), 1));
+    bend(g, { p: J[0].map(v => v * s), j: J[1].map(v => v * s), m: J[2].map(v => v * s), r: D.r * s, graze: D.z === 1 ? true : D.z || false }); g.userData.mat = coatOf(o.real); g.userData.coat = coat && new THREE.BufferAttribute(coat, 3); return g;
+  }
+  function bend(g, n) {
+    const M = g.attributes.aMisc, N = new Float32Array(M.count * 4), J = new Float32Array(M.count * 4);
+    if (n) {
+      const ly = n.j[0] - n.p[0], lz = n.j[1] - n.p[1], ll = ly * ly + lz * lz; const nl = Math.sqrt(ll), my = n.m[0] - n.j[0], mz = n.m[1] - n.j[1], sn = Math.hypot(my, mz), droop = Math.atan2(-my, mz), want = n.graze ? 1.2 : .95, floor = n.p[0] * (n.graze ? .05 : .16);
+      let b = .6, long = 1; for (; b < 1.3; b += .05) { long = (n.p[0] - floor - sn * Math.sin(want)) / (nl * Math.sin(b)); if (long < 1.35) break; } long = Math.max(1, Math.min(1.6, long)); // the neck reaches ahead and down, a little stretched, until the mouth is at the grass
+      let deep = Math.atan2(ly, lz) + b; const turnBack = deep - (want - droop); if (n.graze === .35) deep = .35; if (!n.graze) deep = -deep;
+      for (let i = 0; i < M.count; i++) {
+        const y = M.getY(i), z = M.getZ(i), leg = M.getW(i) > .001, t = ((y - n.p[0]) * ly + (z - n.p[1]) * lz) / ll, fwd = Math.max(0, Math.min(1, (z - n.p[1] + n.r) / (n.r * 1.6))), u = Math.max(0, Math.min(1, (t + .05) / .95)), w = leg ? 0 : u * u * (3 - 2 * u) * fwd, h = w > .8 ? Math.max(0, Math.min(1, (t - .85) / .35)) : 0;
+        N[i * 4] = n.p[0]; N[i * 4 + 1] = n.p[1]; N[i * 4 + 2] = h > 0 ? 1 + h : w; N[i * 4 + 3] = deep; J.set([n.j[0], n.j[1], turnBack, long], i * 4);
+      }
+    }
+    g.setAttribute('aNeck', new THREE.BufferAttribute(N, 4)); g.setAttribute('aHead', new THREE.BufferAttribute(J, 4)); return g;
+  }
   function beastGeometry(o, div, far, withTail) {
+    if (o.real) return realBody(o, div, far);
     const b = new ActorBatch(), extent = (list) => {
       const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; list.forEach(p => { const r = reach(p) * .8; [p.x, p.y, p.z].forEach((v, i) => { lo[i] = Math.min(lo[i], v - r); hi[i] = Math.max(hi[i], v + r); }); });
       return list.length ? Math.max(...hi.map((v, i) => v - lo[i])) : .2;
@@ -1295,7 +1438,7 @@ ${ANIMAL_MOVE}
     };
     o.crisp.forEach(c => put(c));
     if (withTail && o.tail) { const T = o.tail; if (T.parts.length) skin(T.parts, Math.max(L / 60, h * .4), T.at); (T.crisp || []).forEach(c => put(c, T.at)); }
-    const g = b.geometry(), M = g.attributes.aMisc, W = g.attributes.position; if (withTail) for (let i = 0; i < M.count; i++) M.setXYZ(i, W.getX(i), W.getY(i), W.getZ(i)); // the tail belongs to the same body
+    const g = b.geometry(), M = g.attributes.aMisc, W = g.attributes.position; if (!far && !o.biped) muscles(g, o); { const s = g.attributes.aSurf, hip = Math.max(.001, ...o.body.filter(p => p.leg).map(p => p.y)); for (let i = 0; i < M.count; i++) if (M.getW(i) > .001 && s.getW(i) < 23) s.setY(i, Math.max(0, Math.min(1, (hip * .95 - W.getY(i)) / (hip * .25)))); } /* on the legs the hair runs downwards */ if (withTail) for (let i = 0; i < M.count; i++) M.setXYZ(i, W.getX(i), W.getY(i), W.getZ(i)); // the tail belongs to the same body
     const N = new Float32Array(M.count * 4), J = new Float32Array(M.count * 4), n = o.neck;
     if (n) { // how far every point is along the neck, and how deep this animal has to bend to reach the grass
       const ly = n.j[0] - n.p[0], lz = n.j[1] - n.p[1], ll = ly * ly + lz * lz; const nl = Math.sqrt(ll), my = n.m[0] - n.j[0], mz = n.m[1] - n.j[1], sn = Math.hypot(my, mz), droop = Math.atan2(-my, mz), want = n.graze ? 1.2 : .95, floor = n.p[0] * (n.graze ? .05 : .16);
@@ -1321,10 +1464,10 @@ ${ANIMAL_MOVE}
       const o = window.VyomaAnimals(def, MAKERS); if (!o) return;
       const make = (div, far) => beastGeometry(o, div, far, false);
       e = [null, make(TINY ? 11 : LITE ? 13 : PHONE ? 15 : 18, false), make(TINY ? 9 : PHONE || LITE ? 12 : 13, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 24 : 38, false)); // close-up body is built on first approach
-      e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
+      e.kind = def.kind; e.h = def.h; e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
     }
     const tail = a.tail; g.children.filter(c => c.isMesh && c !== tail).forEach(c => g.remove(c));
-    const lod = e.map((geo, i) => { const m = new THREE.Mesh(geo || e[1], matActor); m.receiveShadow = true; m.customDepthMaterial = animalShade; m.visible = i === 1; g.add(m); return m; });
+    const lod = e.map((geo, i) => { const m = new THREE.Mesh(geo || e[1], e[1].userData.mat || matActor); m.receiveShadow = true; m.customDepthMaterial = animalShade; m.visible = i === 1; g.add(m); return m; });
     if (e.tail) { const t = tail || new THREE.Mesh(); t.geometry = e.tail.geo; t.material = matActor; t.position.set(...e.tail.at); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.receiveShadow = true; if (!tail) { g.add(t); if (!a.isBird) a.tail = t; } }
     else if (tail) { g.remove(tail); a.tail = null; }
     g.userData.closeUp = e.detail; animals.push({ g, lod, e });
@@ -1346,7 +1489,7 @@ ${ANIMAL_MOVE}
         }
         return geo;
       });
-      h.bInst.geometry = h.vy[1]; h.bInst.material = matActor; h.bInst.customDepthMaterial = animalShade; h.bInst.receiveShadow = true;
+      h.bInst.geometry = h.vy[1]; h.bInst.material = h.vy[1].userData.mat || matActor; h.bInst.customDepthMaterial = animalShade; h.bInst.receiveShadow = true;
       for (const i of [h.hInst, h.nInst, h.wInst, h.dInst, h.eInst]) i.visible = false; // now part of the fused body
     });
   }
@@ -1405,22 +1548,22 @@ ${ANIMAL_MOVE}
     mountainSnowPoints.material.map = soft; mountainSnowPoints.material.size = .34; mountainSnowPoints.material.needsUpdate = true;
     globalRainPoints.material.map = streakTexture(); globalRainPoints.material.size = 1.15; globalRainPoints.material.opacity = .78; globalRainPoints.material.color.set(0xa9bccb); globalRainPoints.material.needsUpdate = true;
     dressHerds();
-    const gone = [], mtn = [];
+    const gone = [], mtn = [], trees = ['oak', null, 'maple', 'birch', null]; // the order in which the forest was planted
     localWorldGroup.children.forEach((o) => {
       if (o.isGroup && o.children.length === 2 && o.children.every(c => c.geometry && c.geometry.type === 'ConeGeometry' && c.geometry.parameters.radialSegments === 7)) { mtn.push(o); gone.push(o); }
-      else if (o.isMesh && o.geometry.type === 'DodecahedronGeometry') { o.material.color.setHex(0x6b675f); o.receiveShadow = true; }
+      else if (o.isMesh && o.geometry.type === 'DodecahedronGeometry') { const R = (o.geometry.parameters.radius || .5) * 1.9; o.geometry = stoneGeometry(0x8a857b, R); o.material = matCity; o.receiveShadow = true; }
       else if (o.isInstancedMesh) {
         const P = o.geometry.parameters || {}, lm = window._pixLeafMats, t = o.geometry.type;
         if (o.material === lm.oak || o.material === lm.maple || o.material === lm.birch) {
-          if (P.radius > 0.95) { const r = P.radius, nm = o.material === lm.oak ? 'oak' : o.material === lm.maple ? 'maple' : 'birch'; o.geometry = cardCrown([[0, 0, 0, r * .9], [r * .45, r * .5, r * .1, r * .6], [-r * .5, r * .3, r * .25, r * .6], [0, r * .85, -r * .1, r * .55], [r * .1, r * .1, -r * .55, r * .55]], 92, r * 0.92); o.material = matLeaf[nm]; forest.push(o); } else gone.push(o);
+          if (P.radius > 0.95) { const r = P.radius, nm = o.material === lm.oak ? 'oak' : o.material === lm.maple ? 'maple' : 'birch'; o.geometry = FLORA.crown(nm, PHONE ? .14 : .2, nm === 'oak' ? 2.35 : 2.25, false); o.material = matLeaf[nm]; nearer(o, FLORA.crown(nm, PHONE ? .55 : 1, nm === 'oak' ? 2.35 : 2.25, !PHONE)); forest.push(o); } else gone.push(o);
         } else if (o.material === lm.pine) { if (P.radius > 1) { o.geometry = pineCrown(P.radius, P.height * 1.36); o.material = matPine; forest.push(o); } else gone.push(o); }
         else if (o.material === lm.palm) { if (t === 'ConeGeometry') { o.geometry = palmCrown(P.radius); o.material = matFrond; forest.push(o); } else gone.push(o); }
         else if (t === 'ConeGeometry' && P.radialSegments === 5) { // plains tufts
           const p = [], n = [], uv = [], c = [], ix = [];
           for (let b = 0; b < 16; b++) { const a = rnd() * 6.28, r = rnd() * .2, h = .3 + rnd() * .4, dx = Math.cos(a), dz = Math.sin(a), k = p.length / 3; p.push(dx * r - dz * .014, -.24, dz * r + dx * .014, dx * r + dz * .014, -.24, dz * r - dx * .014, dx * (r + h * .4), h - .24, dz * (r + h * .4)); for (let q = 0; q < 3; q++) { n.push(dx * .4, .9, dz * .4); uv.push(0, 0); } c.push(.4, .4, .4, .4, .4, .4, 1, 1, 1); ix.push(k, k + 1, k + 2); }
           o.geometry = leafGeometry(p, n, uv, c, ix); o.material = new THREE.MeshStandardMaterial({ color: 0x8d8a45, vertexColors: true, roughness: .9, side: THREE.DoubleSide }); o.receiveShadow = true;
-        } else if (t === 'DodecahedronGeometry') { o.geometry = rockGeometry(); o.material = new THREE.MeshStandardMaterial({ color: 0x77736a, roughness: .95 }); o.receiveShadow = true; }
-        else if (t === 'CylinderGeometry' && (o.material === window._pixBarkMat || o.material === window._pixBirchMat)) { o.geometry = trunkGeometry(o.material === window._pixBirchMat ? 0xcfcac0 : 0x6b5238); o.material = matCity; o.receiveShadow = true; forest.push(o); }
+        } else if (t === 'DodecahedronGeometry') { o.geometry = stoneGeometry(0x8f897e, 1.05); o.material = matCity; o.receiveShadow = true; }
+        else if (t === 'CylinderGeometry' && (o.material === window._pixBarkMat || o.material === window._pixBirchMat)) { const nm = trees.shift(); const hex = nm === 'birch' ? 0xcfcac0 : 0x6b5238; o.geometry = nm ? stemGeometry(nm, .085, 5, .95, hex) : trees.length ? trunkGeometry(hex) : palmStem(); if (nm) nearer(o, stemGeometry(nm, PHONE ? .045 : .024, PHONE ? 6 : 9, .95, hex)); o.material = matCity; o.receiveShadow = true; forest.push(o); }
       }
     });
     if (mtn.length) buildMountains(mtn);
@@ -1430,10 +1573,21 @@ ${ANIMAL_MOVE}
     skyScene = new THREE.Scene(); const sm = new THREE.Mesh(fsTri, skyMat.clone()); Object.assign(sm.material.uniforms, U); sm.material.uniforms.uEnvPass = { value: 1 }; sm.frustumCulled = false; skyScene.add(sm);
     pmrem = new THREE.PMREMGenerator(renderer);
   }
+  function stemGeometry(name, fine, sides, down, hex) { const b = new Batch(); b.add(FLORA.wood(name, fine, sides, down), new THREE.Matrix4(), { kind: K.BARK, color: new THREE.Color(hex), rough: .95, metal: 0, seed: 0 }); return b.geometry(); }
+  function stoneGeometry(hex, size) { const b = new Batch(); b.add(FLORA.rock(), new THREE.Matrix4().makeScale(size, size, size), { kind: K.ROCK, color: new THREE.Color(hex), rough: .95, metal: 0, seed: 0 }); return b.geometry(); }
+  // A forest tree within reach of the eye is drawn in full, the same tree further off with a tenth of the leaves
+  function palmStem() { // a bare trunk ringed by old leaf scars, a little thicker at the foot
+    const b = new Batch(), d = { kind: K.BARK, color: new THREE.Color(0x85735c), rough: .95, metal: 0, seed: 0 }, pts = [], N = 15; for (let i = 0; i <= N * 2; i++) { const t = i / (N * 2); pts.push(new THREE.Vector2(.105 + .10 * Math.exp(-t * 7) - .03 * t + (i % 2 ? .012 : 0), -1 + t * 2.72)); }
+    const g = new THREE.LatheGeometry(pts, 9), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = (p.getY(i) + 1) / 2.72; p.setX(i, p.getX(i) + .16 * Math.sin(t * 2.6) * (1 - t)); } g.computeVertexNormals(); b.add(g, new THREE.Matrix4(), d); return b.geometry();
+  }
+  const woods = []; let woodsAt = null;
+  function nearer(far, geo) { const o = new THREE.InstancedMesh(geo, far.material, 70); o.count = 0; o.frustumCulled = false; o.receiveShadow = o.castShadow = true; o.name = 'vyNear'; woods.push({ far, near: o, all: far.instanceMatrix.array.slice(0, far.count * 16), n: far.count }); localWorldGroup.add(o); seen.add(o); }
+  function sortWoods(x, z) {
+    if (woodsAt && Math.hypot(x - woodsAt[0], z - woodsAt[1]) < 4) return; woodsAt = [x, z]; const R = PHONE ? 26 : 42;
+    for (const w of woods) { let a = 0, b = 0; w.near.material = w.far.material; for (let i = 0; i < w.n; i++) { const e = i * 16, close = a < 70 && Math.hypot(w.all[e + 12] - x, w.all[e + 14] - z) < R, t = close ? w.near : w.far, k = (close ? a++ : b++) * 16; for (let j = 0; j < 16; j++) t.instanceMatrix.array[k + j] = w.all[e + j]; } w.near.count = a; w.far.count = b; w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = true; }
+  }
   function rockGeometry() {
-    const g = new THREE.IcosahedronGeometry(0.55, 2), p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + .22 * Math.sin(x * 7.1 + z * 3.3) * Math.cos(y * 6.1 - z * 4.2) + .12 * Math.sin(x * 15 + y * 11); p.setXYZ(i, x * f, y * f * .8, z * f); }
-    g.computeVertexNormals(); return g;
+    return FLORA.rock();
   }
   function trunkGeometry(hex) {
     const b = new Batch(), d = { kind: K.BARK, color: new THREE.Color(hex), rough: .95, metal: 0, seed: 0 };
@@ -1441,24 +1595,14 @@ ${ANIMAL_MOVE}
     limb(.30, .18, [0, -1.0, 0], [0, -.70, 0]); limb(.19, .12, [0, -.74, 0], [.03, .18, .01]); limb(.12, .05, [.03, .16, .01], [-.04, 1.2, -.03]); limb(.06, .015, [.02, .05, 0], [.55, 1.1, .2]); limb(.06, .015, [.02, .15, 0], [-.5, 1.15, .28]); limb(.05, .015, [0, .3, 0], [.1, 1.25, -.55]);
     return b.geometry();
   }
-  // Same peaks, heights and footprints as before: one summit with lower shoulders, cut by eroded ridges
-  function buildMountains(list) {
-    const p = [], ix = [], c = [], SEG = 60, ROW = 24, S = 256;
-    const nz = (x, y, o) => { const f = NOISE.raw[o & 3]; x = ((x % S) + S) % S; y = ((y % S) + S) % S; const a = x | 0, b = y | 0, u = x - a, v = y - b, A = (a + 1) % S, B = ((b + 1) % S) * S, C = b * S; return (f[C + a] * (1 - u) + f[C + A] * u) * (1 - v) + (f[B + a] * (1 - u) + f[B + A] * u) * v; };
-    const ridged = (x, y) => { let v = 0, a = .55, f = 1; for (let o = 0; o < 3; o++, a *= .5, f *= 2.07) v += a * (1 - Math.min(1, Math.abs(nz(x * f, y * f, o) - .5) * 3.4)); return v; };
-    list.forEach((g, mi) => {
-      const { radius, height } = g.children[0].geometry.parameters, k = p.length / 3, ox = mi * 37.7, oz = mi * 91.3, R = radius * 1.16, peaks = [[0, 0, 1, 1]], top = .62 + .58 * ridged(ox * 5.2, oz * 5.2);
-      for (let i = 0; i < 4; i++) { const a = i * 1.57 + rnd() * 1.4, e = R * (.30 + .26 * rnd()); peaks.push([Math.cos(a) * e, Math.sin(a) * e, .42 + .34 * rnd(), 1 - e / R]); }
-      for (let q = 0; q <= ROW; q++) for (let a = 0; a <= SEG; a++) {
-        const t = q / ROW, an = a % SEG / SEG * 6.2832, x = Math.cos(an) * t * R, z = Math.sin(an) * t * R;
-        let m = 0; for (const e of peaks) m = Math.max(m, e[2] * Math.max(0, 1 - Math.pow(Math.hypot(x - e[0], z - e[1]) / (R * e[3]), 1.3)));
-        const w = ridged((x + ox) * 5.2, (z + oz) * 5.2), n = nz((x - oz) * 17, (z + ox) * 17, 2) - .5;
-        p.push(g.position.x + x, g.position.y + height * Math.min(1, m * (.62 + .58 * w) / top + Math.min(m, .3) * n * .42), g.position.z + z); c.push(.13, .17, .25);
-        if (q < ROW && a < SEG) { const i = k + q * (SEG + 1) + a; ix.push(i, i + 1, i + SEG + 1, i + 1, i + SEG + 2, i + SEG + 1); }
-      }
-    });
+  // One unbroken range round the valley, drawn from the very ground people and animals walk on (VyomaRange), fine enough for its ridges
+  function buildMountains() {
+    const SEG = PHONE ? 420 : 1180, ROW = PHONE ? 28 : 78, R0 = 154, R1 = 228, p = [], c = [], ix = [], F = window.VyomaRange, on = [];
+    for (let q = 0; q <= ROW; q++) for (let a = 0; a <= SEG; a++) { const r = R0 + (R1 - R0) * q / ROW, t = a % SEG / SEG * 6.2832, x = Math.cos(t) * r, z = -6 + Math.sin(t) * r, f = F(x, z); on.push(f > .02); p.push(x, groundY(x, z) - .12 * Math.max(0, 1 - f * 4), z); c.push(.13, .17, .25); }
+    for (let q = 0; q < ROW; q++) for (let a = 0; a < SEG; a++) { const i = q * (SEG + 1) + a, j = i + SEG + 1; if (on[i] || on[i + 1] || on[j] || on[j + 1]) ix.push(i, i + 1, j, i + 1, j + 1, j); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); geo.setIndex(ix); geo.computeVertexNormals();
     const m = new THREE.Mesh(geo, surfTerrain.material); m.name = 'vyMountains'; localWorldGroup.add(m);
+    const P = surfGeo.attributes.position, I = Array.from(surfGeo.index.array), k = [], up = (i) => F(P.getX(i), P.getZ(i)) > .8; for (let i = 0; i < I.length; i += 3) if (!(up(I[i]) && up(I[i + 1]) && up(I[i + 2]))) k.push(I[i], I[i + 1], I[i + 2]); surfGeo.setIndex(k); // the coarse ground inside the range is not needed twice
   }
 
   // Orbit and deep-space views. The simulation still colours the globe (sea, land, ice, lava); those colours are
@@ -1534,9 +1678,9 @@ ${ANIMAL_MOVE}
     G.gpu = gpu;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-    const leaf = leafTexture(false), fine = leafTexture(false, true);
+    const leaf = FLORA.map('leaf'), fine = FLORA.map('fine');
     matLeaf = { city: foliageMaterial(0x93b04c, leaf, .02), oak: foliageMaterial(0x8dab4a, fine, .02), maple: foliageMaterial(0xd08f42, fine, .02), birch: foliageMaterial(0xb0bf5a, fine, .025) };
-    const frond = leafTexture(true); matFrond = foliageMaterial(0xa0b95a, frond, .05); matPine = foliageMaterial(0x5d7f4e, frond, .012);
+    matFrond = foliageMaterial(0x7f9a44, FLORA.map('frond'), .05); matPine = foliageMaterial(0x5d7f4e, FLORA.map('pine'), .012);
     yield;
     for (const o of organisms.slice()) { dressPerson(o.worldMesh); yield; }
     for (const a of cityAnimals.slice()) { dressAnimal(a); yield; }
@@ -1546,6 +1690,7 @@ ${ANIMAL_MOVE}
     lightTarget = sunLight.target; scene.add(lightTarget);
     camera.near = 0.05; camera.updateProjectionMatrix(); // more depth precision: stops road markings flickering far away
     if (LITE) { G.level = LEVELS.length - 1; G.pinned = true; } else if (PHONE) ceiling = 3; // phones never climb to the heavy levels
+    if (!PHONE && !LITE) for (const o of [new THREE.Mesh(), new THREE.InstancedMesh(undefined, undefined, 1)]) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, .001, 0, .001, 0, 0], 3)); for (const [k, n] of [['normal', 3], ['uv', 2], ['color', 3], ['aSurf', 4], ['aMisc', 4], ['aFuv', 2], ['aNeck', 4], ['aHead', 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), n)); if (o.isInstancedMesh) o.setMatrixAt(0, new THREE.Matrix4()); o.geometry = g; o.material = matFur; o.frustumCulled = false; o.receiveShadow = true; o.position.y = -40; localWorldGroup.add(o); seen.add(o); } // fur is made ready while the page loads, not at the first animal
     G.ready = true;
   }
 
@@ -1554,8 +1699,46 @@ ${ANIMAL_MOVE}
   // ---------------------------------------------------------------------------
   const _d = new THREE.Vector3(), _c = new THREE.Color(), _right = new THREE.Vector3(), _up = new THREE.Vector3(), _ctr = new THREE.Vector3(), _fwd = new THREE.Vector3();
   let wet = 0, cloud = 0.45;
+  // What the wind carries past the eye: pollen and dust that catch the low sun, loose leaves and petals, fireflies after dark
+  let air = null;
+  function drift(wet) {
+    if (!air) {
+      const N = PHONE ? 260 : 1100, p = new Float32Array(N * 3).map(() => Math.random()), k = new Float32Array(N * 2); for (let i = 0; i < N; i++) { k[i * 2] = i % 14 === 0 ? 1 : i % 9 === 0 ? 2 : 0; k[i * 2 + 1] = Math.random(); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aKind', new THREE.BufferAttribute(k, 2));
+      const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { vyHor: U.vyHor, vySun: U.vySun, vyGlow: U.vyGlow, vyEnv: U.vyEnv, px: { value: 700 } },
+        vertexShader: `attribute vec2 aKind; uniform vec4 vyHor, vySun, vyGlow, vyEnv; uniform float px; varying vec4 vC; varying vec2 vK;
+          void main() {
+            float t = vyHor.w, h = aKind.y; bool leaf = aKind.x > 0.5 && aKind.x < 1.5, fly = aKind.x > 1.5; vec3 box = leaf ? vec3(26.0, 7.0, 26.0) : vec3(15.0, 6.0, 15.0), q = position * box;
+            if (leaf) q += vec3(t * (0.9 + 0.5 * h) + sin(t * 0.55) * 1.2, -t * (0.22 + 0.16 * h) + 0.25 * sin(t * 1.9 + h * 40.0), 0.6 * sin(t * 1.1 + h * 50.0));
+            else if (fly) q += vec3(sin(t * 0.5 + h * 60.0), 0.4 * sin(t * 0.8 + h * 30.0), cos(t * 0.43 + h * 80.0));
+            else q += vec3(t * (0.20 + 0.15 * h) + 0.3 * sin(t * 0.6 + h * 30.0), 0.25 * sin(t * 0.4 + h * 70.0), 0.25 * cos(t * 0.5 + h * 20.0));
+            vec3 w = mod(q - cameraPosition, box) - box * 0.5, n = abs(w) / box; float d = length(w), edge = (1.0 - smoothstep(0.36, 0.5, n.x)) * (1.0 - smoothstep(0.36, 0.5, n.z)) * smoothstep(0.35, 1.0, d), dry = 1.0 - vyGlow.w;
+            float into = pow(max(dot(w / d, vySun.xyz), 0.0), 4.0), low = 1.0 - smoothstep(0.15, 0.62, vySun.y); w += cameraPosition; vK = aKind;
+            if (leaf) { vec3 c = h < 0.4 ? vec3(0.42, 0.26, 0.05) : h < 0.7 ? vec3(0.20, 0.27, 0.05) : vec3(0.72, 0.42, 0.52); vC = vec4(c * (0.18 * vyGlow.rgb * (0.6 + into * 1.4) + 0.25 * vyHor.rgb), edge * dry); }
+            else if (fly) vC = vec4(1.8, 2.1, 0.5, edge * smoothstep(0.55, 0.95, sin(t * (1.3 + h) + h * 90.0)) * vyEnv.w * dry * step(w.y, 2.6));
+            else vC = vec4(vyGlow.rgb * (0.10 + 0.55 * into) + vyHor.rgb * 0.10, edge * (0.16 + 0.60 * low * (0.35 + into)) * vySun.w * dry);
+            vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((leaf ? 0.075 + 0.05 * h : fly ? 0.060 : 0.012 + 0.018 * h * h) * px / max(-mv.z, 0.2), 1.0, 26.0);
+          }`,
+        fragmentShader: `varying vec4 vC; varying vec2 vK; uniform vec4 vyHor;
+          void main() {
+            vec2 p = gl_PointCoord - 0.5; float a;
+            if (vK.x > 0.5 && vK.x < 1.5) { float r = vyHor.w * (1.2 + vK.y) + vK.y * 40.0, c = cos(r), s = sin(r); p = mat2(c, -s, s, c) * p; p.y /= 0.25 + 0.75 * abs(sin(r * 0.7)); a = step(abs(p.y), 0.24 * (1.0 - 4.0 * p.x * p.x)); }
+            else a = 1.0 - smoothstep(vK.x > 1.5 ? 0.0 : 0.1, 0.5, length(p));
+            if (a * vC.a < 0.01) discard; gl_FragColor = vec4(vC.rgb, a * vC.a);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }` });
+      air = new THREE.Points(g, m); air.frustumCulled = false; air.name = 'vyAir'; air.renderOrder = 5; scene.add(air); seen.add(air);
+    }
+    air.material.uniforms.px.value = renderer.domElement.height * .9; air.visible = viewMode !== 'mountain' && walkRoofY === null && camera.position.y > .2 && !window.VyomaMayuri.high() && wet < .6 && planetTemp > 0 && planetTemp < 150;
+  }
+  // The sun keeps real hours: its rising and setting are worked out for today's date (Indian latitude, the viewer's own time zone), and the golden hour falls just after the one and just before the other
+  function sunHour(now, h) {
+    const n = (now - new Date(now.getFullYear(), 0, 0)) / 864e5, b = (n - 81) * 2 * Math.PI / 365, dec = .4091 * Math.sin(b), eot = (9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b)) / 60, half = Math.acos(-Math.tan(.304) * Math.tan(dec)) * 12 / Math.PI + .06, india = now.getTimezoneOffset() === -330, noon = 12 - eot + (india ? .25 : 0), rise = noon - half, set = noon + half;
+    return h < rise ? h / rise * 6.1 : h < set ? 6.1 + (h - rise) / (set - rise) * 12 : 18.1 + (h - set) / (24 - set) * 5.9;
+  }
   function updateOutdoor(L) {
-    const now = new Date(), h = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, s = dayState(h), ang = (h - 6) / 24 * Math.PI * 2;
+    const now = new Date(), clock = now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, h = sunHour(now, clock), s = dayState(h), ang = (h - 6) / 24 * Math.PI * 2;
     const raining = !!window._isGlobalRaining; wet += ((raining ? 1 : 0) - wet) * 0.02; if (wet < 0.002) wet = 0;
     const wantCloud = raining ? 0.95 : 0.40 + 0.18 * Math.min(1, (window._realVspClouds ?? 45) / 100); cloud += (wantCloud - cloud) * 0.02;
     if (wet > 0) { const g = s.hor.reduce((a, b) => a + b) / 3; s.hor = s.hor.map(v => v + (g * 0.62 - v) * wet * .85); const z = s.zen.reduce((a, b) => a + b) / 3; s.zen = s.zen.map(v => v + (z * 0.95 - v) * wet * .8); }
@@ -1595,9 +1778,10 @@ ${ANIMAL_MOVE}
     if (key !== envKey) { envKey = key; const old = envRT; envRT = pmrem.fromScene(skyScene, 0, 0.1, 100); scene.environment = envRT.texture; if (old) old.dispose(); }
 
     if (halos) { halos.material.opacity = .55 * U.vyEnv.value.w; halos.visible = U.vyEnv.value.w > .02; }
-    if (grass) { if (frame % 60 === 1) { const gc = surfGeo.attributes.color, gi = 48 * 97 + 48; G.green = gc.getY(gi) > gc.getX(gi) * 1.3; } grass.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null; grass.geometry.instanceCount = grass.userData.max * L.grass; }
+    if (meadow) { meadow.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null && Math.hypot(camera.position.x, camera.position.z + 6) > (PHONE ? 109 : 99); meadow.geometry.instanceCount = Math.round(meadow.userData.max * Math.max(.6, L.grass)); }
+    if (grass) { if (frame % 60 === 1) { const gc = surfGeo.attributes.color, gi = (gc.count - 1) / 2; G.green = gc.getY(gi) > gc.getX(gi) * 1.3; } grass.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null; grass.geometry.instanceCount = grass.userData.max * L.grass; }
     starPoints.material.opacity = .62 * s.night * dry; starPoints.material.size = 1.7 * U.vyCam.value.w / 720;
-    windUniform.value = U.vyHor.value.w;
+    windUniform.value = U.vyHor.value.w; drift(wet);
     return s.exp * (1 + .22 * s.night);
   }
   let ahead = null, building = null; // bodies made ahead of time, and the close-up face being made now
@@ -1621,7 +1805,7 @@ ${ANIMAL_MOVE}
     animals.forEach((r) => {
       const d2 = (r.g.position.x - cx) ** 2 + (r.g.position.z - cz) ** 2, want = d2 < 12 * 12 ? 0 : d2 < 48 * 48 ? 1 : 2;
       if (want === 0 && !r.e[0] && r.g.visible && budget-- > 0) r.e.detail();
-      const pick = want === 0 && !r.e[0] ? 1 : want; if (pick === 0) r.lod[0].geometry = r.e[0];
+      const pick = want === 0 && !r.e[0] ? 1 : want; if (pick === 0) { r.lod[0].geometry = r.e[0]; if (!PHONE && !LITE && !r.furred) { r.furred = true; r.e[0].userData.tall = r.e.h; if (r.e.fur === undefined) r.e.fur = FLORA.fur(r.e[0], 12000, FLORA.coat(r.e.kind, r.e.h), /Lion/.test(r.e.kind)); if (r.e.fur) { const m = new THREE.Mesh(r.e.fur, matFur); m.receiveShadow = true; r.lod[0].add(m); } } }
       r.lod.forEach((m, i) => { m.visible = i === pick; m.castShadow = d2 < 24 * 24; });
     });
     const away = Math.hypot(cx, cz + 6);
@@ -1629,7 +1813,7 @@ ${ANIMAL_MOVE}
       const p = m.userData.at, b = m.geometry.boundingBox, d = Math.hypot(p.x - cx, p.z - cz), upstairs = walkRoofY !== null && camera.position.y < b.max.y - 1.2 && Math.abs(cx - p.x) < (b.max.x - b.min.x) / 2 - .25 && Math.abs(cz - p.z) < (b.max.z - b.min.z) / 2 - .25;
       m.visible = d < (PHONE ? 32 : 64) && viewMode === 'surface' && !upstairs; m.castShadow = d < 20;
     });
-    forest.forEach((m) => { m.castShadow = away > 44 && viewMode === 'surface'; });
+    sortWoods(cx, cz); forest.forEach((m) => { m.castShadow = away > 44 && viewMode === 'surface' && !PHONE; }); woods.forEach((w) => { w.near.visible = w.near.count > 0; if (w.near.count) w.far.castShadow = false; });
     _outerHerds.forEach((h) => { if (h.vy) { h.bInst.geometry = h.vy[away > 120 ? 0 : 1]; h.bInst.castShadow = away > 120 && viewMode === 'surface'; } }); // herds graze 170+ units out
     (window._buildingBots || []).forEach(b => { b.mesh.visible = (b.bx - cx) ** 2 + (b.bz - cz) ** 2 < 14 * 14; });
   }

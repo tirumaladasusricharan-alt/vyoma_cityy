@@ -13,7 +13,7 @@
     window.VyomaHoliday = () => new Date().getDay() === 0; // every Sunday nobody works, in both cities
     window.VyomaSize = (() => { const OLD = [0, 60, 84, 101, 138, 166, 268], NEW = [0, 60, 108, 125, 176, 206, 268], map = (A, B) => (r) => { if (r >= 268) return r; let i = 1; while (r > A[i]) i++; return B[i - 1] + (r - A[i - 1]) * (B[i] - B[i - 1]) / (A[i] - A[i - 1]); }; return { D: 24, now: map(OLD, NEW), was: map(NEW, OLD) }; })();
   </script>
-  <script src="animals.js?v=5"></script>
+  <script src="animals.js?v=6"></script>
   <script src="facades.js?v=4"></script>
   <script src="statue.js?v=2"></script>
   <script src="wild.js?v=5"></script>
@@ -26,8 +26,10 @@
   <script src="homes.js?v=6"></script>
   <script src="farm.js?v=4"></script>
   <script src="growth.js?v=5"></script>
-  <script src="people.js?v=11"></script>
-  <script src="graphics.js?v=29"></script>
+  <script src="flora.js?v=1"></script>
+  <script>document.write('<script src="beasts' + (window.VYOMA_PHONE ? '_lite' : '') + '.js?v=1"><\/script>')</script>
+  <script src="people.js?v=12"></script>
+  <script src="graphics.js?v=30"></script>
   <script src="rooms.js?v=7"></script>
   <script src="brain.js?v=5"></script>
   <script src="heart.js?v=2"></script>
@@ -38,9 +40,9 @@
   <script src="lm.js?v=4"></script>
   <script src="song.js?v=2"></script>
   <script src="api.js?v=2"></script>
-  <script src="indraprastha.js?v=5"></script>
+  <script src="indraprastha.js?v=6"></script>
   <script src="nagara.js?v=3"></script>
-  <script src="mayuri.js?v=8"></script>
+  <script src="mayuri.js?v=9"></script>
   <script src="mind.js?v=40"></script>
   <style>
     :root {
@@ -736,7 +738,7 @@
     localWorldGroup.add(surfTerrain);
     // Exact O(1) barycentric height on the rendered 160x160 surfTerrain mesh triangles (prevents any floating on slopes!)
     function groundY(x, z) {
-      return Math.hypot(x, z + 6) < 110.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)); // with the river around the city wall
+      return Math.hypot(x, z + 6) < 110.0 ? 0.06 : window.VyomaWall.bed(x, z, lawnY(x, z)) + window.VyomaRange(x, z); // with the river around the city wall
     }
     function lawnY(x, z) { // the visible ground itself, which already rises a little before the city ends
       const gx = Math.max(0, Math.min(159, Math.floor((x + 750) / 9.375)));
@@ -4482,7 +4484,7 @@
           walkRoofY = null; currentRoofBuilding = null;
         }
         const nearElev = (!isMtn && walkRoofY === null && window._elevators) ? window.VyomaRooms.nearest() : null;
-        const eyeY = isMtn || walkRoofY !== null ? isMtn ? Math.max(32.0, groundY(walkX, walkZ) + 12.0) : (walkRoofY !== null ? walkRoofY + 0.85 : Math.max(0.55, (window.VyomaTrips.surface(walkX, walkZ) ?? localHeight(walkX, walkZ)) + 0.75)) : window.VyomaUnder.eye() ?? window.VyomaMayuri.eye(walkX, walkZ) ?? Math.max(0.55, (window.VyomaTrips.surface(walkX, walkZ) ?? localHeight(walkX, walkZ)) + 0.75);
+        const eyeY = isMtn || walkRoofY !== null ? isMtn ? Math.max(32.0, groundY(walkX, walkZ) + 12.0) : (walkRoofY !== null ? walkRoofY + 0.85 : Math.max(0.55, (window.VyomaTrips.surface(walkX, walkZ) ?? localHeight(walkX, walkZ) + window.VyomaRange(walkX, walkZ)) + 0.75)) : window.VyomaUnder.eye() ?? window.VyomaMayuri.eye(walkX, walkZ) ?? Math.max(0.55, (window.VyomaTrips.surface(walkX, walkZ) ?? localHeight(walkX, walkZ) + window.VyomaRange(walkX, walkZ)) + 0.75);
         camera.position.set(walkX, eyeY, walkZ);
         camera.lookAt(walkX - Math.sin(walkYaw) * 12, eyeY + Math.sin(walkPitch) * 10, walkZ - Math.cos(walkYaw) * 12);
         document.getElementById('hudScale').textContent = isMtn ? 'Mountain View' : (walkRoofY !== null ? `${window.VyomaRooms.floorName()}: ${currentRoofBuilding.name} (E: Down)` : (nearElev ? `Ground (E: ${nearElev.name} Top)` : window.VyomaUnder.status() || window.VyomaMayuri.status() || 'Ground Surface'));

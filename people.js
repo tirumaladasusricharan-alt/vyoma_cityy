@@ -143,7 +143,7 @@ window.VyomaPeople = function (kit) {
       glow(s * .20, -.11, .13, .10, red, F.female ? .42 : .26); glow(s * F.eyeX, .005, .115, .075, dark, F.real ? .30 : .50); glow(s * F.eyeX, -.060, .07, .022, dark, F.real ? .16 : .22);
       if (!F.real) glow(s * .047 * F.noseW, -.203, .020, .012, dark.clone().multiplyScalar(.35), .95); glow(s * .055, -.05, .035, .12, dark, .20); glow(s * .118, -.235, .022, .055, dark, .22); glow(s * .33, -.05, .06, .2, red, .25);
     }
-    glow(0, -.165, .055, .045, red, .30); glow(0, -.222, .07, .014, dark, .45); glow(0, -.375, .075, .018, dark, .30, true); glow(0, -.56, .30, .07, dark, F.real ? .15 : .55, true);
+    glow(0, -.165, .055, .045, red, .30); glow(0, -.222, .07, .014, dark, .45); glow(0, -.375, .075, .018, dark, .30, true); if (!F.real) glow(0, -.56, .30, .07, dark, .55, true);
     const hairs = (n, f, w, a) => { c.lineCap = 'round'; for (let i = 0; i < n; i++) { const h = f(r(), r()); if (!h) continue; c.strokeStyle = css(hair, a * (.6 + r() * .4)); c.lineWidth = w * (.6 + r() * .7); c.beginPath(); c.moveTo(X(h[0]), Y(h[1], h[4])); c.lineTo(X(h[0] + h[2]), Y(h[1] + h[3], h[4])); c.stroke(); } };
     for (const s of [-1, 1]) hairs(110, (u, v) => { const x = .050 + u * .152, arch = .074 + F.browY + .026 * Math.sin(u * 2.2) - .016 * u * u, th = .011 * F.browT * (1 - u * .72); return [s * x, arch + (v - .5) * 2 * th, s * .016, .010 * (1 - u * 1.5)]; }, 1.5, .85);
     const fuzz = { stubble: [1500, .008, 1.0, .30], beard: [3600, .020, 1.6, .85] }[look.face];
@@ -174,7 +174,7 @@ window.VyomaPeople = function (kit) {
     const e = eyePlace(F), rings = [0, .10, .19, .20, .30, .44, .47, .56, .8, 1.1, 1.5];
     for (const s of [-1, 1]) {
       const r = grid(18, rings.length - 1, (u, v) => { const t = rings[Math.round(v * (rings.length - 1))], a = u * 6.28318; return [s * F.eyeX * H + Math.sin(t) * Math.cos(a) * e.r, e.y + Math.sin(t) * Math.sin(a) * e.r, e.z + Math.cos(t) * e.r]; }, () => _g.set(0, 0, 1));
-      m.raw((i) => { const k = Math.floor(i / 19); return k < 3 ? 'pupil' : k < 5 ? 'iris' : k === 5 ? 'limbus' : 'sclera'; }, K.SLICK, r, .12);
+      m.raw((i) => { const k = Math.floor(i / 19); return k < 3 ? 'pupil' : k < 5 ? 'iris' : k === 5 ? 'limbus' : 'sclera'; }, K.SLICK, r, .08);
       m.solid('spark', K.SLICK, SMALL, s * F.eyeX * H + e.r * .16, e.y + e.r * .24, e.z + e.r * .955, e.r * .075);
     }
   }
@@ -197,25 +197,41 @@ window.VyomaPeople = function (kit) {
   }
 
   // --- Hair ----------------------------------------------------------------------------------------
+  const LIGHT = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   const HAIR = { // [volume on top, volume at the sides, lift above the forehead, curl, parting (null = none), hairline]
     short: [.045, .016, .020, 0, null, .315], side: [.060, .024, .042, .1, .11, .310], quiff: [.070, .014, .085, .1, null, .320], curly: [.085, .055, .050, 1, null, .305],
     long: [.050, .036, .022, 0, 0, .325], wavy: [.060, .045, .030, .35, .08, .320], pony: [.036, .022, .016, 0, null, .315], bun: [.034, .020, .014, 0, 0, .315], braid: [.038, .024, .016, 0, 0, .315], bob: [.055, .045, .034, 0, .06, .300]
   };
+  function strands(r, nu, nv, count, len, lift, wide, seed, where) {
+    const rnd = seeded(seed), pos = [], nrm = [], ix = [], S = 5, at = (A, u, v) => { const x = Math.min(u * nu, nu - .001), y = Math.min(v * nv, nv - .001), i = x | 0, j = y | 0, a = x - i, b = y - j, k = (j * (nu + 1) + i) * 3, l = k + (nu + 1) * 3; return [0, 1, 2].map((c) => (A[k + c] * (1 - a) + A[k + 3 + c] * a) * (1 - b) + (A[l + c] * (1 - a) + A[l + 3 + c] * a) * b); };
+    for (let q = 0; q < count; q++) {
+      const u0 = .01 + rnd() * .98, v0 = where[0] + rnd() * (where[1] - where[0]), L = len * (.6 + .8 * rnd()), up = lift * (.3 + rnd()), w = wide * (.6 + .8 * rnd()), sway = (rnd() - .5) * .05, over = Math.max(0, v0 + L - 1), base = pos.length / 3; if (where[2] && !where[2](u0, Math.min(1, v0 + L * .5))) continue;
+      let last = null; for (let s = 0; s <= S; s++) {
+        const t = s / S, v = v0 + L * t, u = Math.max(0, Math.min(1, u0 + sway * t)), p = at(r.pos, u, Math.min(1, v)), n = at(r.nrm, u, Math.min(1, v)), nl = Math.hypot(...n) || 1, o = .0004 + up * Math.sin(Math.min(1, t * 1.15) * 2.2), c = p.map((x, i) => x + n[i] / nl * o); if (v > 1) c[1] -= (v - 1) * .10;
+        const d = last ? c.map((x, i) => x - last[i]) : at(r.pos, u, Math.min(1, v + .04)).map((x, i) => x - p[i]), cr = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]], cl = Math.hypot(...cr) || 1, hw = w * (s === 0 ? .5 : 1 - t * t * .96); last = c;
+        for (const e of [-1, 1]) { pos.push(...c.map((x, i) => x + cr[i] / cl * hw * e)); nrm.push(...n.map((x, i) => x / nl + cr[i] / cl * e * .35)); }
+        if (s) { const k = base + s * 2; ix.push(k - 2, k, k - 1, k - 1, k, k + 1, k - 2, k - 1, k, k - 1, k + 1, k); }
+      }
+    }
+    return { pos, nrm, ix };
+  }
   function hairShape(F, style, m) {
     const h = HAIR[style] || HAIR.short, fem = F.female, far = m.far, nape = fem ? -.42 : -.34;
     const line = (a) => a < .62 ? h[5] - a * .02 : a < 1.12 ? mix(h[5] - .012, fem ? .13 : .16, step(.62, 1.12, a)) : a < 1.42 ? mix(fem ? .13 : .16, F.real ? -.02 : fem ? -.06 : -.075, step(1.12, 1.24, a)) : a < 1.95 ? mix(F.real ? -.02 : fem ? -.06 : -.075, F.real ? .03 : .075, step(F.real ? 1.30 : 1.40, F.real ? 1.38 : 1.46, a)) : mix(.075, nape, step(1.95, 2.25, a));
     const wob = (a, y) => Math.sin(a * 9 + y * 21) * .4 + Math.sin(a * 23 - y * 13) * .3 + Math.sin(a * 5 - y * 37) * .3;
-    m.raw('hair', K.HAIR, grid(far ? 16 : 60, far ? 9 : 26, (u, v) => {
+    const cap = grid(far ? 16 : 60, far ? 9 : 26, (u, v) => {
       const a = (u * 2 - 1) * Math.PI, m0 = Math.abs(a), y = mix(.5, -.46, Math.pow(v, .88)), p = headPoint(F, a, y, true), ln = line(m0) + .012 * wob(a * 2.6, 0) * step(1.3, .9, m0), on = step(ln - .012, ln + .075, y), top = step(.02, .38, y), front = step(1.2, .3, m0);
       let t = mix(h[1], h[0], top) + h[2] * front * step(.26, .40, y) * step(.52, .40, y) + (h[3] > .5 ? .030 * wob(a * 1.7, y * 1.6) : .0045 * wob(a * 2.2, y * .4)) + h[3] * .010 * Math.sin(y * 34 + a * 3);
       if (h[4] !== null && y > .2) t -= (t + .002) * bell(p[0] - h[4], .014) * step(.0, .2, p[2]) * .85;
       t = mix(F.real && m0 < 1.5 ? -.11 : -.030, t, on);
       const l = Math.hypot(p[0], (y - .08) * .9, p[2]) || 1; return [(p[0] + p[0] / l * t) * H, (y + (y - .08) * .9 / l * t) * H, (p[2] + p[2] / l * t) * H];
-    }, (x, y, z) => _g.set(x, y, z)), .45);
-    const fall = (len, wide, curl) => m.raw('hair', K.HAIR, grid(far ? 14 : 46, far ? 6 : 26, (u, v) => { // a curtain from behind the ears down the back
+    }, (x, y, z) => _g.set(x, y, z)); m.raw('hair', K.HAIR, cap, .45);
+    const curly = h[3] > .5, short = style === 'short' || style === 'side' || style === 'quiff';
+    if (!far && !LIGHT) m.raw('hair', K.HAIR, strands(cap, 60, 26, curly ? 1500 : 1100, curly ? .10 : short ? .16 : .30, curly ? .0034 : short ? .0014 : .0010, curly ? .0015 : .0013, style, [.02, .80, (u, v) => { const a = Math.abs(u * 2 - 1) * Math.PI, y = mix(.5, -.46, Math.pow(v, .88)); return y > line(a) + .01; }]), .45);
+    const fall = (len, wide, curl) => { const g = grid(far ? 14 : 46, far ? 6 : 26, (u, v) => { // a curtain from behind the ears down the back
       const s = u * 2 - 1, a = Math.PI + s * (F.real ? 1.80 : 1.98), end = len * (1 - .10 * Math.abs(s) ** 3 + .035 * Math.sin(u * 61)), y = mix(.16, -end, v), w = mix(F.real ? .395 : .352, F.real ? wide + .03 : wide, step(0, .7, v)) * F.wide, back = mix(.455, .47 + .02 * Math.sin(v * 5), v), k = curl * .030 * Math.sin(v * 17 + u * 9) + .006 * Math.sin(u * 83);
       return [(Math.sin(a) * -(w + k)) * H, y * H, (Math.cos(a) * (Math.cos(a) < 0 ? back + k : .30) - (Math.abs(s) > .8 ? .02 : 0)) * H];
-    }, (x, y, z) => _g.set(x, 0, z)), .45);
+    }, (x, y, z) => _g.set(x, 0, z)); m.raw('hair', K.HAIR, g, .45); if (!far && !LIGHT) m.raw('hair', K.HAIR, strands(g, 46, 26, 900, .42, .0034 + curl * .003, .0011, style + 'f', [.0, .86]), .45); };
     if (style === 'long') fall(1.42, .40, .15); if (style === 'wavy') fall(1.20, .44, 1); if (style === 'bob') fall(.50, .40, .2);
     const along = (pts, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p[0] * H, p[1] * H, p[2] * H))), out = [], n = far ? 4 : 9; for (let i = 0; i < n; i++) { const a = c.getPoint(i / n), b = c.getPoint((i + 1) / n); out.push(limb('', a.toArray(), b.toArray(), mix(r0, r1, i / n) * H, mix(r0, r1, (i + 1) / n) * H)); } return [out, c]; };
     if (style === 'pony') m.melt('hair', K.HAIR, [ball('', 0, .20 * H, -.46 * H, .06 * H, .06 * H, .07 * H), ...along([[0, .20, -.47], [0, .10, -.62], [0, -.30, -.64], [0, -.75, -.63], [0, -1.10, -.68]], .085, .055)[0]], .0056, .003);
@@ -346,22 +362,26 @@ window.VyomaPeople = function (kit) {
   const SCULPT = Object.fromEntries('m_shirt m_tee m_kurta m_blazer m_coat m_work m_lungi f_saree f_kurti f_top f_coat f_skirt f_apron f_blazer'.split(' ').map((k) => [k, 1])), sculpts = {}; window.VyomaFolk = window.VyomaFolk || {};
   function sculpted(key) {
     if (!SCULPT[key]) return null; if (sculpts[key]) return sculpts[key];
-    return sculpts[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + (window.VYOMA_PHONE ? 'phone/' : '') + key + '.js?v=3'; s.onload = () => { try { done(unpack(...window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (sculpts[key] = { parts: v }));
+    return sculpts[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + (window.VYOMA_PHONE ? 'phone/' : '') + key + '.js?v=4'; s.onload = () => { try { done(unpack(...window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (sculpts[key] = { parts: v }));
   }
   function unpack(head, text) {
     const raw = atob(text), b = new Uint8Array(raw.length), out = {}; for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); let at = 0;
     for (const n in head) { const [N, M, slots] = head[n], t = { p: new Int16Array(b.buffer, at, N * 3), ix: new Uint16Array(b.buffer, at += N * 6, M), nrm: new Int8Array(b.buffer, at += M * 2, N * 3), ao: new Uint8Array(b.buffer, at += N * 3, N), slot: new Uint8Array(b.buffer, at += N, N), slots }; at += N; at += -at & 3; out[n] = t; }
     return out;
   }
-  function fine(t, old) { // the same slots and surfaces as the body it takes the place of
+  function fine(t, old, neck) { // the same slots and surfaces as the body it takes the place of
     if (!t || !old) return old; const N = t.ao.length, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), misc = new Float32Array(N * 4), surf = new Float32Array(N * 4), S = old.g.attributes.aSurf, from = t.slots.map((s) => old.slots.indexOf(s)), slots = Array.from(t.slot, (i) => t.slots[i]);
     for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) misc[i * 4 + k] = pos[i * 3 + k] = t.p[i * 3 + k] / 30000; for (let k = 0; k < 4; k++) surf[i * 4 + k] = S.array[from[t.slot[i]] * 4 + k]; }
+    let ring = null; if (neck) { // the top of the neck narrows, so that it ends out of sight inside the head's own neck, which takes the shape of this one
+      let top = -9, zc = 0, n0 = 0; for (let i = 0; i < N; i++) if (slots[i] === 'skin') top = Math.max(top, pos[i * 3 + 1]); for (let i = 0; i < N; i++) if (slots[i] === 'skin' && pos[i * 3 + 1] > top - .012) { zc += pos[i * 3 + 2]; n0++; } zc /= n0 || 1; ring = { zc, top, pts: [] };
+      for (let i = 0; i < N; i++) if (slots[i] === 'skin' && pos[i * 3 + 1] > top - .030) { const x = pos[i * 3], z = pos[i * 3 + 2] - zc; ring.pts.push([Math.atan2(x, z), pos[i * 3 + 1], Math.hypot(x, z)]); const q = step(top - .016, top - .006, pos[i * 3 + 1]); pos[i * 3] = x * (1 - .24 * q); pos[i * 3 + 2] = zc + z * (1 - .24 * q); }
+    }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(t.nrm, (v) => v / 127), 3)); g.setAttribute('aFuv', new THREE.BufferAttribute(new Float32Array(N * 2), 2)); g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4)); g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4));
-    g.setIndex(new THREE.BufferAttribute(t.ix.slice(), 1)); g.computeBoundingSphere(); return { g, slots, ao: t.ao };
+    g.setIndex(new THREE.BufferAttribute(t.ix.slice(), 1)); g.computeBoundingSphere(); return { g, slots, ao: t.ao, neck: ring };
   }
   function pieces(sex, wear, name, far) {
     const k = sex + '_' + wear, s = far ? null : sculpts[k], P = s && s.parts; if (!P) return built(sex, wear, name, far);
-    return cached(k + name + 'fine', () => built(sex, wear, name, false).map((t, i) => fine(P[name + i], t)));
+    return cached(k + name + 'fine', () => built(sex, wear, name, false).map((t, i) => fine(P[name + i], t, name === 'torso')));
   }
   function built(sex, wear, name, far) {
     const key = (n) => [sex, wear, n, far].join(), s = name.endsWith('L') ? -1 : 1;
@@ -375,7 +395,13 @@ window.VyomaPeople = function (kit) {
     for (const a in t.g.attributes) geo.setAttribute(a, t.g.attributes[a]); geo.setIndex(t.g.index); geo.boundingSphere = t.g.boundingSphere;
     t.slots.forEach((s, i) => { const c = C[s] || C.shirt; const a = t.ao ? t.ao[i] / 255 : 1; col[i * 3] = c.r * a; col[i * 3 + 1] = c.g * a; col[i * 3 + 2] = c.b * a; }); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (pattern && t.slots.includes('shirt')) { const a = t.g.attributes.aSurf.array.slice(); t.slots.forEach((s, i) => { if (s === 'shirt') a[i * 4 + 2] = pattern; }); geo.setAttribute('aSurf', new THREE.BufferAttribute(a, 4)); }
-    const m = new THREE.Mesh(geo, mat || matActor); m.receiveShadow = true; return m;
+    const m = new THREE.Mesh(geo, mat || matActor); m.receiveShadow = true; if (t.neck) m.userData.neck = t.neck; return m;
+  }
+  const NM = new THREE.Matrix4(), NV = new THREE.Matrix4();
+  function bendNeck(r) { // the skin of the neck stays on the shoulders below and goes with the head above
+    const h = r.head.quaternion, b = r.body.quaternion, key = [h.x - b.x, h.y - b.y, h.z - b.z, r.head.position.z - r.body.position.z], o = r.neckAt; if (o && key.every((v, i) => Math.abs(v - o[i]) < .002)) return; r.neckAt = key;
+    r.head.updateMatrix(); r.body.updateMatrix(); r.inHead.updateMatrix(); const e = NM.multiplyMatrices(r.head.matrix, r.inHead.matrix).invert().multiply(NV.copy(r.body.matrix)).elements, p = r.face.geometry.attributes.position, A = p.array;
+    for (const [k, x, y, z, w, a, c, d] of r.neck) { A[k * 3] = x + (e[0] * a + e[4] * c + e[8] * d + e[12] - x) * w; A[k * 3 + 1] = y + (e[1] * a + e[5] * c + e[9] * d + e[13] - y) * w; A[k * 3 + 2] = z + (e[2] * a + e[6] * c + e[10] * d + e[14] - z) * w; } p.needsUpdate = true;
   }
   function dress(g, o, base) { // base: the colours and extras found on the simulation's own figure
     const female = base.female, sex = female ? 'f' : 'm', name = o ? o.firstName : '', age = o ? o.ageGroup : 'adult', look = lookOf(name, female), rnd = seeded(name + '#');
@@ -383,7 +409,7 @@ window.VyomaPeople = function (kit) {
     C.skin = C.skin.clone().multiply(hex(0xffffff).setRGB(.68, .55, .46)); C.hair = C.hair.clone(); const lum = C.hair.r * .3 + C.hair.g * .6 + C.hair.b * .1; if (lum < .06) C.hair.setRGB(.020, .014, .011);
     const second = hex(look.second === undefined ? 0x2b3140 : look.second); C.pants = ['saree', 'skirt', 'apron'].includes(look.wear) ? C.pants : second; C.second = second;
     Object.assign(C, { trim: hex(0xb48a3c), gold: hex(0xc9983a), shade: C.shirt.clone().multiplyScalar(.72), coat: hex(0xe6e4de), coatShade: hex(0xc4c2bb), button: C.shirt.clone().lerp(hex(0xffffff), .55), tie: C.shirt.clone().multiplyScalar(.55), vis: hex(0xd4e02a), grey: hex(0xb9bcc0), red: hex(0xb3201c), dark: hex(0x101113), flower: hex(0xf4efe2),
-      pupil: hex(0x040303), iris: name === 'Sofie' || name === 'Elena' ? hex(0x5b7f6a) : name === 'Liam' || name === 'Leo' ? hex(0x4f6f8f) : hex(0x4a2814), limbus: hex(0x140b07), sclera: hex(0xe6e0d8), spark: hex(0xffffff), lid: C.skin.clone().multiplyScalar(.80), lash: hex(0x0d0807), lip: C.skin.clone().lerp(hex(female ? 0x9c2f36 : 0x7d3f38), female ? .62 : .50) });
+      pupil: hex(0x040303), iris: name === 'Sofie' || name === 'Elena' ? hex(0x5b7f6a) : name === 'Liam' || name === 'Leo' ? hex(0x4f6f8f) : hex(0x4a2814), limbus: hex(0x140b07), sclera: hex(0xd8cdc4), teeth: hex(0xa89c8c), spark: hex(0xffffff), lid: C.skin.clone().multiplyScalar(.80), lash: hex(0x0d0807), lip: C.skin.clone().lerp(hex(female ? 0x9c2f36 : 0x7d3f38), female ? .62 : .50) });
     if (look.wear === 'blazer') { C.tie = C.shirt.clone(); C.shirt = C.shirt.clone().lerp(hex(0x161a22), .78); C.shade = C.shirt.clone().multiplyScalar(1.5); C.white = hex(0xdedbd4); C.button = hex(0x0d0e11); }
     if (look.wear === 'work') C.button = hex(0xd9d6cf);
     C.shoe = hex(look.wear === 'tee' ? 0xd8d5cd : look.wear === 'work' ? 0x5b3a1e : female ? [0x3a1a1c, 0x1c1a1e, 0x6b3b2a][Math.floor(rnd() * 3)] : look.wear === 'shirt' ? 0x3b2315 : 0x141214); if (look.wear === 'work') C.sole = hex(0x1a1512);
@@ -416,7 +442,7 @@ window.VyomaPeople = function (kit) {
     const R = (heads[r.base.female ? 'head_f' : 'head_m'] || {}).head; if (R) { F.real = R; F.eyeX = R.d.eye[0] * F.wide; F.mouthW = R.d.mouth * .97; } const h = R ? realShape(R, F) : headShape(F, false); yield; const paint = facePaint(F, look, C, r.name); yield; m.raw('skin', K.FACE, h, .5);
     const t = m.done(); if (R) t.ao = R.ao; const white = { skin: new THREE.Color(1, 1, 1) }, mat = surfaceMaterial({ side: THREE.DoubleSide, map: paint }), face = meshOf(t, white, 0, mat); face.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(h.uv, 2));
     face.userData.light = true; inHead.add(face); r.hi.push(face); face.visible = false; yield;
-    const rest = new Maker(false), e = eyePlace(F); eyeballs(F, rest); if (R) rest.raw('sclera', K.SLICK, grid(12, 2, (u, v) => { const x = (u - .5) * 1.1 * F.mouthW; return [x * H, mix(-.288, -.311, v) * H, (R.d.lip - .085 - x * x * 9) * H]; }, () => _g.set(0, 0, 1)), .2); else lid(F, false, rest); ears(F, F.female, rest); hairShape(F, look.hair, rest); // one mesh for everything on the head that does not move
+    const rest = new Maker(false), e = eyePlace(F); eyeballs(F, rest); if (R) rest.raw('teeth', K.SLICK, grid(12, 2, (u, v) => { const x = (u - .5) * 1.1 * F.mouthW; return [x * H, mix(-.288, -.311, v) * H, (R.d.lip - .085 - x * x * 9) * H]; }, () => _g.set(0, 0, 1)), .2); else lid(F, false, rest); ears(F, F.female, rest); hairShape(F, look.hair, rest); // one mesh for everything on the head that does not move
     if (r.base.glasses) {
       const z = e.z + e.r * 1.28 + .0030, x = F.eyeX * H, rim = new THREE.TorusGeometry(.0118, .0010, 6, 26), bar = new THREE.BoxGeometry(1, 1, 1);
       for (const s of [-1, 1]) { rest.solid('dark', K.SLICK, rim, s * x, -.0010, z, 1.08, .86, 1, 0, s * .10); rest.solid('dark', K.SLICK, bar, s * (x + .0186), .0020, z - .0235, .0011, .0016, .046, 0, s * -.13); }
@@ -430,7 +456,36 @@ window.VyomaPeople = function (kit) {
       r.eyeC = [e.y, e.z]; r.lidPts = []; r.shut = 0;
       for (let k = 0; k < R.N; k++) { if (R.jaw[k] > 2) r.jaw.push([k, own.getY(k), own.getZ(k), R.jaw[k] / 255]); if (R.lid[k]) r.lidPts.push([k, own.getY(k) - e.y, own.getZ(k) - e.z, R.lid[k] / 150]); }
     } else for (let j = SEAM; j < ROWS.length; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = own.getX(k) / H, z = own.getZ(k) / H, y = ROWS[j]; if (z < .05) continue; const lips = clamp(1 - (x / F.mouthW) ** 2, 0, 1), w = mix(lips, bell(x, .20), step(-.302, -.36, y)) * step(-.60, -.50, y); if (w > .01) r.jaw.push([k, own.getY(k), own.getZ(k), w]); }
+    if (R) { // the foot of the head's neck slips inside the body's neck, in the same skin
+      let lo = 9; for (let k = 0; k < R.N; k++) lo = Math.min(lo, own.getY(k)); const tor = r.body.children.find((c) => c.userData.neck), ring = tor && tor.userData.neck, N3 = ring && ring.pts.length > 40 && new Set(ring.pts.map((n) => Math.round(n[0] * 1.9))).size > 9 && ring.top > .676 ? ring : null, sx = r.body.scale.x, sz = r.build3 || r.body.scale.z, kid = r.head.scale.x, top = Math.min(-.56 * H, lo + .30 * H);
+      r.neck = []; for (let k = 0; k < R.N; k++) { const y = own.getY(k); if (y > top) continue; const w = step(top, lo + .02 * H, y), q = step(lo + .16 * H, lo + .03 * H, y); let x = own.getX(k), z = own.getZ(k); const c = face.geometry.attributes.color; if (c) { const l = mix(c.getX(k), 1, q); c.setXYZ(k, l, l, l); }
+        let bx = x * kid / sx, by = (y + EYE - .690) * kid + .690, bz = ((z + .010) * kid - .010) / sz;
+        if (N3) { const a = Math.atan2(bx, bz - N3.zc), R0 = Math.hypot(bx, bz - N3.zc), best = []; for (const n of N3.pts) { let d = Math.abs(n[0] - a); if (d > Math.PI) d = 2 * Math.PI - d; d = (d * .035) ** 2 + (n[1] - by) ** 2; if (best.length < 4 || d < best[3][0]) { best.push([d, n[2]]); best.sort((u, v) => u[0] - v[0]); best.length > 4 && best.pop(); } } let s = 0, t = 0; for (const [d, v] of best) { const g = 1 / (d + 1e-8); s += g; t += g * v; } const fit = t / s + .0002, R1 = Math.abs(fit / R0 - 1) < .25 && R0 > .012 ? mix(R0, fit, q) : R0; bx = Math.sin(a) * R1; bz = N3.zc + Math.cos(a) * R1; x = bx * sx / kid; z = ((bz * sz + .010) / kid) - .010; own.setX(k, x); own.setZ(k, z); }
+        else { by -= .026 * q; own.setY(k, (by - .690) / kid + .690 - EYE); } // under a collar: long enough to go in
+        r.neck.push([k, x, N3 ? y : own.getY(k), z, w, bx, by, bz]); }
+    }
+    if (R) { // the muscles of the face: [smile, sorrow, brows up, frown] move each point this far, in head heights
+      r.mus = []; for (let k = 0; k < R.N; k++) { const x = own.getX(k) / H, y = own.getY(k) / H, z = own.getZ(k) / H, m = Math.abs(x), s = x < 0 ? -1 : 1; if (z < .05 || y > .30 || y < -.55) continue;
+        const corner = bell(m - F.mouthW, .040) * bell(y + .300, .040), cheek = bell(m - .165, .060) * bell(y + .135, .060), under = bell(m - F.eyeX, .060) * bell(y + .050, .020), inner = bell(m - .055, .040) * bell(y - .085, .030), brow = bell(m - .125, .085) * bell(y - .095, .035), lower = bell(x, .050) * bell(y + .330, .022), lip = bell(x, .070) * bell(y + .272, .022);
+        const v = [s * corner * .020, corner * .026 + cheek * .012 + under * .008 - lower * .003 + lip * .003, corner * -.012 + cheek * .013, s * corner * .004, corner * -.020 + inner * .016 + lower * .007, lower * .005, 0, brow * .022, 0, -s * inner * .011, (inner + brow * .4) * -.014, inner * .005]; if (v.some((a) => Math.abs(a) > .0004)) r.mus.push([k, own.getX(k), own.getY(k), own.getZ(k), v.map((a, i) => a * H * (i < 3 ? 1.5 : 1.15))]); }
+      r.look4 = [0, 0, 0, 0]; r.shown = [0, 0, 0, 0];
+    }
     r.face = face;
+  }
+  // What this person feels shows on the face: their strongest feeling, whom they look at, and small movements that never stop
+  function feelings(r, t, talk, asleep) {
+    const o = r.o || {}; if (t > (r.moodAt || 0)) { r.moodAt = t + 2; let top = null; try { top = window.VyomaHeart && r.o ? window.VyomaHeart.strongest(r.o)[0] : null; } catch (_) { /* no heart yet */ } r.mood = top ? top[0] : ''; r.deep = top ? .5 + top[1] * .5 : 0; }
+    const M = r.mood, s = r.seed, near = o.glance && performance.now() < o.glance.until, wave = (a, b) => Math.max(0, S(t * a + s * b)), T = [.12 + .20 * wave(.23, 3) ** 3, 0, .5 * wave(.31, 5) ** 12, 0];
+    if (/joy|affection|gratitude|pride|awe|hope|contentment|enthusiasm|forgiveness/.test(M)) T[0] += .45 * r.deep; if (/sadness|loneliness|regret|compassion/.test(M)) { T[1] += .9 * r.deep; T[0] = 0; } if (/anger|courage/.test(M)) { T[3] += .8 * r.deep; T[0] *= .2; } if (/fear|awe|curiosity/.test(M)) { T[2] += .6 * r.deep; if (M === 'fear') T[1] += .35; }
+    if (near || talk) { T[0] += .28; T[2] += .30 * wave(1.9, 2) ** 4; } if (asleep) T.fill(0);
+    if (r.feelTest) T.splice(0, 4, ...r.feelTest); return T.map((v, i) => (r.look4[i] += (Math.min(1, v) - r.look4[i]) * .09));
+  }
+  function wear(r, open, shut, E) { // one place moves the whole face: feelings first, then the jaw, then the lids
+    const d = r.shown; if (Math.abs(open - r.open) < .02 && Math.abs(shut - r.shut) < .02 && E.every((v, i) => Math.abs(v - d[i]) < .012)) return; r.open = open; r.shut = shut; r.shown = E.slice();
+    const p = r.face.geometry.attributes.position, A = p.array, D = r.dY || (r.dY = new Float32Array(p.count * 2)); D.fill(0);
+    for (const [k, x, y, z, v] of r.mus) { let a = 0, b = 0, c = 0; for (let i = 0; i < 4; i++) { a += v[i * 3] * E[i]; b += v[i * 3 + 1] * E[i]; c += v[i * 3 + 2] * E[i]; } A[k * 3] = x + a; A[k * 3 + 1] = y + b; A[k * 3 + 2] = z + c; D[k * 2] = b; D[k * 2 + 1] = c; }
+    for (const [k, y, z, w] of r.jaw) { A[k * 3 + 1] = y + D[k * 2] - w * (open - .20 * (1 - Math.min(1, open * 5))) * .060 * H; A[k * 3 + 2] = z + D[k * 2 + 1] - w * open * .012 * H; }
+    for (const [k, y, z, a] of r.lidPts) { const c = Math.cos(a * shut), q = Math.sin(a * shut); A[k * 3 + 1] = r.eyeC[0] + y * c - z * q + D[k * 2] * (1 - shut); A[k * 3 + 2] = r.eyeC[1] + z * c + y * q; } p.needsUpdate = true;
   }
   function mouth(r, open) { // 0 closed, 1 wide
     if (!r.face || Math.abs(open - r.open) < .02) return; r.open = open; const p = r.face.geometry.attributes.position;
@@ -499,7 +554,20 @@ window.VyomaPeople = function (kit) {
   }
   function bend(r, a) { // from the hips
     if (Math.abs(a - (r.bent || 0)) < .001) return; r.bent = a; const c = Math.cos(a), s = Math.sin(a), g = r.g, y = HIP + .02;
-    r.body.rotation.x = a; r.body.position.set(0, y - y * c, -y * s); for (const i of [0, 1]) { g.children[i].position.y = y + (.625 - y) * c; g.children[i].position.z = (.625 - y) * s; } r.head.position.set(0, y + (.690 - y) * c + .010 * s, (.690 - y) * s - .010 * c);
+    r.body.rotation.x = a; r.body.position.set(0, y - y * c, -y * s); for (const i of [0, 1]) { g.children[i].position.y = y + (.625 - y) * c; g.children[i].position.z = (.625 - y) * s; } r.head.position.set(0, y + (.690 - y) * c + .010 * s, (.690 - y) * s - .010 * c); r.hips.position.y = HIP; r.dy = 0;
+  }
+  const GAIT_H = [28, 24, 16, 7, -2, -10, -7, 8, 23, 30], GAIT_K = [4, 16, 15, 9, 6, 12, 34, 60, 50, 20]; // hip and knee through one step cycle, in degrees: heel strike, load, push off, swing
+  const gait = (A, p) => { const x = (p - Math.floor(p)) * 10, i = Math.floor(x), t = x - i, a = A[(i + 9) % 10], b = A[i % 10], c = A[(i + 1) % 10], d = A[(i + 2) % 10]; return (b + .5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))) * .01745; };
+  function carry(r, y) { const d = y - (r.dy || 0); if (!d) return; r.dy = y; r.body.position.y += d; r.hips.position.y += d; r.head.position.y += d; r.g.children[0].position.y += d; r.g.children[1].position.y += d; } // the whole weight rides on the legs
+  const reachDown = (f, k) => -KNEE * Math.cos(f) + (HIP + KNEE) * Math.cos(f - k) + .05 * Math.max(0, Math.sin(k - f));
+  function stride(r, t, moved, long) {
+    const g = r.g, w = r.amp, L = Math.max(.60 * (.45 + .55 * long), (r.v || 0) / 1.9), big = Math.min(1.4, Math.max(.5, L / .60)) * long; r.way = (r.way || r.seed) + Math.min(moved, .5) / L;
+    const slow = S(t * .17 + r.seed * 3), on = Math.max(-1, Math.min(1, slow * 2.2)), F = [], N = []; // standing still, the weight passes from one leg to the other
+    for (const i of [0, 1]) { const q = r.way + i * .5, free = Math.max(0, i ? on : -on) * (1 - w) * long, f = gait(GAIT_H, q) * big * w + free * .16, n = gait(GAIT_K, q) * (.35 + .65 * big) * w + free * .26 + .03; F.push(f); N.push(n); r.legs[i].rotation.set(-f, free * (i ? .18 : -.18), (i ? 1 : -1) * free * .035); r.knees[i].rotation.set(n, 0, 0); }
+    carry(r, Math.max(reachDown(F[0], N[0]), reachDown(F[1], N[1])) - HIP); const beat = Math.sin(r.way * 6.2832 + .6);
+    r.hips.rotation.set(0, -beat * .07 * w * long, beat * .030 * w + on * .030 * (1 - w)); r.body.rotation.y = beat * .075 * w; r.body.rotation.z = -beat * .012 * w - on * .014 * (1 - w); r.body.scale.z = 1 + (S(t * 1.5 + r.seed) * .5 + .5) * .012;
+    if (w > .02) for (const i of [0, 1]) { const a = g.children[i].rotation, s = gait(GAIT_H, r.way + i * .5 - .03) * .85 * Math.min(1.2, big / long) - .10; a.x += ((s > 0 ? s * .8 : s) - a.x) * w; }
+    return Math.abs(F[0] - F[1]) * .5;
   }
   const g0 = (r) => r.g.userData.chair;
   function atWork(r, job, t) {
@@ -533,24 +601,25 @@ window.VyomaPeople = function (kit) {
   }
 
   function pose(r, t, near) { // t in seconds
-    const g = r.g, p = g.position, moved = Math.hypot(p.x - r.last.x, p.z - r.last.z); r.last.copy(p); r.amp += ((moved > .012 && moved < 2 ? 1 : 0) - r.amp) * .15;
+    const g = r.g, p = g.position, moved = Math.hypot(p.x - r.last.x, p.z - r.last.z); r.last.copy(p); const dt = Math.max(.004, Math.min(.2, t - (r.tick || t - .016))); r.tick = t; r.v = (r.v || 0) + ((moved < 2 ? moved / dt : 0) - (r.v || 0)) * Math.min(1, dt * 7); r.amp += (clamp((r.v - .08) * 5, 0, 1) - r.amp) * Math.min(1, dt * 8);
     const arm = g.children[0], sw = arm ? arm.rotation.x : 0, d = sw - r.swing, sitting = g.userData.sitting; r.swing = sw; if (!r.legs[0]) return;
     const job = r.o && !r.o.asleep && !r.o.stayWithCreator && JOB[g.userData.job] ? g.userData.job : null; if (!job) rest(r);
     if (r.cloth) r.cloth.forEach((m) => { if (sitting) m.visible = false; });
     const flat = r.o && (r.o.asleep || r.o.lying); if (!flat && r.flat) { r.flat = false; if (r.quilt) r.quilt.visible = false; r.body.rotation.set(0, 0, 0); r.body.scale.set(1, 1, 1); for (const i of [0, 1]) { g.children[i].rotation.set(0, 0, i ? .075 : -.075); r.legs[i].rotation.set(0, 0, 0); r.knees[i].rotation.set(0, 0, 0); } }
     if ((flat || sitting || job) && r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a); });
+    if (flat || job || sitting) { if (r.dy) carry(r, 0); r.body.rotation.y = r.body.rotation.z = 0; r.hips.rotation.y = 0; }
     if (flat) asleepPose(r, t, near); else if (job) { atWork(r, job, t); hold(r, near ? job : null); }
     else if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
     else {
-      const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .2 : r.cloth && r.cloth.length || r.skirt ? .6 : 1, k = clamp(-sw * 1.5, -.5, .5) * r.amp * long; r.lift = (r.lift || 0) + (clamp(-d * 14, -1, 1) * r.amp - (r.lift || 0)) * .25;
-      r.legs[0].rotation.set(k, 0, 0); r.legs[1].rotation.set(-k, 0, 0); r.knees[0].rotation.set(.04 + Math.max(0, r.lift) * .85 * long, 0, 0); r.knees[1].rotation.set(.04 + Math.max(0, -r.lift) * .85 * long, 0, 0); r.hips.rotation.x = k * .10; r.hips.rotation.z = k * .05; const open = 1 + Math.abs(k) * 1.25; if (r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a * open); }); if (r.skirt) r.skirt.scale.set(1.10, 1, .80 * open);
+      const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .45 : r.cloth && r.cloth.length || r.skirt ? .7 : 1, k = stride(r, t, moved, long); const open = 1 + Math.abs(k) * 1.25; if (r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a * open); }); if (r.skirt) r.skirt.scale.set(1.10, 1, .80 * open);
     }
     if (!job && !flat) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
     if (!near || !r.lids) return;
-    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66; if (r.lidPts && r.face) blink(r, shut);
+    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66; const squint = r.mus && r.face ? feelings(r, t, talk, asleep) : null, open = talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0; if (squint) wear(r, open, Math.max(shut, .20 + squint[0] * .16 - squint[2] * .18), squint); else if (r.lidPts && r.face) blink(r, shut);
     { const e = r.o && r.o.glance; let to = 0; if (e && !job && performance.now() < e.until && r.o.worldMesh) { to = Math.atan2(e.of.x - r.o.x, e.of.z - r.o.z) - r.o.worldMesh.rotation.y; to = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.05, 1.05); } r.turned = (r.turned || 0) + (to - (r.turned || 0)) * .08; } // they turn the head to what has caught their eye
     const s = r.seed; if (!flat) r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + r.turned + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
-    mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
+    if (r.neck && r.face) bendNeck(r);
+    if (!squint) mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
   }
   return { dress, detail, pose, prepare, LOOK };
 };
