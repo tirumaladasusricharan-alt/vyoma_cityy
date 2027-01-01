@@ -346,7 +346,7 @@ window.VyomaPeople = function (kit) {
   const SCULPT = Object.fromEntries('m_shirt m_tee m_kurta m_blazer m_coat m_work m_lungi f_saree f_kurti f_top f_coat f_skirt f_apron f_blazer'.split(' ').map((k) => [k, 1])), sculpts = {}; window.VyomaFolk = window.VyomaFolk || {};
   function sculpted(key) {
     if (!SCULPT[key] || window.VYOMA_PHONE) return null; if (sculpts[key]) return sculpts[key];
-    return sculpts[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + key + '.js?v=1'; s.onload = () => { try { done(unpack(...window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (sculpts[key] = { parts: v }));
+    return sculpts[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + key + '.js?v=2'; s.onload = () => { try { done(unpack(...window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (sculpts[key] = { parts: v }));
   }
   function unpack(head, text) {
     const raw = atob(text), b = new Uint8Array(raw.length), out = {}; for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); let at = 0;
