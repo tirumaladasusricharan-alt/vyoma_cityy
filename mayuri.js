@@ -16,7 +16,7 @@ window.VyomaMayuri = (() => {
   const swell = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * u * (u * (u * 6 - 15) + 10), g = v * v * v * (v * (v * 6 - 15) + 10), d = (a, b) => { const e = RG[RP[(RP[(i + a) & 255] + j + b) & 255]]; return e[0] * (u - a) + e[1] * (v - b); }, p = d(0, 0), q = d(0, 1); return (p + (d(1, 0) - p) * f + (q + (d(1, 1) - q) * f - p - (d(1, 0) - p) * f) * g) * 1.5; };
   window.VyomaRange = (x, z) => {
     const r = Math.hypot(x, z + 6); if (r <= 155 || r >= 227 || x > 212) return 0;
-    let m = 1 - soft(194, 212, x); if (x < 0 && window.VyomaTrips) m *= soft(6, 24, Math.abs(z - window.VyomaTrips.zAt(x))); if (x > 90) { const lo = mainZ(x) - 9, hi = RAIL + 10, d = z < lo ? lo - z : z > hi ? z - hi : 0; m *= soft(0, 20, d); }
+    let m = 1 - soft(194, 212, x); if (x < 0 && window.VyomaTrips) m *= soft(6, 24, Math.abs(z - window.VyomaTrips.zAt(x))); if (x > 90) { const lo = mainZ(x) - 9, hi = RAIL + 10, d = z < lo ? lo - z : z > hi ? z - hi : 0; m *= soft(0, 20, d) * soft(9, 36, built(x, z)); } // nor does it touch an airport, a station or anything else that is built
     for (const [a, b, c] of [[-205, 112, 19], [32, -218, 19], [-20, 220, 19], [0, 158, 9]]) m *= soft(c, c + 15, Math.hypot(x - a, z - b)); m *= soft(4, 16, Math.hypot(x, z < 0 ? 0 : 30)); if (m <= 0) return 0;
     const a = Math.atan2(z + 6, x), top = 190 + 7 * Math.sin(a * 5 + 1) + 4 * Math.sin(a * 11), d = r < top ? (top - r) / (top - 155) : (r - top) / (227 - top), wx = swell(x / 23 + 7, z / 23) * .45, wz = swell(x / 23, z / 23 + 31) * .45;
     let e = 0, k = .5, f = 1, w = 1; for (let o = 0; o < 6; o++, k *= .5, f *= 2.03) { let q = 1 - Math.abs(swell((x / 33 + wx) * f + o * 17.3, (z / 33 + wz) * f - o * 9.1)) * 1.25; q *= q; e += q * k * w; w = Math.min(1, q * 1.5); }
@@ -272,7 +272,7 @@ window.VyomaMayuri = (() => {
     D('Elephant', 0x8a837b, 1, 1.7, 1.7, 5, [[-92, 462], [CX - 212, CZ - 90]]), D('Cow', 0xf1f5f9, .5, .82, 1.1, 5, [[CX + 208, CZ - 80], [CX - 158, CZ - 92]])];
   // the ice age: animals that died out some ten thousand years ago, each in the kind of land its bones are found in
   HERDS.push(D('Woolly Mammoth', 0x4a3020, 1, 1.6, 1.7, 6, [[-78, -494], [24, -566]]), D('Woolly Rhinoceros', 0x5c4630, .62, .95, 1.5, 3, [[-134, -480]]), D('Cave Lion', 0xc4ae86, .42, .68, 1.1, 4, [[-60, -524]]), D('Irish Elk', 0x9c7a54, .5, 1.08, 1.25, 7, [[56, -440], [-168, -410]]),
-    D('Sabre-toothed Cat', 0xa87a4a, .42, .58, .95, 3, [[462, -462]]), D('Dire Wolf', 0x7a6652, .3, .5, .85, 6, [[498, -448]]), D('Short-faced Bear', 0x6a4a30, .55, .95, 1.3, 2, [[386, -440]]), D('Mastodon', 0x5e4028, .95, 1.5, 1.8, 4, [[318, -392], [560, -414]]),
+    D('Sabre-toothed Cat', 0xa87a4a, .42, .58, .95, 3, [[462, -462]]), D('Dire Wolf', 0x7a6652, .3, .5, .85, 6, [[498, -448]]), D('Short-faced Bear', 0x6a4a30, .55, .95, 1.3, 2, [[386, -440]]), D('Mastodon', 0x5e4028, .95, 1.5, 1.8, 4, [[-4, -392], [-206, -492]]),
     D('Giant Ground Sloth', 0x7d5c3e, .8, 1.05, 1.6, 3, [[-14, 494], [-128, 566]]), D('Glyptodon', 0x7a6a54, .7, .82, 1.2, 4, [[64, 448], [-98, 512]]));
   const herds = []; const TURN = Math.PI * 2;
   function stock(h) { // the body, turned into the frame in which the walking shader moves legs
