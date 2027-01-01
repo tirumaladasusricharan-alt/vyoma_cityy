@@ -1,3 +1,4 @@
+// Bodies and heads in folk/ are made in Blender from the Blender Studio Human Base Meshes (CC0).
 // The people of Vyoma: anatomy, faces, hair and clothes, all built here from numbers (nothing is downloaded).
 // Positions, heights and the way the simulation swings the arms stay as they were; this file only decides how people look.
 window.VyomaPeople = function (kit) {
@@ -104,24 +105,51 @@ window.VyomaPeople = function (kit) {
     for (let j = 0; j < rows.length; j++) { const a = j * (n + 1) * 3, b = a + n * 3; for (let k = 0; k < 3; k++) { const m = (r.nrm[a + k] + r.nrm[b + k]) / 2; r.nrm[a + k] = r.nrm[b + k] = m; } } // no seam at the back
     return r;
   }
+  // Realistic heads: from the Human Base Meshes of Blender Studio (CC0), lined up with the measures used here. Everybody's own face is added on top
+  function realHead(h, F) {
+    const [d, text] = h, raw = atob(text), b = new Uint8Array(raw.length), N = d.n; for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); let at = 0;
+    const p = new Int16Array(b.buffer, 0, N * 3), ix = new Uint16Array(b.buffer, at = N * 6, d.m), nrm = new Int8Array(b.buffer, at += d.m * 2, N * 3), ao = new Uint8Array(b.buffer, at += N * 3, N), jaw = new Uint8Array(b.buffer, at += N, N), lid = new Uint8Array(b.buffer, at += N, N), inner = new Uint8Array(b.buffer, at += N, N), seam = new Uint8Array(b.buffer, at += N, N);
+    return { d, N, p, ix, nrm, ao, jaw, lid, inner, seam };
+  }
+  function realShape(R, F) {
+    const f = F.female, n0 = f ? .84 : 1.02, w0 = f ? .90 : 1.08, j0 = f ? .93 : 1.04, l0 = f ? 1.25 : .92, pos = [], uv = [], nrm = Array.from(R.nrm, (v) => v / 127), pt = [];
+    for (let i = 0; i < R.N; i++) {
+      let x = R.p[i * 3] / 20000, y = R.p[i * 3 + 1] / 20000, z = R.p[i * 3 + 2] / 20000; const m = Math.abs(x), sx = Math.sign(x), front = step(.10, .30, z), t = clamp((.05 - y) / .22, 0, 1.15), low = step(-.02, -.34, y) * step(-.62, -.46, y), se = z > .05 ? (R.seam[i] - 128) / 2000 * bell(y + .302, .06) : 0; uv.push(.5 + x / .8, R.inner[i] === 1 ? 1 - (texV(-.302, false) + STRIP / TALL * .5) : R.inner[i] ? 1 - texV(Math.min(y - se, -.3035), true) : 1 - texV(Math.max(y - se, -.3005), false));
+      const nose = bell(x, .05) * step(-.235, -.19, y) * step(.09, .0, y);
+      z += front * (.10 * (F.nose - n0) * Math.pow(t, 1.25) * nose + .016 * (F.cheek - 1) * bell(m - .20, .075) * bell(y + .095, .06) + .020 * (F.chin - 1) * bell(x, .075) * bell(y + .435, .05) + .030 * (F.lips - l0) * bell(x, .07) * (bell(y + .281, .018) + bell(y + .330, .020)));
+      x += sx * front * .030 * (F.noseW - w0) * bell(m - .060, .035) * bell(y + .17, .05); y += front * (F.browY * 1.2 * bell(y - .09, .05) + F.smile * .8 * clamp((x / F.mouthW) ** 2, 0, 1.3) * bell(y + .302, .045));
+      x *= F.wide * mix(1, F.jaw / j0, low); pt.push(x); pos.push(x * H, y * H, z * H);
+    }
+    return { pos, nrm, ix: Array.from(R.ix), uv };
+  }
+  const heads = {};
+  function headFor(key) { // fetched once, then shared by everybody
+    if (heads[key]) return heads[key]; window.VyomaFolk = window.VyomaFolk || {};
+    return heads[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + key + '.js?v=1'; s.onload = () => { try { done(realHead(window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (heads[key] = { head: v }));
+  }
+  function blink(r, shut) { // the upper lids turn about the eyes
+    if (Math.abs(shut - r.shut) < .02) return; r.shut = shut; const p = r.face.geometry.attributes.position;
+    for (const [k, y, z, a] of r.lidPts) { const c = Math.cos(a * shut), s = Math.sin(a * shut); p.setY(k, r.eyeC[0] + y * c - z * s); p.setZ(k, r.eyeC[1] + z * c + y * s); } p.needsUpdate = true;
+  }
   // Skin, brows, lips, stubble and the inside of the mouth, painted once per person
   function facePaint(F, look, C, name) {
-    const cv = document.createElement('canvas'); cv.width = TW; cv.height = Math.round(TH * 1.36 / TALL); const c = cv.getContext('2d'), r = seeded(name + '?');
+    const cv = document.createElement('canvas'); const Z = F.real ? 2 : 1, CH = Math.round(TH * 1.36 / TALL); cv.width = TW * Z; cv.height = CH * Z; const c = cv.getContext('2d'), r = seeded(name + '?'); c.scale(Z, Z);
     const X = (x) => (.5 + x / .8) * TW, Y = (y) => texV(y, false) * TH, css = (col, a = 1) => { const k = col.clone().convertLinearToSRGB(); return `rgba(${Math.round(k.r * 255)},${Math.round(k.g * 255)},${Math.round(k.b * 255)},${a})`; };
     const skin = C.skin, dark = skin.clone().multiply(new THREE.Color(.52, .40, .36)), red = skin.clone().lerp(new THREE.Color(.42, .07, .05), .34), hair = C.hair.clone().multiplyScalar(.75);
     const glow = (x, y, rx, ry, col, a, below) => { c.save(); c.translate(X(x), Y(y, below)); c.scale(rx / .8 * TW, ry / TALL * TH); const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, css(col, a)); g.addColorStop(.5, css(col, a * .55)); g.addColorStop(1, css(col, 0)); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); };
     c.fillStyle = css(skin); c.fillRect(0, 0, TW, TH);
     for (let i = 0; i < 260; i++) glow((r() - .5) * .8, .5 - r() * 1.2, .02 + r() * .05, .02 + r() * .05, r() < .5 ? dark : red, .05, true); // living skin is never one flat colour
     for (const s of [-1, 1]) {
-      glow(s * .20, -.11, .13, .10, red, F.female ? .42 : .26); glow(s * F.eyeX, .005, .115, .075, dark, .50); glow(s * F.eyeX, -.060, .07, .022, dark, .22);
-      glow(s * .047 * F.noseW, -.203, .020, .012, dark.clone().multiplyScalar(.35), .95); glow(s * .055, -.05, .035, .12, dark, .20); glow(s * .118, -.235, .022, .055, dark, .22); glow(s * .33, -.05, .06, .2, red, .25);
+      glow(s * .20, -.11, .13, .10, red, F.female ? .42 : .26); glow(s * F.eyeX, .005, .115, .075, dark, F.real ? .30 : .50); glow(s * F.eyeX, -.060, .07, .022, dark, F.real ? .16 : .22);
+      if (!F.real) glow(s * .047 * F.noseW, -.203, .020, .012, dark.clone().multiplyScalar(.35), .95); glow(s * .055, -.05, .035, .12, dark, .20); glow(s * .118, -.235, .022, .055, dark, .22); glow(s * .33, -.05, .06, .2, red, .25);
     }
-    glow(0, -.165, .055, .045, red, .30); glow(0, -.222, .07, .014, dark, .45); glow(0, -.375, .075, .018, dark, .30, true); glow(0, -.56, .30, .07, dark, .55, true);
+    glow(0, -.165, .055, .045, red, .30); glow(0, -.222, .07, .014, dark, .45); glow(0, -.375, .075, .018, dark, .30, true); glow(0, -.56, .30, .07, dark, F.real ? .15 : .55, true);
     const hairs = (n, f, w, a) => { c.lineCap = 'round'; for (let i = 0; i < n; i++) { const h = f(r(), r()); if (!h) continue; c.strokeStyle = css(hair, a * (.6 + r() * .4)); c.lineWidth = w * (.6 + r() * .7); c.beginPath(); c.moveTo(X(h[0]), Y(h[1], h[4])); c.lineTo(X(h[0] + h[2]), Y(h[1] + h[3], h[4])); c.stroke(); } };
     for (const s of [-1, 1]) hairs(110, (u, v) => { const x = .050 + u * .152, arch = .074 + F.browY + .026 * Math.sin(u * 2.2) - .016 * u * u, th = .011 * F.browT * (1 - u * .72); return [s * x, arch + (v - .5) * 2 * th, s * .016, .010 * (1 - u * 1.5)]; }, 1.5, .85);
     const fuzz = { stubble: [1500, .008, 1.0, .30], beard: [3600, .020, 1.6, .85] }[look.face];
+    if (fuzz && F.real) { fuzz[0] *= 1.7; fuzz[1] *= .5; fuzz[2] *= .5; }
     if (fuzz) { // follows the jaw, leaves the lips and cheeks free
-      const inside = (x, y) => { const m = Math.abs(x), top = m > .19 ? mix(-.24, -.02, step(.19, .30, m)) : m > .10 ? -.24 : -.232; return y < top && y > -.53 && !(m < F.mouthW + .012 && y < -.262 && y > -.352) && !(m > .035 && m < .10 && y > -.45 && y < -.352 && look.face === 'stubble' && r() < .4); };
+      const inside = (x, y) => { const m = Math.abs(x); if (F.real && r() < step(.15, .27, m)) return false; const top = m > .19 ? mix(-.24, -.02, step(.19, .30, m)) : m > .10 ? -.24 : -.232; return y < top && y > -.53 && !(m < F.mouthW + .012 && y < -.262 && y > -.352) && !(m > .035 && m < .10 && y > -.45 && y < -.352 && look.face === 'stubble' && r() < .4); };
       for (let i = 0; i < 40; i++) { const x = (r() - .5) * .7, y = -.05 - r() * .5; if (inside(x, y) && inside(x, y - .04) && inside(x * .9, y)) glow(x, y, .06, .05, hair, look.face === 'beard' ? .5 : .16, y < -.302); }
       hairs(fuzz[0], (u, v) => { const x = (u - .5) * .72, y = -.02 - v * .53; return inside(x, y) ? [x, y, x * .03, -fuzz[1], y < -.302] : null; }, fuzz[2], fuzz[3]);
     }
@@ -134,14 +162,14 @@ window.VyomaPeople = function (kit) {
     if (look.face === 'bindi') { c.fillStyle = '#7d1020'; c.beginPath(); c.ellipse(X(0), Y(.098), .0135 / .8 * TW, .0135 / TALL * TH, 0, 0, 7); c.fill(); }
     // Fine hair along the hairline, so the hair grows out of the skin
     hairs(700, (u, v) => { const x = (u - .5) * .74, m = Math.abs(x); if (m > .25) return null; return [x, .318 - m * .10 + v * .08 - .020 * r(), x * .10, .040]; }, 1.2, .5);
-    const whole = document.createElement('canvas'), q = whole.getContext('2d'), y0 = Math.round(Y(-.302)), y1 = Math.round(texV(-.302, true) * TH); whole.width = TW; whole.height = TH;
-    q.drawImage(cv, 0, 0); q.drawImage(cv, 0, y0, TW, cv.height - y0, 0, y1, TW, cv.height - y0); q.drawImage(cv, 0, y0 - 1, TW, 1, 0, y0, TW, y1 - y0);
-    q.fillStyle = '#220a0a'; q.fillRect(X(-w), y0, X(w) - X(-w), y1 - y0); q.fillStyle = '#e4dccf'; q.fillRect(X(-w * .72), y0 + (y1 - y0) * .12, X(w * .72) - X(-w * .72), (y1 - y0) * .30); q.fillStyle = '#8d3a38'; q.fillRect(X(-w * .55), y0 + (y1 - y0) * .72, X(w * .55) - X(-w * .55), (y1 - y0) * .22);
+    const whole = document.createElement('canvas'), q = whole.getContext('2d'), y0 = Math.round(Y(-.302)), y1 = Math.round(texV(-.302, true) * TH); whole.width = TW * Z; whole.height = TH * Z; q.scale(Z, Z);
+    q.drawImage(cv, 0, 0, TW, CH); q.drawImage(cv, 0, y0 * Z, TW * Z, (CH - y0) * Z, 0, y1, TW, CH - y0); q.drawImage(cv, 0, (y0 - 1) * Z, TW * Z, Z, 0, y0, TW, y1 - y0);
+    q.fillStyle = '#220a0a'; q.fillRect(X(-w), y0, X(w) - X(-w), y1 - y0); if (!F.real) { q.fillStyle = '#e4dccf'; q.fillRect(X(-w * .72), y0 + (y1 - y0) * .12, X(w * .72) - X(-w * .72), (y1 - y0) * .30); q.fillStyle = '#8d3a38'; q.fillRect(X(-w * .55), y0 + (y1 - y0) * .72, X(w * .55) - X(-w * .55), (y1 - y0) * .22); }
     const t = new THREE.CanvasTexture(whole); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   // Eyeballs with iris and pupil, and lids that close over them
   const EYE_R = .060;
-  function eyePlace(F) { const y = .001, z = headPoint(F, Math.asin(clamp(F.eyeX / (profile(0)[0] * F.wide), -1, 1)), y)[2]; return { y: y * H, z: (z + .034 - EYE_R * F.eye) * H, r: EYE_R * F.eye * H }; }
+  function eyePlace(F) { if (F.real) return { y: F.real.d.eye[1] * H, z: F.real.d.eye[2] * H, r: F.real.d.r * H }; const y = .001, z = headPoint(F, Math.asin(clamp(F.eyeX / (profile(0)[0] * F.wide), -1, 1)), y)[2]; return { y: y * H, z: (z + .034 - EYE_R * F.eye) * H, r: EYE_R * F.eye * H }; }
   function eyeballs(F, m) {
     const e = eyePlace(F), rings = [0, .10, .19, .20, .30, .44, .47, .56, .8, 1.1, 1.5];
     for (const s of [-1, 1]) {
@@ -159,6 +187,7 @@ window.VyomaPeople = function (kit) {
     return m;
   }
   function ears(F, gold, m) {
+    if (F.real) { if (gold) for (const s of [-1, 1]) m.solid('gold', K.SLICK, SMALL, s * (F.real.d.lobe[0] * F.wide + .012) * H, (F.real.d.lobe[1] + .03) * H, (F.real.d.lobe[2] + .01) * H, .0019, .0026, .0019); return; }
     const x = .318 * F.wide * H;
     for (const s of [-1, 1]) {
       m.solid('skin', K.FACE, SPH, s * (x + .0012), -.035 * H, -.030 * H, .0032, .0118, .0072, 0, s * .35, s * -.10); m.solid('skin', K.FACE, new THREE.TorusGeometry(1, .22, 7, 18, 4.9), s * (x + .0036), -.022 * H, -.036 * H, .0070, .0096, .0060, 0, s * 1.15, 0);
@@ -174,17 +203,17 @@ window.VyomaPeople = function (kit) {
   };
   function hairShape(F, style, m) {
     const h = HAIR[style] || HAIR.short, fem = F.female, far = m.far, nape = fem ? -.42 : -.34;
-    const line = (a) => a < .62 ? h[5] - a * .02 : a < 1.12 ? mix(h[5] - .012, fem ? .13 : .16, step(.62, 1.12, a)) : a < 1.42 ? mix(fem ? .13 : .16, fem ? -.06 : -.075, step(1.12, 1.24, a)) : a < 1.95 ? mix(fem ? -.06 : -.075, .075, step(1.40, 1.46, a)) : mix(.075, nape, step(1.95, 2.25, a));
+    const line = (a) => a < .62 ? h[5] - a * .02 : a < 1.12 ? mix(h[5] - .012, fem ? .13 : .16, step(.62, 1.12, a)) : a < 1.42 ? mix(fem ? .13 : .16, F.real ? -.02 : fem ? -.06 : -.075, step(1.12, 1.24, a)) : a < 1.95 ? mix(F.real ? -.02 : fem ? -.06 : -.075, F.real ? .03 : .075, step(F.real ? 1.30 : 1.40, F.real ? 1.38 : 1.46, a)) : mix(.075, nape, step(1.95, 2.25, a));
     const wob = (a, y) => Math.sin(a * 9 + y * 21) * .4 + Math.sin(a * 23 - y * 13) * .3 + Math.sin(a * 5 - y * 37) * .3;
     m.raw('hair', K.HAIR, grid(far ? 16 : 60, far ? 9 : 26, (u, v) => {
       const a = (u * 2 - 1) * Math.PI, m0 = Math.abs(a), y = mix(.5, -.46, Math.pow(v, .88)), p = headPoint(F, a, y, true), ln = line(m0) + .012 * wob(a * 2.6, 0) * step(1.3, .9, m0), on = step(ln - .012, ln + .075, y), top = step(.02, .38, y), front = step(1.2, .3, m0);
       let t = mix(h[1], h[0], top) + h[2] * front * step(.26, .40, y) * step(.52, .40, y) + (h[3] > .5 ? .030 * wob(a * 1.7, y * 1.6) : .0045 * wob(a * 2.2, y * .4)) + h[3] * .010 * Math.sin(y * 34 + a * 3);
       if (h[4] !== null && y > .2) t -= (t + .002) * bell(p[0] - h[4], .014) * step(.0, .2, p[2]) * .85;
-      t = mix(-.030, t, on);
+      t = mix(F.real && m0 < 1.5 ? -.11 : -.030, t, on);
       const l = Math.hypot(p[0], (y - .08) * .9, p[2]) || 1; return [(p[0] + p[0] / l * t) * H, (y + (y - .08) * .9 / l * t) * H, (p[2] + p[2] / l * t) * H];
     }, (x, y, z) => _g.set(x, y, z)), .45);
     const fall = (len, wide, curl) => m.raw('hair', K.HAIR, grid(far ? 14 : 46, far ? 6 : 26, (u, v) => { // a curtain from behind the ears down the back
-      const s = u * 2 - 1, a = Math.PI + s * 1.98, end = len * (1 - .10 * Math.abs(s) ** 3 + .035 * Math.sin(u * 61)), y = mix(.16, -end, v), w = mix(.352, wide, step(0, .7, v)) * F.wide, back = mix(.455, .47 + .02 * Math.sin(v * 5), v), k = curl * .030 * Math.sin(v * 17 + u * 9) + .006 * Math.sin(u * 83);
+      const s = u * 2 - 1, a = Math.PI + s * (F.real ? 1.80 : 1.98), end = len * (1 - .10 * Math.abs(s) ** 3 + .035 * Math.sin(u * 61)), y = mix(.16, -end, v), w = mix(F.real ? .395 : .352, F.real ? wide + .03 : wide, step(0, .7, v)) * F.wide, back = mix(.455, .47 + .02 * Math.sin(v * 5), v), k = curl * .030 * Math.sin(v * 17 + u * 9) + .006 * Math.sin(u * 83);
       return [(Math.sin(a) * -(w + k)) * H, y * H, (Math.cos(a) * (Math.cos(a) < 0 ? back + k : .30) - (Math.abs(s) > .8 ? .02 : 0)) * H];
     }, (x, y, z) => _g.set(x, 0, z)), .45);
     if (style === 'long') fall(1.42, .40, .15); if (style === 'wavy') fall(1.20, .44, 1); if (style === 'bob') fall(.50, .40, .2);
@@ -313,7 +342,28 @@ window.VyomaPeople = function (kit) {
     }
     g.setIndex([...a.g.index.array, ...Array.from(b.g.index.array, (i) => i + n)]); g.computeBoundingSphere(); return { g, slots: a.slots.concat(b.slots) };
   }
+  // Close-up bodies modelled in Blender: cloth folds and soft shadows. Each outfit is fetched when somebody wearing it comes near; until then, or if it cannot be read, the body built above is used
+  const SCULPT = Object.fromEntries('m_shirt m_tee m_kurta m_blazer m_coat m_work m_lungi f_saree f_kurti f_top f_coat f_skirt f_apron f_blazer'.split(' ').map((k) => [k, 1])), sculpts = {}; window.VyomaFolk = window.VyomaFolk || {};
+  function sculpted(key) {
+    if (!SCULPT[key] || window.VYOMA_PHONE) return null; if (sculpts[key]) return sculpts[key];
+    return sculpts[key] = new Promise((done) => { const s = document.createElement('script'); s.src = 'folk/' + key + '.js?v=1'; s.onload = () => { try { done(unpack(...window.VyomaFolk[key])); } catch (e) { done(null); } delete window.VyomaFolk[key]; s.remove(); }; s.onerror = () => done(null); document.head.appendChild(s); }).then((v) => (sculpts[key] = { parts: v }));
+  }
+  function unpack(head, text) {
+    const raw = atob(text), b = new Uint8Array(raw.length), out = {}; for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); let at = 0;
+    for (const n in head) { const [N, M, slots] = head[n], t = { p: new Int16Array(b.buffer, at, N * 3), ix: new Uint16Array(b.buffer, at += N * 6, M), nrm: new Int8Array(b.buffer, at += M * 2, N * 3), ao: new Uint8Array(b.buffer, at += N * 3, N), slot: new Uint8Array(b.buffer, at += N, N), slots }; at += N; at += -at & 3; out[n] = t; }
+    return out;
+  }
+  function fine(t, old) { // the same slots and surfaces as the body it takes the place of
+    if (!t || !old) return old; const N = t.ao.length, g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), misc = new Float32Array(N * 4), surf = new Float32Array(N * 4), S = old.g.attributes.aSurf, from = t.slots.map((s) => old.slots.indexOf(s)), slots = Array.from(t.slot, (i) => t.slots[i]);
+    for (let i = 0; i < N; i++) { for (let k = 0; k < 3; k++) misc[i * 4 + k] = pos[i * 3 + k] = t.p[i * 3 + k] / 30000; for (let k = 0; k < 4; k++) surf[i * 4 + k] = S.array[from[t.slot[i]] * 4 + k]; }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(t.nrm, (v) => v / 127), 3)); g.setAttribute('aFuv', new THREE.BufferAttribute(new Float32Array(N * 2), 2)); g.setAttribute('aSurf', new THREE.BufferAttribute(surf, 4)); g.setAttribute('aMisc', new THREE.BufferAttribute(misc, 4));
+    g.setIndex(new THREE.BufferAttribute(t.ix.slice(), 1)); g.computeBoundingSphere(); return { g, slots, ao: t.ao };
+  }
   function pieces(sex, wear, name, far) {
+    const k = sex + '_' + wear, s = far ? null : sculpts[k], P = s && s.parts; if (!P) return built(sex, wear, name, far);
+    return cached(k + name + 'fine', () => built(sex, wear, name, false).map((t, i) => fine(P[name + i], t)));
+  }
+  function built(sex, wear, name, far) {
     const key = (n) => [sex, wear, n, far].join(), s = name.endsWith('L') ? -1 : 1;
     if (name === 'torso') return [cached(key('t'), () => torso(sex, wear, far))]; if (name === 'hang') return [cached(key('h'), () => hanging(sex, wear, far))];
     const f = name.startsWith('arm') ? arm : leg;
@@ -323,7 +373,7 @@ window.VyomaPeople = function (kit) {
   function meshOf(t, C, pattern, mat) {
     const geo = new THREE.BufferGeometry(), col = new Float32Array(t.slots.length * 3);
     for (const a in t.g.attributes) geo.setAttribute(a, t.g.attributes[a]); geo.setIndex(t.g.index); geo.boundingSphere = t.g.boundingSphere;
-    t.slots.forEach((s, i) => { const c = C[s] || C.shirt; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    t.slots.forEach((s, i) => { const c = C[s] || C.shirt; const a = t.ao ? t.ao[i] / 255 : 1; col[i * 3] = c.r * a; col[i * 3 + 1] = c.g * a; col[i * 3 + 2] = c.b * a; }); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     if (pattern && t.slots.includes('shirt')) { const a = t.g.attributes.aSurf.array.slice(); t.slots.forEach((s, i) => { if (s === 'shirt') a[i * 4 + 2] = pattern; }); geo.setAttribute('aSurf', new THREE.BufferAttribute(a, 4)); }
     const m = new THREE.Mesh(geo, mat || matActor); m.receiveShadow = true; return m;
   }
@@ -354,27 +404,32 @@ window.VyomaPeople = function (kit) {
     { const m = new Maker(true), r = headShape(F, true), n = 15; m.raw((i) => { return 'skin'; }, K.FACE, r, .5); const e = eyePlace(F); m.far = false; for (const s of [-1, 1]) { m.solid('pupil', K.SLICK, SMALL, s * F.eyeX * H, e.y, e.z + e.r * .75, .0062, .0032, .0030); m.solid('hair', K.HAIR, SMALL, s * F.eyeX * H, e.y + .0100, e.z + e.r * .70, .0092, .0018, .0030); } m.solid('lip', K.FACE, SMALL, 0, -.304 * H, headPoint(F, 0, -.30)[2] * H, .0095, .0028, .0018); m.far = true; hairShape(F, look.hair, m); wear(true, inHead, m.done()); }
     if (base.plaid) {
       const p = base.plaid; p.roughness = .9; p.side = THREE.DoubleSide;
-      if (['skirt', 'apron'].includes(look.wear)) { const k = new THREE.Mesh(cached('plaid', () => { const c = new THREE.CylinderGeometry(.071, .108, .182, 72, 5, true), q = c.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), a = Math.atan2(z, x), v = .5 - q.getY(i) / .182, e = 1 + .045 * v * Math.sin(a * 18); q.setX(i, x * e); q.setZ(i, z * e); } c.computeVertexNormals(); return c; }), p); k.position.set(0, .385 - HIP, 0); k.scale.z = .72; k.receiveShadow = true; hips.add(k); rec.skirt = k; }
+      if (['skirt', 'apron'].includes(look.wear)) { const k = new THREE.Mesh(cached('plaid', () => { const c = new THREE.CylinderGeometry(.071, .108, .182, 72, 5, true), q = c.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), z = q.getZ(i), a = Math.atan2(z, x), v = .5 - q.getY(i) / .182, e = 1 + .045 * v * Math.sin(a * 18); q.setX(i, x * e); q.setZ(i, z * e); } c.computeVertexNormals(); return c; }), p); k.position.set(0, .385 - HIP, 0); k.scale.set(1.10, 1, .80); k.receiveShadow = true; hips.add(k); rec.skirt = k; }
     }
     g.userData.hip = rec.sit; return rec;
   }
   // The close-up face, made the first time somebody comes near
   // in small steps, so nothing stutters
   function* detail(r) {
-    yield* r.closeUp(); const { F, look, C, inHead } = r, m = new Maker(false), h = headShape(F, false); yield; const paint = facePaint(F, look, C, r.name); yield; m.raw('skin', K.FACE, h, .5);
-    const t = m.done(), white = { skin: new THREE.Color(1, 1, 1) }, mat = surfaceMaterial({ side: THREE.DoubleSide, map: paint }), face = meshOf(t, white, 0, mat); face.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(h.uv, 2));
+    const sc = sculpted((r.base.female ? 'f_' : 'm_') + r.look.wear); if (sc && sc.then) { let w = 1; sc.then(() => { w = 0; }); while (w) yield; }
+    yield* r.closeUp(); const { F, look, C, inHead } = r, m = new Maker(false), hw = headFor(r.base.female ? 'head_f' : 'head_m'); if (hw.then) { let w = 1; hw.then(() => { w = 0; }); while (w) yield; }
+    const R = (heads[r.base.female ? 'head_f' : 'head_m'] || {}).head; if (R) { F.real = R; F.eyeX = R.d.eye[0] * F.wide; F.mouthW = R.d.mouth * .97; } const h = R ? realShape(R, F) : headShape(F, false); yield; const paint = facePaint(F, look, C, r.name); yield; m.raw('skin', K.FACE, h, .5);
+    const t = m.done(); if (R) t.ao = R.ao; const white = { skin: new THREE.Color(1, 1, 1) }, mat = surfaceMaterial({ side: THREE.DoubleSide, map: paint }), face = meshOf(t, white, 0, mat); face.geometry.setAttribute('uv', new THREE.Float32BufferAttribute(h.uv, 2));
     face.userData.light = true; inHead.add(face); r.hi.push(face); face.visible = false; yield;
-    const rest = new Maker(false), e = eyePlace(F); eyeballs(F, rest); lid(F, false, rest); ears(F, F.female, rest); hairShape(F, look.hair, rest); // one mesh for everything on the head that does not move
+    const rest = new Maker(false), e = eyePlace(F); eyeballs(F, rest); if (R) rest.raw('sclera', K.SLICK, grid(12, 2, (u, v) => { const x = (u - .5) * 1.1 * F.mouthW; return [x * H, mix(-.288, -.311, v) * H, (R.d.lip - .085 - x * x * 9) * H]; }, () => _g.set(0, 0, 1)), .2); else lid(F, false, rest); ears(F, F.female, rest); hairShape(F, look.hair, rest); // one mesh for everything on the head that does not move
     if (r.base.glasses) {
       const z = e.z + e.r * 1.28 + .0030, x = F.eyeX * H, rim = new THREE.TorusGeometry(.0118, .0010, 6, 26), bar = new THREE.BoxGeometry(1, 1, 1);
       for (const s of [-1, 1]) { rest.solid('dark', K.SLICK, rim, s * x, -.0010, z, 1.08, .86, 1, 0, s * .10); rest.solid('dark', K.SLICK, bar, s * (x + .0186), .0020, z - .0235, .0011, .0016, .046, 0, s * -.13); }
       rest.solid('dark', K.SLICK, bar, 0, .0015, z + .0016, .0085, .0014, .0014);
     }
     yield; const q = meshOf(rest.done(), C, 0); q.visible = false; inHead.add(q); r.hi.push(q); yield;
-    r.lids = new THREE.Group(); r.lids.position.set(0, e.y, e.z); inHead.add(r.lids); const l = meshOf(lid(F, true, new Maker(false)).done(), C, 0); l.userData.light = true; l.visible = false; r.lids.add(l); r.hi.push(l);
+    r.lids = new THREE.Group(); r.lids.position.set(0, e.y, e.z); inHead.add(r.lids); if (!R) { const l = meshOf(lid(F, true, new Maker(false)).done(), C, 0); l.userData.light = true; l.visible = false; r.lids.add(l); r.hi.push(l); }
     // Which points of the face follow the jaw, and how far
     const P = face.geometry.attributes.position, own = new THREE.BufferAttribute(P.array.slice(), 3), n = 65; face.geometry.setAttribute('position', own); r.jaw = [];
-    for (let j = SEAM; j < ROWS.length; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = own.getX(k) / H, z = own.getZ(k) / H, y = ROWS[j]; if (z < .05) continue; const lips = clamp(1 - (x / F.mouthW) ** 2, 0, 1), w = mix(lips, bell(x, .20), step(-.302, -.36, y)) * step(-.60, -.50, y); if (w > .01) r.jaw.push([k, own.getY(k), own.getZ(k), w]); }
+    if (R) {
+      r.eyeC = [e.y, e.z]; r.lidPts = []; r.shut = 0;
+      for (let k = 0; k < R.N; k++) { if (R.jaw[k] > 2) r.jaw.push([k, own.getY(k), own.getZ(k), R.jaw[k] / 255]); if (R.lid[k]) r.lidPts.push([k, own.getY(k) - e.y, own.getZ(k) - e.z, R.lid[k] / 150]); }
+    } else for (let j = SEAM; j < ROWS.length; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = own.getX(k) / H, z = own.getZ(k) / H, y = ROWS[j]; if (z < .05) continue; const lips = clamp(1 - (x / F.mouthW) ** 2, 0, 1), w = mix(lips, bell(x, .20), step(-.302, -.36, y)) * step(-.60, -.50, y); if (w > .01) r.jaw.push([k, own.getY(k), own.getZ(k), w]); }
     r.face = face;
   }
   function mouth(r, open) { // 0 closed, 1 wide
@@ -473,7 +528,7 @@ window.VyomaPeople = function (kit) {
     const up_ = side > 0 ? 1 : 0, low = 1 - up_, out = (i) => (i ? 1 : -1);
     if (sun) for (const i of [0, 1]) { a[i].rotation.set(-2.75, 0, out(i) * .42); r.elbows[i].rotation.set(-.2, 0, out(i) * -1.75); } // hands behind the head, in the sun
     else { a[up_].rotation.set(-.42, 0, out(up_) * .22); r.elbows[up_].rotation.set(-.55, 0, out(up_) * -1.15); a[low].rotation.set(-.06, 0, out(low) * .30); r.elbows[low].rotation.set(-.30, 0, out(low) * -.12); }
-    r.legs[up_].rotation.set(sun ? -.85 : -.38, 0, out(up_) * (sun ? .06 : .20)); r.knees[up_].rotation.set(sun ? 1.6 : .62, 0, 0); r.legs[low].rotation.set(-.03, 0, out(low) * .07); r.knees[low].rotation.set(.06, 0, 0); r.hips.rotation.set(0, 0, 0);
+    const robe = r.cloth && r.cloth.length || r.skirt; r.legs[up_].rotation.set(robe ? -.10 : sun ? -.85 : -.38, 0, out(up_) * (sun || robe ? .06 : .20)); r.knees[up_].rotation.set(robe ? .16 : sun ? 1.6 : .62, 0, 0); r.legs[low].rotation.set(-.03, 0, out(low) * .07); r.knees[low].rotation.set(.06, 0, 0); r.hips.rotation.set(0, 0, 0);
     r.head.rotation.set(sun ? .12 : .10, side * (sun ? .12 : .48), side * .06); r.body.scale.set(1, 1, 1 + br * .035);
   }
 
@@ -483,15 +538,16 @@ window.VyomaPeople = function (kit) {
     const job = r.o && !r.o.asleep && !r.o.stayWithCreator && JOB[g.userData.job] ? g.userData.job : null; if (!job) rest(r);
     if (r.cloth) r.cloth.forEach((m) => { if (sitting) m.visible = false; });
     const flat = r.o && (r.o.asleep || r.o.lying); if (!flat && r.flat) { r.flat = false; if (r.quilt) r.quilt.visible = false; r.body.rotation.set(0, 0, 0); r.body.scale.set(1, 1, 1); for (const i of [0, 1]) { g.children[i].rotation.set(0, 0, i ? .075 : -.075); r.legs[i].rotation.set(0, 0, 0); r.knees[i].rotation.set(0, 0, 0); } }
+    if ((flat || sitting || job) && r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a); });
     if (flat) asleepPose(r, t, near); else if (job) { atWork(r, job, t); hold(r, near ? job : null); }
     else if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
     else {
-      const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .2 : 1, k = clamp(-sw * 1.5, -.5, .5) * r.amp * long; r.lift = (r.lift || 0) + (clamp(-d * 14, -1, 1) * r.amp - (r.lift || 0)) * .25;
-      r.legs[0].rotation.set(k, 0, 0); r.legs[1].rotation.set(-k, 0, 0); r.knees[0].rotation.set(.04 + Math.max(0, r.lift) * .85 * long, 0, 0); r.knees[1].rotation.set(.04 + Math.max(0, -r.lift) * .85 * long, 0, 0); r.hips.rotation.x = k * .10; r.hips.rotation.z = k * .05;
+      const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .2 : r.cloth && r.cloth.length || r.skirt ? .6 : 1, k = clamp(-sw * 1.5, -.5, .5) * r.amp * long; r.lift = (r.lift || 0) + (clamp(-d * 14, -1, 1) * r.amp - (r.lift || 0)) * .25;
+      r.legs[0].rotation.set(k, 0, 0); r.legs[1].rotation.set(-k, 0, 0); r.knees[0].rotation.set(.04 + Math.max(0, r.lift) * .85 * long, 0, 0); r.knees[1].rotation.set(.04 + Math.max(0, -r.lift) * .85 * long, 0, 0); r.hips.rotation.x = k * .10; r.hips.rotation.z = k * .05; const open = 1 + Math.abs(k) * 1.25; if (r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a * open); }); if (r.skirt) r.skirt.scale.set(1.10, 1, .80 * open);
     }
     if (!job && !flat) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
     if (!near || !r.lids) return;
-    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66;
+    const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66; if (r.lidPts && r.face) blink(r, shut);
     { const e = r.o && r.o.glance; let to = 0; if (e && !job && performance.now() < e.until && r.o.worldMesh) { to = Math.atan2(e.of.x - r.o.x, e.of.z - r.o.z) - r.o.worldMesh.rotation.y; to = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.05, 1.05); } r.turned = (r.turned || 0) + (to - (r.turned || 0)) * .08; } // they turn the head to what has caught their eye
     const s = r.seed; if (!flat) r.head.rotation.set(asleep ? 0 : (r.nod || 0) + Math.sin(t * .7 + s) * .025 + (talk ? Math.sin(t * 5.1 + s) * .035 : 0), asleep ? 0 : (r.look2 || 0) + r.turned + Math.sin(t * .43 + s * 2) * .07, asleep ? 0 : Math.sin(t * .31 + s) * .02);
     mouth(r, talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0);
