@@ -194,7 +194,7 @@
     unit = unit || { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 20), dome: new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), ball: new THREE.SphereGeometry(1, 10, 8), cone: new THREE.ConeGeometry(1, 1, 14) };
     const g = new THREE.Group(), w = halfOf(p) - 0.3, W = w * 2, big = isBig(p), skin = skinBox = skinBox || VyomaRooms.skin('top', 'bottom'), GROUND = big ? 2.1 : 1.5, UP = 1.35, DOOR = 0.46; // ground floor is a real room with an open doorway
     const std = (hex, rough = 0.65, metal = 0) => new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal }), glow = (hex) => new THREE.MeshBasicMaterial({ color: hex });
-    const wall = std(COLORS[p.color]), trim = std(COLORS[p.accent]), stone = std(0xcbd5e1, 0.8), dark = std(0x334155, 0.5), main2 = std(0x8c5a3c, 0.95), wood = std(0x7a4a28, 0.6), leaf = std(0x3f8f4a, 0.9), glass = glow(0xbae6fd), lit = glow(0xfef08a), bulb = glow(0xfde68a);
+    const wall = std(COLORS[p.color]), trim = std(COLORS[p.accent]), stone = std(0xcbd5e1, 0.8), dark = std(0x334155, 0.5), main2 = std(0x8c5a3c, 0.95), wood = std(0x7a4a28, 0.6), leaf = std(0x58803a, 0.9), glass = glow(0xbae6fd), lit = glow(0xfef08a), bulb = glow(0xfde68a);
     const add = (geo, mat, sx, sy, sz, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
     const { box, cyl, dome, ball, cone } = unit;
     add(box, stone, W + 0.5, 0.14, W + 0.5, 0, 0.07, 0);
@@ -272,7 +272,7 @@
       if (f === 'trees') for (const x of [-1, 1]) realTree(g, x * e, 0.12, e, 0.42);
       else if (f === 'lamps') for (const x of [-1, 1]) { add(cyl, dark, 0.03, 1.2, 0.03, x * 0.62, 0.7, e + 0.08); add(ball, bulb, 0.09, 0.09, 0.09, x * 0.62, 1.34, e + 0.08); }
       else if (f === 'benches') for (const x of [-1, 1]) add(box, std(0x92400e, 0.8), 0.5, 0.14, 0.2, x * w * 0.72, 0.25, e);
-      else if (f === 'flowers') for (let k = 0; k < 6; k++) add(ball, std([0xf472b6, 0xfacc15, 0xf87171][k % 3], 0.8), 0.08, 0.08, 0.08, (k < 3 ? -1 : 1) * (0.62 + (k % 3) * 0.2), 0.2, e - 0.02);
+      else if (f === 'flowers') for (let k = 0; k < 6; k++) { const x = (k < 3 ? -1 : 1) * (0.62 + (k % 3) * 0.2); add(window.VyomaLeafy(), leaf, 0.11, 0.11, 0.11, x, 0.2, e - 0.02); for (const [a, b, c] of [[0, .11, 0], [.06, .07, .05], [-.05, .08, .05]]) add(ball, std([0xf472b6, 0xfacc15, 0xf87171][k % 3], 0.8), 0.026, 0.018, 0.026, x + a, 0.2 + b, e - 0.02 + c); }
       else if (f === 'fountain') { add(cyl, stone, 0.26, 0.2, 0.26, -w * 0.75, 0.22, e); add(cyl, std(0x38bdf8, 0.1), 0.2, 0.06, 0.2, -w * 0.75, 0.32, e); add(cone, std(0xe0f2fe, 0.2), 0.05, 0.36, 0.05, -w * 0.75, 0.5, e); }
       else if (f === 'solar' && r === 'flat') solar(top);
       else if (f === 'flag') { add(cyl, stone, 0.02, 1.0, 0.02, rw * 0.36, top + 0.5, rw * 0.36); add(box, trim, 0.42, 0.24, 0.02, rw * 0.36 + 0.22, top + 0.86, rw * 0.36); }
