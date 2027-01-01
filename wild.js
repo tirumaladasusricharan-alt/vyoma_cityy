@@ -7,6 +7,14 @@
     Cheetah: { run: .200, breath: 260, near: 13, herds: [2] }, Lion: { run: .150, breath: 230, near: 9, herds: [0, 1] }, Tiger: { run: .150, breath: 210, near: 8, herds: [1] }, Wolf: { run: .135, breath: 420, near: 12, herds: [2], prey: /^(Sheep|Rabbit)$/ }, Fox: { run: .105, breath: 200, near: 6, herds: [], prey: /^Rabbit$/ }
   };
   const good = (x, z) => { if (x < -248 && window.VyomaBeachDay()) return false; const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 480 && x > -272 && y >= .12 && y < 2.2 && !window.VyomaMayuri.blocked(x, z, 5); };
+  // Ponds and lakes: nobody is pushed in by a neighbour, and whoever is in the water wades out by the shortest way
+  const wet = (x, z) => x > -250 && rad(x, z) > 126 && groundY(x, z) < .06;
+  function ashore(m, ox, oz, n) { // true while the animal is wading
+    if (!wet(m.x, m.z)) { m.bank = null; return false; } if (!wet(ox, oz)) { m.x = ox; m.z = oz; return false; }
+    if (!m.bank) for (let r = 2; r < 60 && !m.bank; r += 2) for (let k = 0; k < 16; k++) { const q = k * TURN / 16, x = ox + Math.sin(q) * r, z = oz + Math.cos(q) * r; if (!wet(x, z) && groundY(x, z) < 2.2) { m.bank = [ox + Math.sin(q) * (r + 1.5), oz + Math.cos(q) * (r + 1.5)]; break; } }
+    if (!m.bank) return true; const dx = m.bank[0] - ox, dz = m.bank[1] - oz, d = Math.hypot(dx, dz) || 1, far = Math.hypot(ox - walkX, oz - walkZ) > 60, v = far ? d : Math.min(d, .03 * n); // unseen: simply back on the bank
+    m.x = ox + dx / d * v; m.z = oz + dz / d * v; m.vx = dx / d * .02; m.vz = dz / d * .02; m.still = false; m.look = undefined; return true;
+  }
   const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
 
   // ---------------------------------------------------------------- legs and body
@@ -21,7 +29,7 @@
   function steer(o, want, rate) { if (o.yaw === undefined) o.yaw = want; const d = wrap(want - o.yaw); o.yaw = wrap(o.yaw + clamp(d * .14, -rate, rate)); return d; }
 
   function pose(a, ox, oz, hop) { // places one land animal after its step from (ox, oz)
-    let d = Math.hypot(a.x - ox, a.z - oz); const D = size(a), still = a.down || a.still;
+    const wade = (a.zone === 'wild' || a.zone === 'mountain') && !a.down && ashore(a, ox, oz, 1); let d = Math.hypot(a.x - ox, a.z - oz); const D = size(a), still = a.down || a.still;
     if (!still && (Math.abs(a.vx) + Math.abs(a.vz) > 1e-5)) {
       const off = steer(a, Math.atan2(a.vx, a.vz), .035 + d * .5);
       if (d > 0 && d < .4) { d *= Math.max(0, Math.cos(off)); const x = ox + Math.sin(a.yaw) * d, z = oz + Math.cos(a.yaw) * d; a.x = x; a.z = z; } // goes where it looks
@@ -29,7 +37,7 @@
     const k = pace(a, d > .4 ? 0 : d, D.h), s = Math.max(a.halfLen || .45, .2), yaw = a.yaw || 0, hF = groundY(a.x + Math.sin(yaw) * s, a.z + Math.cos(yaw) * s), hB = groundY(a.x - Math.sin(yaw) * s, a.z - Math.cos(yaw) * s);
     const ease = (key, to, r = .08) => (a[key] = (a[key] || 0) + (to - (a[key] || 0)) * r), low = ease('low', a.crouch || 0), roll = ease('roll', a.down ? 1 : 0, .12), bend = ease('bend', a.bend || 0), rock = Math.sin(a.step * TURN) * a.run;
     const m = a.mesh; m.rotation.order = 'YXZ'; if (a.dressed) m.scale.x = k; m.scale.y = 1 - .20 * Math.min(low, 1);
-    m.position.set(a.x, Math.max(.04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .09 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
+    m.position.set(a.x, Math.max(wade ? -.25 - D.h * .45 : .04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .09 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
     m.rotation.set(clamp(-Math.atan2(hF - hB, s * 2), -.28, .28) * (1 - roll) + rock * .09 + bend * .04, yaw, roll * 1.45);
     if (a.tail) a.tail.rotation.y = a.down ? 0 : Math.sin(year * .07 + a.phase) * .28;
   }
@@ -72,7 +80,7 @@
         }
         for (const o of g.list) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 1.7 && d2 > 1e-4) { const k = (1.3 - Math.sqrt(d2)) * .02 * n; m.x += dx * k; m.z += dz * k; } }
         if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 204 && !(x < -250 && x < m.x && window.VyomaBeachDay()) && !window.VyomaMayuri.blocked(x, z, 3)) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
-        m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
+        if (ashore(m, ox, oz, n)) steer(m, Math.atan2(m.vx, m.vz), .05 * n); m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
       }
       return true;
     };
@@ -80,7 +88,7 @@
     dirty.forEach((hi) => {
       const h = _outerHerds[hi]; if (!h.vy) return; const { sp, bInst, members } = h, legH = sp.h * .52;
       members.forEach((m, i) => {
-        const k = pace(m, m.down ? 0 : m.moved || 0, sp.h, m.ticks), yaw = m.yaw ?? (m.yaw = Math.atan2(m.vx, m.vz)), roll = m.roll = (m.roll || 0) + ((m.down ? 1.45 : 0) - (m.roll || 0)) * .12, rock = Math.sin(m.step * TURN) * m.run, y = Math.max(.14, groundY(m.x, m.z));
+        const k = pace(m, m.down ? 0 : m.moved || 0, sp.h, m.ticks), yaw = m.yaw ?? (m.yaw = Math.atan2(m.vx, m.vz)), roll = m.roll = (m.roll || 0) + ((m.down ? 1.45 : 0) - (m.roll || 0)) * .12, rock = Math.sin(m.step * TURN) * m.run, y = Math.max(m.bank ? -.25 - sp.h * .45 : .02, groundY(m.x, m.z));
         T.q.setFromAxisAngle(UP, yaw).multiply(T.r.setFromAxisAngle(AHEAD, roll)).multiply(T.r.setFromAxisAngle(SIDE, Math.PI / 2 + rock * .09));
         const side = -Math.sin(roll) * legH; T.p.set(m.x + Math.cos(yaw) * side, y + Math.cos(roll) * legH + Math.max(0, rock) * sp.h * .09 + roll / 1.45 * sp.d * .42 * grown(i), m.z - Math.sin(yaw) * side);
         bInst.setMatrixAt(i, T.m.compose(T.p, T.q, T.s.set(sp.d * .92 * k, sp.w * .95, sp.h * .48 * 1.15)));

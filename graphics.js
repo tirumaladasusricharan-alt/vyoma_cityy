@@ -351,7 +351,7 @@ ${ANIMAL_MOVE}
         } else if (k == ${K.FEATHER}) {
           A *= 0.72 + 0.55 * texture2D(vyNoise, vec2(o.x * 2.0 + o.y, o.z * 8.0)).g; vyE = A * rim * 0.25 * vyHor.rgb; vyBump = fb * 0.25; vyR = 0.7; return;
         } else if (k == ${K.SLICK} && vSurf.x < 0.1) { vyR = 0.05; vyE = A * 0.05 * vyHor.rgb; return; } // a wet, living eye
-        if (k == ${K.SLICK}) { A *= 0.8 + 0.35 * a1.r; vyR = 0.24; return; }
+        if (k == ${K.SLICK}) { A *= 0.8 + 0.35 * a1.r; vyR = 0.42; return; }
         A *= (0.80 + 0.38 * a2.g) * (0.86 + 0.28 * a1.r) * mix(0.86, 1.06, smoothstep(-0.6, 0.5, N.y)) * (0.66 + 0.68 * mix(0.5, mix(texture2D(vyDet, vec2((o.y + abs(o.x) * 0.7) * 3.1, o.z * 1.5 + o.y * 0.4)).a * 0.55 + texture2D(vyDet, vec2((o.y + abs(o.x) * 0.7) * 9.0, o.z * 3.4 + o.y)).a * 0.45, texture2D(vyDet, vec2((o.z + o.x) * 7.0, o.y * 2.2)).a, vSurf.y), 0.62)); // softer patches, darker underneath
         A = mix(A, vec3(0.20, 0.15, 0.095), 0.28 * smoothstep(0.16, 0.0, o.y)); // dust on the feet
         // single hairs, lying back along the body; they fade out before they could shimmer
@@ -658,7 +658,7 @@ ${ANIMAL_MOVE}
             #ifdef USE_INSTANCING
               o = instanceMatrix[3].xyz;
             #endif
-            float ph = vyWind * 1.3 + dot(o.xz, vec2(0.21, 0.17)), gust = 0.55 + 1.9 * pow(0.5 + 0.5 * sin(vyWind * 0.55 - dot(o.xz, vec2(0.050, 0.031))), 3.0);
+            float ph = vyWind * 1.3 + dot(o.xz, vec2(0.21, 0.17)), gust = 0.55 + 1.9 * pow(0.5 + 0.5 * sin(vyWind * 0.55 - dot(o.xz, vec2(0.050, 0.031))), 3.0) + 1.5 * smoothstep(0.80, 0.97, 0.5 + 0.5 * sin(vyWind * 0.11));
             transformed.x += 0.9 * gust * ${sway.toFixed(3)} * max(position.y + 0.6, 0.0);
             transformed.x += (sin(ph + position.y * 2.0) * 0.5 + sin(ph * 2.7 + position.z * 9.0) * 0.22) * gust * ${sway.toFixed(3)} * max(position.y + 0.6, 0.0); }`);
       s.fragmentShader = s.fragmentShader
@@ -1361,7 +1361,8 @@ ${ANIMAL_MOVE}
   }
   // Real bodies: animals scanned and modelled by artists (beasts.js, credits.html), standing in the same frame and marked with the same
   // legs, neck and tail, so they walk, graze, breathe and hunt exactly like the built ones.
-  const REAL = window.VyomaBeasts || {}, WHO = [[/^Dog/, 'dog'], [/^Cat$/, 'cat'], [/^Rabbit/, 'rabbitb'], [/^Cow/, 'cow'], [/^Irish/, ''], [/^Deer|^Chital/, 'deer'], [/^Reindeer/, 'reindeer'], [/^Arctic Fox/, 'arctic'], [/^Fennec/, 'fennec'], [/^Fox/, 'fox'], [/^Wolf/, 'wolf'], [/^Dire/, 'direwolf'], [/^Polar/, 'polar'], [/^(Short-faced )?Bear/, 'bear'], [/^Tiger/, 'tiger'], [/^(Cave )?Lion/, 'lion'], [/^Puma/, 'puma'], [/^Snow Leopard/, 'snow'], [/^Cheetah/, 'cheetah'], [/^Elephant/, 'elephant'], [/^Rhinoceros/, 'rhino'], [/^Giraffe/, 'giraffe'], [/^Mountain Goat/, 'goat'], [/^Bighorn/, 'ibex'], [/^Hippo/, 'hippob'], [/^Gazelle/, 'gazelle'], [/^Oryx/, 'oryx'], [/^Wildebeest/, 'wilde'], [/^Bison/, 'bison']];
+  const REAL = window.VyomaBeasts || {}, WHO = [[/^Dog/, 'dog'], [/^Cat$/, 'cat'], [/^Rabbit/, 'rabbitb'], [/^Cow/, 'cow'], [/^Irish/, ''], [/^Deer|^Chital/, 'deer'], [/^Reindeer/, 'reindeer'], [/^Arctic Fox/, 'arctic'], [/^Fennec/, 'fennec'], [/^Fox/, 'fox'], [/^Wolf/, 'wolf'], [/^Dire/, 'direwolf'], [/^Polar/, 'polar'], [/^(Short-faced )?Bear/, 'bear'], [/^Tiger/, 'tiger'], [/^(Cave )?Lion/, 'lion'], [/^Puma/, 'puma'], [/^Snow Leopard/, 'snow'], [/^Cheetah/, 'cheetah'], [/^Elephant/, 'elephant'], [/^Rhinoceros/, 'rhino'], [/^Giraffe/, 'giraffe'], [/^Mountain Goat/, 'goat'], [/^Bighorn/, 'ibex'], [/^Hippo/, 'hippob'], [/^Gazelle/, 'gazelle'], [/^Oryx/, 'oryx'], [/^Wildebeest/, 'wilde'], [/^Bison/, 'bison'], [/^Woolly Mammoth/, 'mammoth'], [/^Mastodon/, 'mastodon'], [/^Woolly Rhino/, 'woolly'], [/^Sabre/, 'sabre']];
+  const IVORY = { mammoth: [.040, [.10, .58, .96], [.17, .40, 1.10], [.25, .27, 1.30], [.24, .31, 1.50], [.13, .46, 1.60]], mastodon: [.038, [.10, .56, .96], [.15, .47, 1.15], [.18, .44, 1.36], [.16, .50, 1.56]], sabre: [.015, [.034, .78, 1.005], [.037, .69, 1.03], [.034, .60, 1.005]] }; // tusks and fangs: thickness, then the line they follow
   const realOf = (d) => { const w = WHO.find(([r]) => r.test(d.kind || '')); let k = w && w[1]; if (k === 'cow') k = new THREE.Color(d.col).getHSL({}).l > .6 ? 'cowc' : 'cowb'; return k && REAL[k] ? k : null; };
   if (window.VyomaAnimals && !window.VyomaAnimals.real) { const plan = window.VyomaAnimals; window.VyomaAnimals = (d, M) => { const o = plan(d, M), k = o && realOf(d); if (k) { o.real = k; o.maned = d.kind === 'Lion'; o.tail = null; } return o; }; window.VyomaAnimals.real = true; }
   const coats = {}, bytes = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
@@ -1381,7 +1382,16 @@ ${ANIMAL_MOVE}
       P[i * 3 + 1] -= sink; if (o.maned && !leg) { const d = Math.hypot(y - J[1][0] + .10, (z - J[1][1] + .10) * 1.05), w = z > J[1][1] + .07 && y > J[2][0] - .16 || d > .46 || z < J[0][1] - .22 ? 0 : Math.min(1, (.46 - d) * 9); if (w > 0) { const v = [.30, .17, .10]; for (let k = 0; k < 3; k++) C[i * 3 + k] = 1 + (v[k] - 1) * w; if (w > .35 && coat) coat.set([.085, .040, .018], i * 3); } }
     }
     const g = new THREE.BufferGeometry(), set = (k, a, e) => g.setAttribute(k, new THREE.BufferAttribute(a, e)); set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('color', C, 3); set('aSurf', S, 4); set('aMisc', M, 4); set('aFuv', A, 2); g.setIndex(new THREE.BufferAttribute(bytes(E.i, Uint16Array), 1));
-    bend(g, { p: J[0].map(v => v * s), j: J[1].map(v => v * s), m: J[2].map(v => v * s), r: D.r * s, graze: D.z === 1 ? true : D.z || false }); g.userData.mat = coatOf(o.real); g.userData.coat = coat && new THREE.BufferAttribute(coat, 3); return g;
+    if (IVORY[o.real]) horns(g, IVORY[o.real], s, coat); g.userData.woolly = /^(mammoth|mastodon|woolly)$/.test(o.real);
+    bend(g, { p: J[0].map(v => v * s), j: J[1].map(v => v * s), m: J[2].map(v => v * s), r: D.r * s, graze: D.z === 1 ? true : D.z || false }); g.userData.mat = coatOf(o.real); g.userData.coat = g.userData.coat || coat && new THREE.BufferAttribute(coat, 3); return g;
+  }
+  function horns(g, [r, ...line], s, coat) {
+    const n0 = g.attributes.position.count, add = { position: [], normal: [], uv: [], color: [], aSurf: [], aMisc: [], aFuv: [] }, ix = [...g.index.array]; let n = n0;
+    for (const side of [-1, 1]) { const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(line.map(([x, y, z]) => new THREE.Vector3(x * side, y, z))), 14, r, 7), p = t.attributes.position, N = t.attributes.normal, mid = new THREE.Vector3();
+      for (let i = 0; i < p.count; i++) { const ring = i / 8 | 0, k = 1 - .88 * Math.pow(ring / 14, 1.4); mid.set(p.getX(i) - N.getX(i) * r, p.getY(i) - N.getY(i) * r, p.getZ(i) - N.getZ(i) * r); const q = [mid.x + N.getX(i) * r * k, mid.y + N.getY(i) * r * k, mid.z + N.getZ(i) * r * k].map(v => v * s); add.position.push(...q); add.normal.push(N.getX(i), N.getY(i), N.getZ(i)); add.uv.push(.006, .994); add.color.push(1, 1, 1); add.aSurf.push(.9, 0, 0, K.SLICK); add.aMisc.push(...q, 0); add.aFuv.push(0, 0); }
+      for (const i of t.index.array) ix.push(i + n); n += p.count; }
+    for (const k in add) { const a = g.attributes[k], v = new Float32Array(n * a.itemSize); v.set(a.array); v.set(add[k], n0 * a.itemSize); g.setAttribute(k, new THREE.BufferAttribute(v, a.itemSize)); }
+    g.setIndex(ix); if (coat) { const v = new Float32Array(n * 3).fill(.6); v.set(coat); g.userData.coat = new THREE.BufferAttribute(v, 3); }
   }
   function bend(g, n) {
     const M = g.attributes.aMisc, N = new Float32Array(M.count * 4), J = new Float32Array(M.count * 4);
@@ -1709,15 +1719,16 @@ ${ANIMAL_MOVE}
         vertexShader: `attribute vec2 aKind; uniform vec4 vyHor, vySun, vyGlow, vyEnv; uniform float px; varying vec4 vC; varying vec2 vK;
           void main() {
             float t = vyHor.w, h = aKind.y; bool leaf = aKind.x > 0.5 && aKind.x < 1.5, fly = aKind.x > 1.5; vec3 box = leaf ? vec3(26.0, 7.0, 26.0) : vec3(15.0, 6.0, 15.0), q = position * box;
-            if (leaf) q += vec3(t * (0.9 + 0.5 * h) + sin(t * 0.55) * 1.2, -t * (0.22 + 0.16 * h) + 0.25 * sin(t * 1.9 + h * 40.0), 0.6 * sin(t * 1.1 + h * 50.0));
+            float blow = smoothstep(0.80, 0.97, 0.5 + 0.5 * sin(t * 0.11)); // a gust about once a minute: only then do leaves leave the trees
+            if (leaf) q += vec3(t * (2.1 + 1.1 * h) + sin(t * 0.55) * 1.2, -t * (0.22 + 0.16 * h) + 0.25 * sin(t * 1.9 + h * 40.0), 0.6 * sin(t * 1.1 + h * 50.0));
             else if (fly) q += vec3(sin(t * 0.5 + h * 60.0), 0.4 * sin(t * 0.8 + h * 30.0), cos(t * 0.43 + h * 80.0));
             else q += vec3(t * (0.20 + 0.15 * h) + 0.3 * sin(t * 0.6 + h * 30.0), 0.25 * sin(t * 0.4 + h * 70.0), 0.25 * cos(t * 0.5 + h * 20.0));
             vec3 w = mod(q - cameraPosition, box) - box * 0.5, n = abs(w) / box; float d = length(w), edge = (1.0 - smoothstep(0.36, 0.5, n.x)) * (1.0 - smoothstep(0.36, 0.5, n.z)) * smoothstep(0.35, 1.0, d), dry = 1.0 - vyGlow.w;
             float into = pow(max(dot(w / d, vySun.xyz), 0.0), 4.0), low = 1.0 - smoothstep(0.15, 0.62, vySun.y); w += cameraPosition; vK = aKind;
-            if (leaf) { vec3 c = h < 0.4 ? vec3(0.42, 0.26, 0.05) : h < 0.7 ? vec3(0.20, 0.27, 0.05) : vec3(0.72, 0.42, 0.52); vC = vec4(c * (0.18 * vyGlow.rgb * (0.6 + into * 1.4) + 0.25 * vyHor.rgb), edge * dry); }
-            else if (fly) vC = vec4(1.8, 2.1, 0.5, edge * smoothstep(0.55, 0.95, sin(t * (1.3 + h) + h * 90.0)) * vyEnv.w * dry * step(w.y, 2.6));
+            if (leaf) { vec3 c = h < 0.4 ? vec3(0.42, 0.26, 0.05) : h < 0.7 ? vec3(0.20, 0.27, 0.05) : vec3(0.72, 0.42, 0.52); vC = vec4(c * (0.18 * vyGlow.rgb * (0.6 + into * 1.4) + 0.25 * vyHor.rgb), edge * dry * smoothstep(h * 0.6, h * 0.6 + 0.3, blow)); }
+            else if (fly) vC = vec4(1.8, 2.1, 0.5, edge * smoothstep(0.55, 0.95, sin(t * (1.3 + h) + h * 90.0)) * vyEnv.w * dry * step(w.y, 2.6) * step(0.3, w.y));
             else vC = vec4(vyGlow.rgb * (0.10 + 0.55 * into) + vyHor.rgb * 0.10, edge * (0.16 + 0.60 * low * (0.35 + into)) * vySun.w * dry);
-            vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((leaf ? 0.075 + 0.05 * h : fly ? 0.060 : 0.012 + 0.018 * h * h) * px / max(-mv.z, 0.2), 1.0, 26.0);
+            vec4 mv = viewMatrix * vec4(w, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp((leaf ? 0.075 + 0.05 * h : fly ? 0.020 : 0.012 + 0.018 * h * h) * px / max(-mv.z, 0.2), 1.0, fly ? 7.0 : 26.0);
           }`,
         fragmentShader: `varying vec4 vC; varying vec2 vK; uniform vec4 vyHor;
           void main() {
