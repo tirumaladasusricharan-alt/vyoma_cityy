@@ -8,11 +8,12 @@
   };
   const good = (x, z) => { if (x < -248 && window.VyomaBeachDay()) return false; const y = groundY(x, z), r = rad(x, z); return r > INNER && r < 480 && x > -272 && y >= .12 && y < 2.2 && !window.VyomaMayuri.blocked(x, z, 5); };
   // Ponds and lakes: nobody is pushed in by a neighbour, and whoever is in the water wades out by the shortest way
-  const wet = (x, z) => x > -250 && rad(x, z) > 126 && groundY(x, z) < .06;
+  const wet = (x, z) => x > -250 && rad(x, z) > 126 && (groundY(x, z) < .06 || window.VyomaMayuri.onWay(x, z)); // rails, roads and runways count as well
+  function aside(m, n) { const w = window.VyomaMayuri.dodge(m.x, m.z); if (!w) return; const x = m.x + w[0] * .11 * n, z = m.z + w[1] * .11 * n; if (rad(x, z) < 126 && (window.VyomaWall.blocked(x, z) || window.VyomaTemple.blocked(x, z) || window.VyomaGrowth.blocked(x, z))) return; m.x = x; m.z = z; m.vx = w[0] * .03; m.vz = w[1] * .03; m.still = false; } // makes way for anything that drives
   function ashore(m, ox, oz, n) { // true while the animal is wading
     if (!wet(m.x, m.z)) { m.bank = null; return false; } if (!wet(ox, oz)) { m.x = ox; m.z = oz; return false; }
     if (!m.bank) for (let r = 2; r < 60 && !m.bank; r += 2) for (let k = 0; k < 16; k++) { const q = k * TURN / 16, x = ox + Math.sin(q) * r, z = oz + Math.cos(q) * r; if (!wet(x, z) && groundY(x, z) < 2.2) { m.bank = [ox + Math.sin(q) * (r + 1.5), oz + Math.cos(q) * (r + 1.5)]; break; } }
-    if (!m.bank) return true; const dx = m.bank[0] - ox, dz = m.bank[1] - oz, d = Math.hypot(dx, dz) || 1, far = Math.hypot(ox - walkX, oz - walkZ) > 60, v = far ? d : Math.min(d, .03 * n); // unseen: simply back on the bank
+    if (!m.bank) return true; const dx = m.bank[0] - ox, dz = m.bank[1] - oz, d = Math.hypot(dx, dz) || 1, way = window.VyomaMayuri.onWay(ox, oz), far = Math.hypot(ox - walkX, oz - walkZ) > (way ? 40 : 60), v = far ? d : Math.min(d, (way ? .12 : .03) * n); // unseen: simply back on the bank
     m.x = ox + dx / d * v; m.z = oz + dz / d * v; m.vx = dx / d * .02; m.vz = dz / d * .02; m.still = false; m.look = undefined; return true;
   }
   const size = (a) => a.def || (a.def = ANIMAL_DEFS.find((d) => d.kind === a.kind) || { w: 1, h: .8, d: .4 });
@@ -22,13 +23,14 @@
   function pace(o, moved, h, ticks = 1) {
     const want = /Ostrich|Peacock|Duck/.test(o.kind) ? 0 : clamp((moved - .045) / .06, 0, 1), soft = 1 - Math.pow(.92, ticks); // only four legs gallop
     o.run = (o.run || 0) + (want - (o.run || 0)) * soft; o.amp = (o.amp || 0) + (clamp(moved / .008, 0, 1) - (o.amp || 0)) * soft;
-    o.step = ((o.step ?? Math.random()) + moved * ticks * (4.6 - 3.5 * o.run) / (h * .62) / TURN) % 1;
+    o.step = ((o.step ?? Math.random()) + moved * ticks * (4.6 - 2.9 * o.run) / (h * .62) / TURN) % 1;
     o.bow = (o.bow || 0) + ((o.bend || 0) - (o.bow || 0)) * soft * .6; if (o.bow > .07 && o.amp < .3) return 1 + .003 * (12 + Math.ceil(o.bow * 8 - .01) + clamp(o.step, .004, .996)); // head down at a meal
     return 1 + .003 * (Math.round(o.amp * 8) + (o.amp > .94 ? Math.round(o.run * 4) : 0) + clamp(o.step, .004, .996));
   }
   function steer(o, want, rate) { if (o.yaw === undefined) o.yaw = want; const d = wrap(want - o.yaw); o.yaw = wrap(o.yaw + clamp(d * .14, -rate, rate)); return d; }
 
   function pose(a, ox, oz, hop) { // places one land animal after its step from (ox, oz)
+    if (!a.down) aside(a, 1);
     const wade = (a.zone === 'wild' || a.zone === 'mountain') && !a.down && ashore(a, ox, oz, 1); let d = Math.hypot(a.x - ox, a.z - oz); const D = size(a), still = a.down || a.still;
     if (!still && (Math.abs(a.vx) + Math.abs(a.vz) > 1e-5)) {
       const off = steer(a, Math.atan2(a.vx, a.vz), .035 + d * .5);
@@ -37,7 +39,7 @@
     const k = pace(a, d > .4 ? 0 : d, D.h), s = Math.max(a.halfLen || .45, .2), yaw = a.yaw || 0, hF = groundY(a.x + Math.sin(yaw) * s, a.z + Math.cos(yaw) * s), hB = groundY(a.x - Math.sin(yaw) * s, a.z - Math.cos(yaw) * s);
     const ease = (key, to, r = .08) => (a[key] = (a[key] || 0) + (to - (a[key] || 0)) * r), low = ease('low', a.crouch || 0), roll = ease('roll', a.down ? 1 : 0, .12), bend = ease('bend', a.bend || 0), rock = Math.sin(a.step * TURN) * a.run;
     const m = a.mesh; m.rotation.order = 'YXZ'; if (a.dressed) m.scale.x = k; m.scale.y = 1 - .20 * Math.min(low, 1);
-    m.position.set(a.x, Math.max(wade ? -.25 - D.h * .45 : .04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .09 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
+    m.position.set(a.x, Math.max(wade ? -.25 - D.h * .45 : .04, Math.min(groundY(a.x, a.z), (hF + hB) * .5)) + (hop || 0) * Math.min(1, d / .006) + (a.air || 0) + Math.max(0, rock) * D.h * .03 - Math.max(0, low - 1) * D.h * .36 + roll * D.d * .42, a.z);
     m.rotation.set(clamp(-Math.atan2(hF - hB, s * 2), -.28, .28) * (1 - roll) + rock * .09 + bend * .04, yaw, roll * 1.45);
     if (a.tail) a.tail.rotation.y = a.down ? 0 : Math.sin(year * .07 + a.phase) * .28;
   }
@@ -80,7 +82,7 @@
         }
         for (const o of g.list) if (o !== m) { const dx = m.x - o.x, dz = m.z - o.z, d2 = dx * dx + dz * dz; if (d2 < 1.7 && d2 > 1e-4) { const k = (1.3 - Math.sqrt(d2)) * .02 * n; m.x += dx * k; m.z += dz * k; } }
         if (m.speed > .004) { const off = steer(m, Math.atan2(m.vx, m.vz), (.03 + m.speed * .5) * n), d = m.speed * n * Math.max(.1, Math.cos(off)), x = m.x + Math.sin(m.yaw) * d, z = m.z + Math.cos(m.yaw) * d, y = groundY(x, z); if (y > .12 && y < 2.4 && rad(x, z) > 204 && !(x < -250 && x < m.x && window.VyomaBeachDay()) && !window.VyomaMayuri.blocked(x, z, 3)) { m.x = x; m.z = z; } else if (m.flee) m.flee.side *= -1; }
-        if (ashore(m, ox, oz, n)) steer(m, Math.atan2(m.vx, m.vz), .05 * n); m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
+        if (!m.down) aside(m, n); if (ashore(m, ox, oz, n)) steer(m, Math.atan2(m.vx, m.vz), .05 * n); m.moved = Math.hypot(m.x - ox, m.z - oz) / n; m.ticks = n;
       }
       return true;
     };

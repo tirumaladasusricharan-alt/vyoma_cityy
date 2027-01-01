@@ -263,13 +263,13 @@
     if (r === 'gable') { const R = Math.max(1.02, rw * 0.78), m = new THREE.Mesh(new THREE.ConeGeometry(R, big ? 1.9 : 0.95, 4), trim); m.rotation.y = Math.PI / 4; m.position.y = top + (big ? 0.95 : 0.48); g.add(m); top += big ? 1.8 : 0.9; }
     else if (r === 'dome') { add(dome, trim, rw * 0.42, rw * 0.36, rw * 0.42, 0, top, 0); add(ball, bulb, 0.09, 0.09, 0.09, 0, top + rw * 0.36 + 0.06, 0); }
     else if (r === 'spire') { add(box, trim, rw * 0.45, 0.4, rw * 0.45, 0, top + 0.2, 0); add(cone, trim, 0.26, 1.7, 0.26, 0, top + 1.2, 0); add(ball, bulb, 0.08, 0.08, 0.08, 0, top + 2.1, 0); }
-    else if (r === 'garden') { add(box, leaf, rw * 0.86, 0.16, rw * 0.86, 0, top + 0.08, 0); for (const [x, z, s] of [[-.25, -.2, .3], [.28, .1, .36], [-.1, .28, .24], [.1, -.3, .26]]) add(ball, leaf, s, s * 1.1, s, x * rw, top + 0.16 + s * 0.8, z * rw); }
+    else if (r === 'garden') { add(box, leaf, rw * 0.86, 0.16, rw * 0.86, 0, top + 0.08, 0); for (const [x, z, s] of [[-.25, -.2, .3], [.28, .1, .36], [-.1, .28, .24], [.1, -.3, .26]]) realTree(g, x * rw, top + 0.14, z * rw, s * 1.15); }
     else if (r === 'solar') solar(top); else add(box, dark, rw * 0.3, 0.3, rw * 0.3, rw * 0.2, top + 0.15, -rw * 0.2);
     function solar(y) { for (const x of [-.24, .24]) { const m = add(box, std(0x1d4ed8, 0.2, 0.6), rw * 0.38, 0.05, rw * 0.7, x * rw, y + 0.22, 0); m.rotation.x = 0.22; add(box, dark, 0.06, 0.22, 0.06, x * rw, y + 0.11, 0); } }
     // extras stand on the plot's own edge
     const e = w + 0.12;
     for (const f of p.features) {
-      if (f === 'trees') for (const x of [-1, 1]) { add(cyl, std(0x78350f, 0.9), 0.05, 0.6, 0.05, x * e, 0.42, e); add(ball, leaf, 0.27, 0.34, 0.27, x * e, 0.92, e); }
+      if (f === 'trees') for (const x of [-1, 1]) realTree(g, x * e, 0.12, e, 0.42);
       else if (f === 'lamps') for (const x of [-1, 1]) { add(cyl, dark, 0.03, 1.2, 0.03, x * 0.62, 0.7, e + 0.08); add(ball, bulb, 0.09, 0.09, 0.09, x * 0.62, 1.34, e + 0.08); }
       else if (f === 'benches') for (const x of [-1, 1]) add(box, std(0x92400e, 0.8), 0.5, 0.14, 0.2, x * w * 0.72, 0.25, e);
       else if (f === 'flowers') for (let k = 0; k < 6; k++) add(ball, std([0xf472b6, 0xfacc15, 0xf87171][k % 3], 0.8), 0.08, 0.08, 0.08, (k < 3 ? -1 : 1) * (0.62 + (k % 3) * 0.2), 0.2, e - 0.02);
@@ -283,14 +283,15 @@
     return g;
   }
 
+  function realTree(g, x, y, z, s) { // a place where the graphics stand a real tree, with bark, branches and leaves
+    const a = new THREE.Object3D(); a.position.set(x, y, z); a.rotation.y = Math.random() * 6.28; a.scale.setScalar(s); g.add(a); (window._vyTrees || (window._vyTrees = [])).push(a);
+  }
   let planted = 0;
   function plantTree(spot) {
     if (planted >= TREES) return null;
     const at = spot || findPlot('center', 0.6); if (!at) return null;
     const g = new THREE.Group(), [x, z] = at, s = 0.85 + Math.random() * 0.4;
-    const part = (geo, hex, sx, sy, sz, px, py, pz) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.9 })); m.scale.set(sx, sy, sz); m.position.set(px, py, pz); g.add(m); };
-    const trunk = new THREE.CylinderGeometry(0.7, 1, 1, 8), ball = new THREE.SphereGeometry(1, 12, 9);
-    part(trunk, 0x78350f, 0.09, 1.1, 0.09, 0, 0.55, 0); part(ball, 0x3f8f4a, 0.55, 0.5, 0.55, 0, 1.35, 0); part(ball, 0x4d9a5b, 0.38, 0.36, 0.38, 0.28, 1.65, 0.12); part(ball, 0x357a40, 0.36, 0.34, 0.36, -0.26, 1.6, -0.14);
+    realTree(g, 0, 0, 0, 0.85);
     g.scale.setScalar(s); g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenTree';
     localLifeGroup.add(g); known.add(g); taken.push([x - 0.6, x + 0.6, z - 0.6, z + 0.6]); planted++;
     return at;

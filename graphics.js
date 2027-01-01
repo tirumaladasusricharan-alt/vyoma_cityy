@@ -207,11 +207,11 @@
       #endif
       float lev = floor(gk), amp = clamp(lev / 8.0, 0.0, 1.0), run = clamp((lev - 8.0) / 4.0, 0.0, 1.0), eat = clamp((lev - 12.0) / 8.0, 0.0, 1.0), cyc = fract(gk), T = vyHor.w, big = aNeck.x, high = clamp(q.y / max(big, 0.001), 0.0, 1.0); if (eat > 0.0) { amp = 0.0; run = 0.0; }
       if (aMisc.w > 0.001) {
-        float G = aMisc.w, t = clamp(1.0 - q.y / G, 0.0, 1.0), duty = mix(0.62, 0.28, run), f, l = 0.0, u = 0.0;
+        float G = aMisc.w, t = clamp(1.0 - q.y / G, 0.0, 1.0), duty = mix(0.62, 0.38, run), f, l = 0.0, u = 0.0;
         float p = fract(cyc + (run > 0.4 ? (q.z > 0.0 ? 0.0 : 0.43) + (q.x > 0.0 ? 0.08 : 0.0) : aFuv.x));
         if (p < duty) f = 1.0 - 2.0 * p / duty; else { u = (p - duty) / (1.0 - duty); f = -1.0 + 2.0 * u * u * (3.0 - 2.0 * u); l = sin(u * 3.14159); }
         D.z = (f * mix(0.42, 0.68, run) * pow(t, 1.35) + l * (4.0 * t * (1.0 - t) * 0.12 - (1.0 - u) * t * t * t * 0.16)) * G * amp; // the stride, the bent knee, the trailing foot
-        D.y = l * mix(0.14, 0.26, run) * G * amp * t * t;
+        D.y = l * mix(0.14, 0.19, run) * G * amp * t * t;
       } else if (aMisc.w < -0.001) {
         float o = max(0.0, abs(q.x) + aMisc.w);
         D.y = o * sin(T * 11.0 + here.x * 2.0 + here.z) * 0.85;
@@ -969,6 +969,7 @@ ${ANIMAL_MOVE}
     }
   }
 
+  let plantedTrees = null, plantedTick = 0;
   function isLeafTree(g) { return g.children.some(c => c.material === window._pixLeafMats.oak); }
 
   function splat(data, x, z, r, rgb, a) {
@@ -1037,6 +1038,11 @@ ${ANIMAL_MOVE}
       rect(maskData, 0, t.position.x, t.position.z, 0.3, 0.3, 255);
       localLifeGroup.remove(t);
     });
+    { // trees that citizens plant later, and those of their own buildings: the same real trees, standing wherever an anchor stands
+      const MAX = PHONE ? 60 : 160, leaf = new THREE.InstancedMesh(crownA, matLeaf.city, MAX), wood = new THREE.InstancedMesh(woodInst.geometry, matCity, MAX), q = new THREE.Vector3();
+      for (const m of [leaf, wood]) { m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'vyPlanted'; m.raycast = () => {}; localLifeGroup.add(m); seen.add(m); }
+      const anchors = window._vyTrees || (window._vyTrees = []); plantedTrees = () => { let n = 0; for (const a of anchors) { let r = a; while (r.parent && r.visible) r = r.parent; if (r !== scene || n >= MAX) continue; a.updateWorldMatrix(true, false); q.setFromMatrixPosition(a.matrixWorld); im.copy(a.matrixWorld); leaf.setMatrixAt(n, im); wood.setMatrixAt(n++, im); } leaf.count = wood.count = n; leaf.instanceMatrix.needsUpdate = wood.instanceMatrix.needsUpdate = true; }; plantedTrees();
+    }
     treeInst.castShadow = treeInst.receiveShadow = true; treeInst.frustumCulled = false; treeInst.name = 'vyTrees';
     localLifeGroup.add(treeInst); seen.add(treeInst);
 
@@ -1801,7 +1807,7 @@ ${ANIMAL_MOVE}
     if (meadow) { meadow.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null && Math.hypot(camera.position.x, camera.position.z + 6) > (PHONE ? 109 : 99); meadow.geometry.instanceCount = Math.round(meadow.userData.max * Math.max(.6, L.grass)); }
     if (grass) { if (frame % 60 === 1) { const gc = surfGeo.attributes.color, gi = (gc.count - 1) / 2; G.green = gc.getY(gi) > gc.getX(gi) * 1.3; } grass.visible = L.grass > 0 && G.green && viewMode === 'surface' && walkRoofY === null; grass.geometry.instanceCount = grass.userData.max * L.grass; }
     starPoints.material.opacity = .62 * s.night * dry; starPoints.material.size = 1.7 * U.vyCam.value.w / 720;
-    windUniform.value = U.vyHor.value.w; drift(wet);
+    windUniform.value = U.vyHor.value.w; drift(wet); if (plantedTrees && ++plantedTick % 45 === 0) plantedTrees();
     return s.exp * (1 + .22 * s.night);
   }
   let ahead = null, building = null; // bodies made ahead of time, and the close-up face being made now
