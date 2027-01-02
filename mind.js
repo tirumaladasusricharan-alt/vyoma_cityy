@@ -26,7 +26,7 @@
     white: 0xf1f5f9, cream: 0xfef3c7, sand: 0xe7d3a8, brick: 0xb45309, terracotta: 0xc2603a, rose: 0xf4a3b4, green: 0x4d9a5b,
     teal: 0x2f9c95, blue: 0x5b8fd6, indigo: 0x5557b8, slate: 0x475569, gold: 0xd9a441
   };
-  const SHAPES = ['house', 'tower', 'hall', 'round', 'glasshouse', 'pavilion', 'stepped'];
+  const SHAPES = ['house', 'tower', 'hall', 'round', 'glasshouse', 'pavilion', 'stepped', 'skyscraper'];
   const ROOFS = ['flat', 'gable', 'dome', 'garden', 'spire', 'solar'];
   const FEATURES = ['trees', 'lamps', 'benches', 'flowers', 'fountain', 'solar', 'flag', 'playground', 'telescope', 'chimney'];
   const DISTRICTS = { center: null, north: -Math.PI / 2, south: Math.PI / 2, east: 0, west: Math.PI };
@@ -48,6 +48,7 @@
     if (s && Array.isArray(s.builds)) store.builds = s.builds.slice(-KEEP);
     if (s && Array.isArray(s.trees)) store.trees = s.trees.slice(-TREES);
     if (s && Array.isArray(s.towns)) store.towns = s.towns.slice(-8);
+    if (s && s.sky && Number.isFinite(s.sky.n) && Number.isFinite(s.sky.last)) store.sky = { n: s.sky.n, last: s.sky.last };
     if (s && s.days && Number.isFinite(s.days.first) && Number.isFinite(s.days.last)) store.days = { first: s.days.first, last: s.days.last };
     if (s && Array.isArray(s.projects)) store.projects = s.projects.slice(-4);
     if (s && s.creator && typeof s.creator === 'object') store.creator = { known: s.creator.known === true, told: Array.isArray(s.creator.told) ? s.creator.told.filter(t => typeof t === 'string').slice(-12) : [] };
@@ -176,18 +177,49 @@
     return {
       name, what, why: plain(p.why, 140), shape: oneOf(p.shape, SHAPES, 'house'), roof: oneOf(p.roof, ROOFS, 'flat'), size: oneOf(p.size, ['small', 'medium', 'large', 'grand', 'landmark'], 'medium'),
       color: oneOf(p.color, Object.keys(COLORS), 'cream'), accent: oneOf(p.accent, Object.keys(COLORS), 'slate'), district: oneOf(p.district, Object.keys(DISTRICTS), 'center'),
-      floors: Math.max(1, Math.min(16, Math.round(Number(p.floors)) || 1)), features: list(p.features).filter(f => FEATURES.includes(f)).slice(0, 3)
+      floors: Math.max(1, Math.min(p.shape === 'skyscraper' ? 34 : 16, Math.round(Number(p.floors)) || 1)), features: list(p.features).filter(f => FEATURES.includes(f)).slice(0, 3)
     };
   }
   const titled = (p) => p.name.toLowerCase().includes(p.what.toLowerCase()) ? p.name : `${p.name} (${p.what})`;
   const halfOf = (p) => ({ small: 1.15, medium: 1.45, large: 1.85, grand: 2.6, landmark: 3.3 })[p.size] + 0.3; // half a plot, with its garden strip
   const isBig = (p) => p.size === 'grand' || p.size === 'landmark';
   // What the citizens put up from now on is big: a real building of many floors, not a hut
-  const TALL = { tower: [9, 16], stepped: [6, 11], round: [5, 9], hall: [3, 5], house: [3, 6], pavilion: [1, 1], glasshouse: [1, 1] };
+  const TALL = { tower: [9, 16], stepped: [6, 11], round: [5, 9], hall: [3, 5], house: [3, 6], pavilion: [1, 1], glasshouse: [1, 1], skyscraper: [20, 34] };
   function grander(p) { const [a, b] = TALL[p.shape]; return { ...p, size: p.size === 'large' ? 'landmark' : 'grand', floors: Math.max(a, Math.min(b, Math.max(p.floors, a + Math.floor(Math.random() * (b - a + 1))))) }; }
   const DAYWORK = 3 * 3600000; // a building of the day takes the citizens three hours
   function raiseBig(p, by, ms = DAYWORK) { // the biggest that fits on free ground
-    const big = grander(p); for (const q of [big, { ...big, size: 'grand' }, { ...big, size: 'large' }, { ...big, size: 'medium' }]) { const made = raise(q, by, null, false, { at: Date.now(), ms }); if (made) return { ...made, plan: q }; } return null;
+    const big = grander(p); for (const q of [big, { ...big, size: 'grand' }, { ...big, size: 'large' }, big.shape === 'skyscraper' ? null : { ...big, size: 'medium' }]) { if (!q) continue; const made = raise(q, by, null, false, { at: Date.now(), ms }); if (made) return { ...made, plan: q }; } return null;
+  }
+
+  // Skyscrapers: glass from the second floor to the sky, in four forms. Every storey is a piece of its own, so the site can build it storey by storey
+  const nameHash = (t) => { let h = 7; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; }; let skyGlass = null, pile = null;
+  const plainName = (p) => p.name.replace(/ [IVX]+$/, ''), skyForm = (p) => nameHash(plainName(p)) % 4, // the same shape again after every reload, also when the name had to get a number
+     tierOf = (form, t, i, floors) => form === 0 ? (t < .46 ? 1 : t < .76 ? .8 : .58) : form === 1 ? 1 - .40 * Math.pow(t, 1.5) : form === 2 ? .75 : (i === Math.round(floors / 3) || i === Math.round(floors * 2 / 3)) ? .78 : 1;
+  function skyStorey(p, i, floors, w) { const form = skyForm(p), t = i / floors, k = tierOf(form, t, i, floors); return { form, hx: w * k, hz: w * k * (form === 3 ? .74 : 1), turn: form === 2 ? t * 1.5 : 0 }; }
+  function skyscraper(g, p, add, { w, floors, GROUND, UP, trim, bulb }) {
+    if (!skyGlass) { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'); c.fillStyle = '#54697c'; c.fillRect(0, 0, 32, 32); c.fillStyle = '#b9d6ea'; c.fillRect(2, 2, 12, 12); c.fillRect(18, 2, 12, 12); c.fillRect(2, 18, 12, 12); const map = new THREE.CanvasTexture(cv); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(3, 6);
+      skyGlass = [0x2b4a66, 0x1d5a63, 0x5d4a38, 0x4a5c70, 0x24504a].map((color) => new THREE.MeshStandardMaterial({ color, map, roughness: .18, metalness: .7 })); pile = new THREE.BufferGeometry().copy(unit.box); }
+    const glass = skyGlass[(nameHash(plainName(p)) >>> 4) % 5], steel = new THREE.MeshStandardMaterial({ color: 0xaab4bd, roughness: .35, metalness: .6 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a444e, roughness: .6, metalness: .3 }), red = new THREE.MeshBasicMaterial({ color: 0xef4444 }), leaf = new THREE.MeshStandardMaterial({ color: 0x58803a, roughness: .9 }), { box, cyl, ball } = unit;
+    let top = .14 + GROUND, last = null; add(box, trim, w * 2 + .3, .16, w * 2 + .3, 0, top + .02, 0); add(box, steel, 2.2, .07, 1.0, 0, 1.52, w + .42); for (const x of [-1, 1]) add(cyl, steel, .03, 1.4, .03, x * .98, .84, w + .8); // the canopy over the door
+    for (let i = 1; i < floors; i++) {
+      const s = skyStorey(p, i, floors, w), { form, hx, hz, turn } = s; add(pile, glass, hx * 2, UP, hz * 2, 0, top + UP / 2, 0, turn);
+      if (form === 2 || form === 1) add(pile, steel, hx * 2 + .12, .07, hz * 2 + .12, 0, top + UP - .03, 0, turn); // the edge of every floor
+      else { for (const a of [-1, 1]) for (const b of [-1, 1]) add(pile, trim, .18, UP, .18, a * hx, top + UP / 2, b * hz); if (form === 3) for (const a of [-.5, 0, .5]) for (const b of [-1, 1]) add(pile, steel, .07, UP, .16, a * hx, top + UP / 2, b * (hz + .04)); if (i % 5 === 0) add(pile, dark, hx * 2 + .1, .14, hz * 2 + .1, 0, top + UP - .06, 0); }
+      if (last && form !== 1 && form !== 2 && last.hx > hx + .2) { // a terrace with a garden where the tower steps back
+        add(pile, steel, last.hx * 2 + .1, .10, last.hz * 2 + .1, 0, top + .01, 0); const r = (last.hx + hx) / 2, q = (last.hz + hz) / 2; for (const a of [-1, 1]) { add(box, leaf, .22, .18, last.hz * 1.5, a * r, top + .14, 0); add(box, leaf, last.hx * 1.5, .18, .22, 0, top + .14, a * q); realTree(g, a * r, top + .1, q, .26); realTree(g, a * r, top + .1, -q, .26); }
+      }
+      top += UP; last = s;
+    }
+    const { form, hx, hz, turn } = last; add(pile, steel, hx * 2 + .16, .16, hz * 2 + .16, 0, top + .04, 0, turn);
+    if (form < 2) { // a lit crown and a mast
+      let y = top + .1; for (const k of [.74, .5, .3]) { add(pile, glass, hx * 2 * k, .95, hz * 2 * k, 0, y + .47, 0); add(pile, steel, hx * 2 * k + .1, .08, hz * 2 * k + .1, 0, y + .95, 0); for (const a of [-1, 1]) { add(box, bulb, hx * 2 * k, .05, .04, 0, y + .06, a * (hz * k + .03)); } y += .98; }
+      add(cyl, steel, .09, 2.6, .09, 0, y + 1.3, 0); add(cyl, steel, .035, 2.4, .035, 0, y + 3.7, 0); add(ball, red, .11, .11, .11, 0, y + 2.6, 0); add(ball, red, .09, .09, .09, 0, y + 4.95, 0); top = y;
+    } else { // a helipad between the machines of the building
+      for (const a of [-1, 1]) for (const [sx, sz, x, z] of [[hx * 2, .08, 0, a * (hz - .04)], [.08, hz * 2, a * (hx - .04), 0]]) { const c = Math.cos(turn), q = Math.sin(turn); add(pile, steel, sx, .42, sz, x * c + z * q, top + .32, z * c - x * q, turn); }
+      const r = Math.min(hx, hz) * .56; add(cyl, dark, r, .10, r, 0, top + .17, 0); add(cyl, trim, r * .86, .11, r * .86, 0, top + .172, 0); add(cyl, dark, r * .78, .12, r * .78, 0, top + .174, 0); for (const a of [-1, 1]) add(box, steel, .07, .02, r * .7, a * r * .24, top + .24, 0); add(box, steel, r * .48, .02, .07, 0, top + .24, 0);
+      for (const a of [-1, 1]) add(ball, red, .09, .09, .09, a * hx * .62 * Math.cos(turn), top + .62, -a * hx * .62 * Math.sin(turn));
+    }
+    return top;
   }
 
   function shapeOf(p, by) {
@@ -198,7 +230,7 @@
     const add = (geo, mat, sx, sy, sz, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m; };
     const { box, cyl, dome, ball, cone } = unit;
     add(box, stone, W + 0.5, 0.14, W + 0.5, 0, 0.07, 0);
-    const floors = p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(big ? 11 : 6, p.floors)) : Math.min(big ? 9 : 3, p.floors);
+    const sky = p.shape === 'skyscraper', floors = sky ? Math.max(18, p.floors) : p.shape === 'tower' ? Math.max(3, p.floors) : p.shape === 'pavilion' || p.shape === 'glasshouse' ? 1 : p.shape === 'stepped' ? Math.max(2, Math.min(big ? 11 : 6, p.floors)) : Math.min(big ? 9 : 3, p.floors);
     let top = 0.14, rw = W, front = w, round = p.shape === 'round';
     const windows = (y, ww, i) => add(skin, i % 3 === 1 ? lit : glass, ww + 0.05, 0.42, ww * 0.8, 0, y, 0) && add(skin, i % 3 === 1 ? lit : glass, ww * 0.8, 0.42, ww + 0.05, 0, y, 0);
     const solid = new THREE.MeshStandardMaterial({ color: COLORS[p.color], roughness: 0.42, emissive: COLORS[p.color], emissiveIntensity: 0.22 }), pane = new THREE.MeshStandardMaterial({ color: 0xcdeaf5, roughness: 0.08, transparent: true, opacity: 0.26 });
@@ -218,7 +250,7 @@
       for (const x of [-1, 0, 1]) for (const z of [-1, 1]) { if (x || z < 0) add(box, trim, 0.08, 1.75, 0.08, x * w * 0.97, 1.0, z * w * 0.97); add(box, trim, 0.08, 1.75, 0.08, z * w * 0.97, 1.0, x * w * 0.97); }
       top = 1.84; for (const k of [-1, 0, 1]) { add(box, trim, W + 0.1, 0.08, 0.08, 0, top, k * w * 0.97); add(box, trim, 0.08, 0.08, W + 0.1, k * w * 0.97, top, 0); } add(box, pane, W, 0.03, W, 0, top + 0.02, 0); top += 0.05;
     } else {
-      for (let i = 0; i < floors; i++) {
+      for (let i = 0; i < (sky ? 1 : floors); i++) {
         const F = i ? UP : GROUND;
         if (p.shape === 'stepped') rw = W * (big ? 1 - Math.floor(i / 2) * 0.11 : 1 - i * 0.13);
         if (!i) { // ground floor: hollow, with windows seen from both sides
@@ -242,6 +274,7 @@
         }
         top += F;
       }
+      if (sky) top = skyscraper(g, p, add, { w, floors, GROUND, UP, trim, bulb });
       if (p.shape === 'hall') { for (let x = -1; x <= 1; x += 0.5) if (x) add(cyl, stone, big ? 0.15 : 0.1, GROUND, big ? 0.15 : 0.1, x * w * 0.9, 0.14 + GROUND / 2, w + 0.2); add(box, trim, W + 0.1, big ? 0.3 : 0.16, 0.55, 0, GROUND + 0.2, w + 0.12); }
     }
     // door and sign face south, like the rest of the city
@@ -249,9 +282,10 @@
     const airy = p.shape === 'pavilion' || p.shape === 'glasshouse', hall = round ? w * 0.72 : p.shape === 'pavilion' ? w * 0.8 : w - 0.1, kind = VyomaRooms.kindOf(p);
     const inside = VyomaRooms.layout([kind, kind, 'lobby', 'hall'], { hx: hall, hz: hall, H: GROUND - 0.08, main: COLORS[p.accent], soft: COLORS[p.color], by, open: airy, lift: !airy && floors > 1 && !round ? 'front' : '' });
     inside.position.y = 0.2; g.add(inside);
-    if (!airy && floors > 1) g.userData.floors = Array.from({ length: floors - 1 }, (_, i) => ({ y: 0.14 + GROUND + i * UP + 0.12, h: UP - 0.2, half: (round ? w * 0.66 : w * (p.shape === 'stepped' ? (big ? 1 - Math.floor((i + 1) / 2) * 0.11 : 1 - (i + 1) * 0.13) : 1)) - 0.09 }));
+    if (!airy && floors > 1) g.userData.floors = Array.from({ length: floors - 1 }, (_, i) => ({ y: 0.14 + GROUND + i * UP + 0.12, h: UP - 0.2, half: (sky ? (({ hz }) => hz)(skyStorey(p, i + 1, floors, w)) - .06 : round ? w * 0.66 : w * (p.shape === 'stepped' ? (big ? 1 - Math.floor((i + 1) / 2) * 0.11 : 1 - (i + 1) * 0.13) : 1)) - 0.09 }));
     g.userData.plan = [kind, 'office', 'home', kind, 'books'];
-    if (floors > 1 && p.shape !== 'pavilion' && ['flat', 'garden', 'solar'].includes(p.roof)) g.userData.roofY = top + (p.roof === 'garden' ? 0.2 : 0.08);
+    if (sky) { if (skyForm(p) > 1) g.userData.roofY = top + .24; }
+    else if (floors > 1 && p.shape !== 'pavilion' && ['flat', 'garden', 'solar'].includes(p.roof)) g.userData.roofY = top + (p.roof === 'garden' ? 0.2 : 0.08);
     g.userData.room = W;
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 56;
     const c = cv.getContext('2d'); c.fillStyle = '#0f172a'; c.fillRect(0, 0, 256, 56); c.strokeStyle = '#facc15'; c.lineWidth = 3; c.strokeRect(2, 2, 252, 52);
@@ -259,16 +293,16 @@
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 0.38), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) }));
     sign.position.set(0, p.shape === 'pavilion' ? 2.04 : p.shape === 'hall' ? GROUND + 0.22 : GROUND + 0.1, p.shape === 'pavilion' ? w + 0.14 : p.shape === 'hall' ? w + 0.42 : w + 0.14); g.add(sign);
     // roof
-    const r = p.roof;
+    const r = sky ? '' : p.roof;
     if (r === 'gable') { const R = Math.max(1.02, rw * 0.78), m = new THREE.Mesh(new THREE.ConeGeometry(R, big ? 1.9 : 0.95, 4), trim); m.rotation.y = Math.PI / 4; m.position.y = top + (big ? 0.95 : 0.48); g.add(m); top += big ? 1.8 : 0.9; }
     else if (r === 'dome') { add(dome, trim, rw * 0.42, rw * 0.36, rw * 0.42, 0, top, 0); add(ball, bulb, 0.09, 0.09, 0.09, 0, top + rw * 0.36 + 0.06, 0); }
     else if (r === 'spire') { add(box, trim, rw * 0.45, 0.4, rw * 0.45, 0, top + 0.2, 0); add(cone, trim, 0.26, 1.7, 0.26, 0, top + 1.2, 0); add(ball, bulb, 0.08, 0.08, 0.08, 0, top + 2.1, 0); }
     else if (r === 'garden') { add(box, leaf, rw * 0.86, 0.16, rw * 0.86, 0, top + 0.08, 0); for (const [x, z, s] of [[-.25, -.2, .3], [.28, .1, .36], [-.1, .28, .24], [.1, -.3, .26]]) realTree(g, x * rw, top + 0.14, z * rw, s * 1.15); }
-    else if (r === 'solar') solar(top); else add(box, dark, rw * 0.3, 0.3, rw * 0.3, rw * 0.2, top + 0.15, -rw * 0.2);
+    else if (r === 'solar') solar(top); else if (r) add(box, dark, rw * 0.3, 0.3, rw * 0.3, rw * 0.2, top + 0.15, -rw * 0.2);
     function solar(y) { for (const x of [-.24, .24]) { const m = add(box, std(0x1d4ed8, 0.2, 0.6), rw * 0.38, 0.05, rw * 0.7, x * rw, y + 0.22, 0); m.rotation.x = 0.22; add(box, dark, 0.06, 0.22, 0.06, x * rw, y + 0.11, 0); } }
     // extras stand on the plot's own edge
     const e = w + 0.12;
-    for (const f of p.features) {
+    for (const f of p.features) { if (sky && /solar|flag|telescope|chimney/.test(f)) continue;
       if (f === 'trees') for (const x of [-1, 1]) realTree(g, x * e, 0.12, e, 0.42);
       else if (f === 'lamps') for (const x of [-1, 1]) { add(cyl, dark, 0.03, 1.2, 0.03, x * 0.62, 0.7, e + 0.08); add(ball, bulb, 0.09, 0.09, 0.09, x * 0.62, 1.34, e + 0.08); }
       else if (f === 'benches') for (const x of [-1, 1]) add(box, std(0x92400e, 0.8), 0.5, 0.14, 0.2, x * w * 0.72, 0.25, e);
@@ -302,7 +336,8 @@
     const h = halfOf(p), at = spot || findPlot(p.district, h);
     if (!at) return null;
     p = { ...p, name: window.claimName(p.name) };
-    const [x, z] = at, g = shapeOf(p, builder);
+    const [x, z] = at, T = window._vyTrees || (window._vyTrees = []), before = T.length, g = shapeOf(p, builder), left = work && isBig(p) ? work.at + work.ms - Date.now() : 0;
+    if (left > 0) { const late = T.slice(before).filter(a => a.position.y > 1.2); if (late.length) { T.splice(before, T.length, ...T.slice(before).filter(a => !late.includes(a))); setTimeout(() => T.push(...late), left); } } // a roof garden is planted when its roof is there
     g.position.set(x, Math.max(0.05, localHeight(x, z)), z); g.name = 'citizenBuilding';
     if (p.features.includes('fountain') && window.VyomaSea.spring) window.VyomaSea.spring(g, -(h - 0.3) * 0.75, 0.36, h - 0.3 + 0.12, 0.42); // its little fountain runs
     localLifeGroup.add(g); known.add(g); settlements.push(g); designed++;
@@ -358,6 +393,20 @@
     restBuilt++; appendAgentChat(`🏗️ ${who.personName} is building ${titled(p)}, ${made.plan.floors} floors high.`);
     if (today) { store.builds.push({ ...made.plan, x: made.x, z: made.z, by: who.personName, at: Date.now() }); store.builds = store.builds.slice(-KEEP); remember(who.personName, `I built ${name}, a ${what}`); dailyDone(who, [name]); } else designed--; // extra ones last until the page is closed and use none of the allowance
     return { x: made.x, z: made.z, label: name, builder: who.personName };
+  }
+  // The Creator asked for more skyscrapers. A first group is begun together, then one more on every working day, next to the building of the day
+  const SKY = [['Vyoma One', 'office tower', 32], ['Shankha Tower', 'hotel', 31], ['Lotus Tower', 'residence', 28], ['Monsoon Heights', 'hotel', 26], ['Sky Garden Tower', 'residence', 30], ['Creator Tower', 'office tower', 34], ['Ribbon Tower', 'research centre', 25], ['Sunrise Exchange', 'bank', 27], ['River Pearl', 'residence', 24], ['Cloud Library', 'library', 23], ['Healing Tower', 'hospital', 25], ['Jasmine Heights', 'residence', 31], ['Horizon Tower', 'office tower', 33], ['Star Academy', 'university', 24]];
+  const MAKERS = ['Santosh', 'Harika', 'Darshu', 'Satish', 'Keerthi', 'Punith', 'Swaroop', 'Hajith'], FIRST = 4;
+  function skyline() {
+    const G = window.VyomaGraphics && window.VyomaGraphics.state; if (!store.sky) store.sky = { n: 0, last: 0 }; const k = store.sky, now = dayNumber();
+    if (k.n >= SKY.length || k.last >= now || window.VyomaHoliday() || designed >= CAP || !(G && (G.ready || G.failed)) || (k.n && hour() < 6)) return;
+    const names = [], many = k.n ? 1 : FIRST; for (let c = 0; c < many && k.n < SKY.length; c++) {
+      const [name, what, floors] = SKY[k.n], who = byName(MAKERS[k.n % MAKERS.length]) || hand(people().find(p => p.ageGroup === 'adult' && !guest(p))); if (!who) return;
+      const p = checkedPlan({ name, what, shape: 'skyscraper', roof: 'flat', size: 'large', floors, color: ['cream', 'white', 'sand', 'slate'][k.n % 4], accent: ['slate', 'gold', 'teal', 'white'][(k.n >> 1) % 4], features: ['trees', 'lamps', 'flowers'], district: 'center', why: 'our Creator asked for more skyscrapers' }), at = Date.now() - c * DAYWORK * .22; // the first ones were begun one after the other
+      let made = null; for (const size of ['landmark', 'grand', 'large']) if ((made = raise({ ...p, size }, who.personName, null, false, { at, ms: DAYWORK }))) { p.size = size; break; } k.n++; if (!made) continue;
+      store.builds.push({ ...p, x: made.x, z: made.z, by: who.personName, at }); remember(who.personName, `Our Creator asked for more skyscrapers, so I began ${name}, ${floors} floors high`); names.push(`${name} (${floors} floors, ${who.personName})`);
+    }
+    k.last = now; store.builds = store.builds.slice(-KEEP); save(); if (names.length) appendAgentChat(`🏙️ The Creator asked for more skyscrapers, and the citizens have begun: ${names.join(', ')}.`);
   }
   const NATURE = ['forest', 'lake', 'gardens', 'wildlife', 'solar'];
   const townName = (v) => plain(v, 22).replace(/[^\p{L}\p{N} '&-]/gu, '');
@@ -840,9 +889,9 @@
     wantsHarm: (s) => HARM.test(s),
     // the older scripted life only runs when there is no AI
     scripted: () => status === 'off',
-    buildBig, hand, plots: (h) => { survey(false); let n = 0; for (let x = -106; x <= 106; x += 1.5) for (let z = -112; z <= 100; z += 1.5) if (isFree(x, z, h)) n++; return n; }, get status() { return status; }, get designed() { return designed; },
+    buildBig, skyline, hand, get sky() { return store.sky; }, plots: (h) => { survey(false); let n = 0; for (let x = -106; x <= 106; x += 1.5) for (let z = -112; z <= 100; z += 1.5) if (isFree(x, z, h)) n++; return n; }, get status() { return status; }, get designed() { return designed; },
     start() {
-      survey(true); restore(); raiseHomes();
+      survey(true); restore(); raiseHomes(); setInterval(skyline, 4000);
       ['pointerdown', 'keydown'].forEach(e => window.addEventListener(e, () => { lastTouch = performance.now(); }, { passive: true }));
       ['visibilitychange', 'pointerdown', 'keydown'].forEach(e => document.addEventListener(e, wake, { passive: true }));
       findServer();

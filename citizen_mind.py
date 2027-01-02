@@ -187,7 +187,7 @@ LIVES = {
 
 
 PLACES = ("cafe", "clinic", "salon", "temple", "tower", "park", "plaza", "construction", "farm", "mall", "casino", "theatre")
-SHAPES = ("house", "tower", "hall", "round", "glasshouse", "pavilion", "stepped")
+SHAPES = ("house", "tower", "hall", "round", "glasshouse", "pavilion", "stepped", "skyscraper")
 ROOFS = ("flat", "gable", "dome", "garden", "spire", "solar")
 COLORS = ("white", "cream", "sand", "brick", "terracotta", "rose", "green", "teal", "blue", "indigo", "slate", "gold")
 FEATURES = ("trees", "lamps", "benches", "flowers", "fountain", "solar", "flag", "playground", "telescope", "chimney")
@@ -323,7 +323,7 @@ def check_build(raw: dict) -> dict | None:
         "color": pick(raw.get("color"), COLORS, "cream"),
         "accent": pick(raw.get("accent"), COLORS, "slate"),
         "district": pick(raw.get("district"), DISTRICTS, "center"),
-        "floors": max(1, min(16, floors)),
+        "floors": max(1, min(34 if raw.get("shape") == "skyscraper" else 16, floors)),
         "features": list(dict.fromkeys(f for f in features[:10] if isinstance(f, str) and f in FEATURES))[:3],
     }
 
@@ -523,9 +523,9 @@ ACTIONS = (
 )
 BUILD = (
     '{"do":"build","what":"any kind of building you like, 1-3 words","name":"its name, max 4 words","why":"short reason",'
-    f'"shape":"{"|".join(SHAPES)}","roof":"{"|".join(ROOFS)}","size":"{"|".join(SIZES)}","floors":3-16,'
+    f'"shape":"{"|".join(SHAPES)}","roof":"{"|".join(ROOFS)}","size":"{"|".join(SIZES)}","floors":3-16, a skyscraper 20-34,'
     f'"color":"{"|".join(COLORS)}","accent":same colours,"features":up to 3 of [{", ".join(FEATURES)}],"district":"{"|".join(DISTRICTS)}"}}\n'
-    "Build big: towers, halls, hospitals, schools, markets and other landmarks of many floors that serve the whole city, never huts, kiosks or stalls. "
+    "Build big: towers, halls, hospitals, schools, markets and other landmarks of many floors that serve the whole city, never huts, kiosks or stalls. The Creator has asked for more skyscrapers, so most new buildings should have the shape skyscraper. "
     "Buildings go on free ground only and nothing existing is ever removed. Never say you are building something unless you include the build action.\n"
 )
 FOUND = (

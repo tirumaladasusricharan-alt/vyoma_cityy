@@ -132,6 +132,8 @@ class TestValidation(unittest.TestCase):
         self.assertNotIn("x", a)
         self.assertNotIn("code", a)
         self.assertEqual(run('{"lines":[{"who":"Nikki","text":"ok"}],"actions":[{"do":"build","what":"hut","floors":Infinity}]}')["actions"][0]["floors"], 1)
+        sky = run('{"lines":[{"who":"Nikki","text":"ok"}],"actions":[{"do":"build","what":"office tower","shape":"skyscraper","floors":99}]}')["actions"][0]
+        self.assertEqual((sky["shape"], sky["floors"]), ("skyscraper", 34))
 
     def test_only_one_of_each_action_and_only_when_allowed(self):
         two = thought(actions=[LIBRARY, LIBRARY])
