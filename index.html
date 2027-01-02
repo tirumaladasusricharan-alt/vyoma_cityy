@@ -16,20 +16,22 @@
   <script src="animals.js?v=6"></script>
   <script src="facades.js?v=4"></script>
   <script src="statue.js?v=2"></script>
-  <script src="wild.js?v=7"></script>
+  <script src="deep.js?v=1"></script>
+  <script src="evolve.js?v=1"></script>
+  <script src="wild.js?v=11"></script>
   <script src="journeys.js?v=13"></script>
   <script src="work.js?v=3"></script>
   <script src="sea.js?v=2"></script>
-  <script src="under.js?v=2"></script>
+  <script src="under.js?v=3"></script>
   <script src="wall.js?v=10"></script>
   <script src="temple.js?v=2"></script>
   <script src="homes.js?v=7"></script>
   <script src="farm.js?v=5"></script>
   <script src="growth.js?v=6"></script>
-  <script src="flora.js?v=2"></script>
-  <script>document.write('<script src="beasts' + (window.VYOMA_PHONE ? '_lite' : '') + '.js?v=4"><\/script>')</script>
-  <script src="people.js?v=12"></script>
-  <script src="graphics.js?v=33"></script>
+  <script src="flora.js?v=4"></script>
+  <script>document.write('<script src="beasts' + (window.VYOMA_PHONE ? '_lite' : '') + '.js?v=6"><\/script>')</script>
+  <script src="people.js?v=13"></script>
+  <script src="graphics.js?v=35"></script>
   <script src="rooms.js?v=8"></script>
   <script src="brain.js?v=5"></script>
   <script src="heart.js?v=2"></script>
@@ -42,7 +44,7 @@
   <script src="api.js?v=2"></script>
   <script src="indraprastha.js?v=7"></script>
   <script src="nagara.js?v=4"></script>
-  <script src="mayuri.js?v=11"></script>
+  <script src="mayuri.js?v=14"></script>
   <script src="mind.js?v=42"></script>
   <style>
     :root {
@@ -314,6 +316,11 @@
         <button onclick="VyomaUnder.go('dive','lagoon')">🌺 Lagoon</button>
       </div>
       <div class="btn-row" style="margin-bottom:4px;">
+        <button onclick="VyomaUnder.go('dive','open')">🐋 Open ocean</button>
+        <button onclick="VyomaUnder.go('dive','midnight')">🌑 Midnight zone</button>
+        <button onclick="VyomaUnder.go('dive','ancient')">🦕 Ancient sea</button>
+      </div>
+      <div class="btn-row" style="margin-bottom:4px;">
         <button onclick="VyomaUnder.go('dive','blue')">💠 Blue lagoon</button>
         <button onclick="VyomaUnder.go('dive','oasis')">🌴 Oasis</button>
         <button onclick="VyomaUnder.go('dive','ice')">❄️ Snow lake</button>
@@ -448,6 +455,16 @@
         <div class="stat-box"><div class="stat-label">H₂ / CH₄ / NH₃</div><div class="stat-val" id="statChem" style="font-size:0.75rem;color:var(--accent)">0 / 0 / 0%</div></div>
         <div class="stat-box"><div class="stat-label">CO₂ / O₂ / pH</div><div class="stat-val" id="statAtm" style="font-size:0.75rem;color:var(--gold)">0.04% / 21% / 7.4</div></div>
       </div>
+    </div>
+
+    <!-- 4b. Every animal of Mayuri -->
+    <div class="section">
+      <details id="trackDetails" open>
+        <summary class="section-title" style="cursor:pointer;">🐾 Animal Tracker <span id="trackCount" style="float:right;text-transform:none;letter-spacing:0;font-weight:600;"></span></summary>
+        <input id="trackFind" type="search" placeholder="Find an animal: zebra, lion, whale…" aria-label="Find an animal">
+        <div id="trackTabs" role="group" aria-label="Kinds of animals"></div>
+        <div id="trackList"></div>
+      </details>
     </div>
 
     <!-- 5. Live Citizen Roster -->
@@ -2423,7 +2440,7 @@
           o.y = baseY + (o.inVehicle ? 0.10 : 0) + bounce - hip;
           const chair = o.busy && typeof o.busy.seat === 'number' && o.worldMesh.userData.hip;
           if (o.busy && typeof o.busy.floor === 'number') o.y = chair ? o.busy.seat - o.worldMesh.userData.hip * o.worldMesh.scale.x : o.busy.floor;
-          o.worldMesh.userData.job = o.busy ? o.busy.do : null; o.worldMesh.userData.chair = !!chair;
+          const ridesAs = o.sitting && !o.busy && o.seatAs || null; o.worldMesh.userData.job = o.busy ? o.busy.do : ridesAs; o.worldMesh.userData.chair = !!(chair || ridesAs);
           if (o.trip && o.inVehicle) giveVehicle(o, i);
           if (o.inVehicle && o.vehicleMesh && o.worldMesh.userData.hip) { const k = o.vehicleMesh.userData.kind || 'car'; o.worldMesh.userData.job = { bike: 'ride', cycle: 'pedal' }[k] || 'drive'; o.worldMesh.userData.chair = true; o.y = baseY + { bike: .51, cycle: .59 }[k] - o.worldMesh.userData.hip * o.worldMesh.scale.x || o.y; if (k === 'car') o.y = baseY + .36 - o.worldMesh.userData.hip * o.worldMesh.scale.x; }
           if (o.vehicleMesh) {
@@ -2786,9 +2803,10 @@
               a.mesh.position.set(a.x, a.swimY + Math.sin(year * 0.14 + a.phase) * 0.02, a.z);
               a.mesh.rotation.y = -a.orbitAngle;
             } else {
+              if (a.mother) window.VyomaWild.tag(a);
               const nx = a.x + a.vx, nz = a.z + a.vz;
               const hNext = groundY(nx, nz);
-              if (Math.abs(nx) > 537 || Math.abs(nz) > 537 || hNext > -0.42) {
+              if (Math.abs(nx) > 537 || Math.abs(nz) > 537 || hNext > -0.42 || a.kind === 'Whale' && nx > -425) {
                 a.vx *= -1; a.vz *= -1;
               } else {
                 a.x = nx; a.z = nz;
@@ -2804,6 +2822,7 @@
           const ox = a.x, oz = a.z, land = !a.isBird && !a.isButterfly;
           if (land && a.x < -250 && (a.zone === 'wild' || a.zone === 'mountain') && window.VyomaBeachDay()) { if (dist > 60) a.x = -236; else { a.x += 0.05; a.vx = 0.03; a.vz = 0; window.VyomaWild.pose(a, ox, oz, 0); continue; } }
           if (land && window.VyomaWild.step(a, aIdx)) { window.VyomaWild.pose(a, ox, oz, 0); continue; } // hunting, fleeing, grazing or resting
+          if (a.mother) window.VyomaWild.tag(a);
           const nx = a.x + a.vx, nz = a.z + a.vz;
           const distCity = Math.hypot(nx, nz + 6);
           if (a.zone === 'wild' || a.zone === 'mountain') {
@@ -2824,16 +2843,16 @@
                 const o = cityAnimals[oi];
                 if (o.isFish || o.isBird || o.isButterfly) continue;
                 const dx = a.x - o.x, dz = a.z - o.z, d2 = dx * dx + dz * dz;
-                if (d2 > 0.001 && d2 < 2.25) {
-                  const inv = 1 / Math.sqrt(d2), push = (1.5 - Math.sqrt(d2)) * 0.18;
+                const gap = (window.VyomaWild.between(a) + window.VyomaWild.between(o)) / 2; if (d2 > 0.001 && d2 < gap * gap) {
+                  const inv = 1 / Math.sqrt(d2), push = Math.min(0.05, (gap - Math.sqrt(d2)) * 0.18);
                   a.x += dx * inv * push; a.z += dz * inv * push;
                 }
               }
             }
-            const minBound = a.isPredator ? 208.0 : window.VyomaWall.WILD; // beyond the river around the city wall
+            const minBound = a.isPredator && a.zone !== 'mountain' ? 228.0 : window.VyomaWall.WILD; // beyond the river around the city wall
             const gNext = groundY(nx, nz);
-            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.25);
-            if (Math.abs(nx) > 480 || Math.abs(nz) > 480 || (!a.isBird && nx < -250 && window.VyomaBeachDay()) || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > 1.15))) {
+            const tooHighForPlains = (a.zone === 'wild' && !a.isBird && gNext >= 2.25) || window.VyomaWild.strays(a, nx, nz);
+            if (Math.abs(nx) > 480 || Math.abs(nz) > 480 || (!a.isBird && nx < -250 && window.VyomaBeachDay()) || distCity < minBound || tooHighForPlains || (!a.isBird && (gNext < 0.04 || Math.abs(groundY(nx + 1.5, nz) - gNext) > (a.zone === 'mountain' ? 3 : 1.15)))) {
               if (distCity < minBound && window.VyomaWall.escort(a)) { /* shown out through a gate */ } else if (distCity < minBound) {
                 const outAng = Math.atan2(a.z + 6, a.x);
                 a.vx = Math.cos(outAng) * 0.03; a.vz = Math.sin(outAng) * 0.03;
@@ -3585,6 +3604,8 @@
       { kind: 'Lion', zone: 'wild', col: 0xd97706, accent: 0x78350f, w: 1.44, h: 0.90, d: 0.52 },
       { kind: 'Cheetah', zone: 'wild', col: 0xfacc15, accent: 0x1e293b, w: 1.24, h: 0.76, d: 0.40 },
       { kind: 'Elephant', zone: 'wild', hasLongEars: true, col: 0x94a3b8, accent: 0x64748b, w: 2.35, h: 1.95, d: 1.25 },
+      { kind: 'Asian Elephant', zone: 'wild', hasLongEars: true, col: 0x857a72, accent: 0x6b615b, w: 2.05, h: 1.68, d: 1.08 },
+      { kind: 'Zebra', zone: 'wild', col: 0xf1ede4, accent: 0x14110f, w: 1.26, h: 0.98, d: 0.46 },
       { kind: 'Rhinoceros', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 1.92, h: 1.30, d: 0.92 },
       { kind: 'Giraffe', zone: 'wild', col: 0xfacc15, accent: 0x92400e, w: 1.28, h: 2.45, d: 0.52 },
       // Mountain Range Species (Himalayan Slopes & Icy Peaks)
@@ -3611,135 +3632,18 @@
       { kind: 'Fish', zone: 'water', isFish: true, col: 0x22d3ee, accent: 0xa5f3fc, w: 0.42, h: 0.18, d: 0.14 },
       { kind: 'Dolphin', zone: 'water', isFish: true, col: 0x60a5fa, accent: 0xe0f2fe, w: 1.55, h: 0.46, d: 0.40 },
       { kind: 'Shark', zone: 'water', isFish: true, col: 0x475569, accent: 0xcbd5e1, w: 2.25, h: 0.64, d: 0.54 },
-      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 4.40, h: 1.25, d: 1.18 },
+      { kind: 'Whale', zone: 'water', isFish: true, col: 0x1e3a8a, accent: 0x93c5fd, w: 14.6, h: 1.9, d: 2.1 },
       { kind: 'SeaLion', zone: 'beach', col: 0x78350f, accent: 0xd6d3d1, w: 1.25, h: 0.42, d: 0.44 },
       { kind: 'Penguin', zone: 'beach', col: 0x0f172a, accent: 0xf8fafc, w: 0.34, h: 0.72, d: 0.32 },
       { kind: 'Turtle', zone: 'water', isFish: true, col: 0x15803d, accent: 0x86efac, w: 0.72, h: 0.26, d: 0.54 },
       { kind: 'Koi', zone: 'fountain', isFish: true, col: 0xf97316, accent: 0xfef08a, w: 0.24, h: 0.10, d: 0.09 }
     ];
-    function _getAnimalCoatMat(def) {
-      if (!window._coatMatCache) window._coatMatCache = {};
-      const key = `${def.kind}_${def.col}_${def.accent || 0}`;
-      if (window._coatMatCache[key]) return window._coatMatCache[key];
-      const baseHex = '#' + new THREE.Color(def.col).getHexString();
-      const accHex = '#' + new THREE.Color(def.accent || 0x1e293b).getHexString();
-      const darkHex = '#' + new THREE.Color(def.col).multiplyScalar(0.82).getHexString();
-      const lightHex = '#' + new THREE.Color(def.col).lerp(new THREE.Color(0xffffff), 0.18).getHexString();
-      const tex = _mkPixTex((cx) => {
-        const gr = cx.createLinearGradient(0, 0, 0, 64);
-        gr.addColorStop(0, lightHex); gr.addColorStop(0.5, baseHex); gr.addColorStop(1, darkHex);
-        cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
-        cx.fillStyle = accHex;
-        if (def.kind === 'Tiger' || def.kind === 'Zebra') {
-          for (let x = 2; x < 64; x += 9) cx.fillRect(x, 0, 3.5, 64);
-        } else if (def.kind === 'Fish' && def.col === 0xf97316) {
-          cx.fillStyle = '#ffffff'; cx.fillRect(16, 0, 10, 64); cx.fillRect(42, 0, 8, 64);
-          cx.fillStyle = '#0f172a'; cx.fillRect(14, 0, 2, 64); cx.fillRect(26, 0, 2, 64);
-        } else if (def.kind === 'Koi') {
-          cx.fillStyle = '#f8fafc'; cx.fillRect(0, 0, 64, 64);
-          cx.fillStyle = '#ef4444'; cx.beginPath(); cx.arc(20, 22, 14, 0, 6.28); cx.arc(46, 42, 12, 0, 6.28); cx.fill();
-        } else if (def.kind === 'Turtle') {
-          cx.fillStyle = '#14532d'; cx.fillRect(0, 0, 64, 64);
-          cx.fillStyle = '#22c55e';
-          for (let y = 8; y < 64; y += 20) for (let x = 8; x < 64; x += 20) { cx.beginPath(); cx.arc(x, y, 7, 0, 6.28); cx.fill(); }
-        } else if (/Cheetah|Snow Leopard|Giraffe|Cow/.test(def.kind)) {
-          const r = def.kind === 'Cow' ? 10 : (def.kind === 'Giraffe' ? 7 : 4.2);
-          for (let i = 0; i < 12; i++) {
-            cx.beginPath(); cx.arc((i * 19 + 7) % 56 + 4, (i * 29 + 5) % 56 + 4, r, 0, 6.28); cx.fill();
-          }
-        }
-      });
-      window._coatMatCache[key] = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.56, emissive: def.col, emissiveIntensity: 0.08 });
-      return window._coatMatCache[key];
-    }
+    if (window.VyomaEvolve) ANIMAL_DEFS.push(...window.VyomaEvolve.defs()); // the new species (evolve.js)
     function spawnAnimal(def, ax, az, extraOpts = {}) {
       const ag = new THREE.Group();
-      const coatMat = _getAnimalCoatMat(def);
-      if (!window._accMatCache) window._accMatCache = {};
-      const accCol = def.accent || def.col;
-      if (!window._accMatCache[accCol]) window._accMatCache[accCol] = new THREE.MeshStandardMaterial({ color: accCol, roughness: 0.58, emissive: accCol, emissiveIntensity: 0.06 });
-      const accMat = window._accMatCache[accCol];
-      const darkMat = window._sharedDarkMat || (window._sharedDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 }));
-      const whiteMat = window._sharedWhiteMat || (window._sharedWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
-      const beakMat = window._sharedBeakMat || (window._sharedBeakMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }));
-      const uSph = window._uSphGeo || (window._uSphGeo = new THREE.SphereGeometry(0.5, 10, 8));
-      const uCyl = window._uCylGeo || (window._uCylGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 8));
-      const uCone = window._uConeGeo || (window._uConeGeo = new THREE.ConeGeometry(0.5, 1, 8));
-      const uTaperCyl = window._uTaperCylGeo || (window._uTaperCylGeo = new THREE.CylinderGeometry(0.54, 0.32, 1, 8));
-      if (!window._bioTorsoGeo) {
-        window._bioTorsoGeo = new THREE.LatheGeometry([
-          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.22, -0.46),
-          new THREE.Vector2(0.36, -0.38), new THREE.Vector2(0.43, -0.15),
-          new THREE.Vector2(0.43, 0.08), new THREE.Vector2(0.44, 0.28),
-          new THREE.Vector2(0.38, 0.42), new THREE.Vector2(0.24, 0.47),
-          new THREE.Vector2(0.0, 0.50)
-        ], 14);
-        window._sleekTorsoGeo = new THREE.LatheGeometry([
-          new THREE.Vector2(0.0, -0.50), new THREE.Vector2(0.16, -0.45),
-          new THREE.Vector2(0.28, -0.34), new THREE.Vector2(0.26, -0.05),
-          new THREE.Vector2(0.33, 0.25), new THREE.Vector2(0.28, 0.42),
-          new THREE.Vector2(0.16, 0.47), new THREE.Vector2(0.0, 0.50)
-        ], 14);
-      }
-      let tail = null;
-
+      ag.userData.def = def; // graphics.js gives it its body
+      const tail = null;
       if (def.isFish) {
-        if (def.kind === 'Turtle') {
-          const shell = new THREE.Mesh(uSph, coatMat); shell.scale.set(def.d, def.h * 0.9, def.w * 0.85);
-          const head = new THREE.Mesh(uSph, accMat); head.scale.set(def.d * 0.34, def.h * 0.55, def.w * 0.30); head.position.set(0, 0.02, def.w * 0.46);
-          for (const [fx, fz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-            const flip = new THREE.Mesh(uSph, accMat); flip.scale.set(def.d * 0.36, 0.04, def.w * 0.22);
-            flip.position.set(fx * def.d * 0.50, -def.h * 0.2, fz * def.w * 0.24);
-            ag.add(flip);
-          }
-          tail = new THREE.Mesh(uCone, accMat); tail.scale.set(0.06, 0.14, 0.06); tail.rotation.x = -Math.PI / 2; tail.position.set(0, -0.02, -def.w * 0.45);
-          ag.add(shell, head, tail);
-        } else if (def.kind === 'Crocodile' || def.kind === 'Hippopotamus') {
-          const isCroc = def.kind === 'Crocodile';
-          const body = new THREE.Mesh(window._bioTorsoGeo, coatMat);
-          body.rotation.x = Math.PI / 2; body.scale.set(def.d * 0.92, def.w * 0.78, def.h * 0.95);
-          const head = new THREE.Mesh(uSph, coatMat); head.scale.set(def.d * 0.68, def.h * 0.76, def.w * 0.30); head.position.set(0, def.h * 0.14, def.w * 0.42);
-          const snout = new THREE.Mesh(uSph, isCroc ? coatMat : accMat);
-          snout.scale.set(def.d * (isCroc ? 0.42 : 0.68), def.h * (isCroc ? 0.36 : 0.56), def.w * (isCroc ? 0.42 : 0.28));
-          snout.position.set(0, def.h * 0.04, def.w * (isCroc ? 0.68 : 0.60));
-          for (const side of [-1, 1]) {
-            const sclera = new THREE.Mesh(uSph, whiteMat); sclera.scale.setScalar(def.d * 0.12);
-            sclera.position.set(side * def.d * 0.22, def.h * 0.44, def.w * 0.46);
-            const pupil = new THREE.Mesh(uSph, darkMat); pupil.scale.setScalar(def.d * 0.075);
-            pupil.position.set(side * def.d * 0.23, def.h * 0.45, def.w * 0.50);
-            const nostril = new THREE.Mesh(uSph, darkMat); nostril.scale.setScalar(def.d * 0.055);
-            nostril.position.set(side * def.d * 0.14, def.h * 0.22, def.w * (isCroc ? 0.84 : 0.72));
-            ag.add(sclera, pupil, nostril);
-            if (!isCroc) {
-              const ear = new THREE.Mesh(uSph, coatMat); ear.scale.set(def.d * 0.14, def.h * 0.22, def.d * 0.10);
-              ear.position.set(side * def.d * 0.28, def.h * 0.54, def.w * 0.34);
-              ag.add(ear);
-            }
-          }
-          for (const [lx, lz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
-            const leg = new THREE.Mesh(uTaperCyl, coatMat); leg.scale.set(def.d * 0.22, def.h * 0.52, def.d * 0.22);
-            leg.position.set(lx * def.d * 0.40, -def.h * 0.32, lz * def.w * 0.24);
-            ag.add(leg);
-          }
-          tail = new THREE.Mesh(uCone, coatMat); tail.rotation.x = -Math.PI / 2; tail.scale.set(def.d * 0.36, def.w * 0.46, def.h * 0.38);
-          tail.position.set(0, -def.h * 0.04, -def.w * 0.52);
-          ag.add(body, head, snout, tail);
-        } else {
-          // Smooth Hydrodynamic Fish / Whale / Dolphin / Shark
-          const body = new THREE.Mesh(uSph, coatMat); body.scale.set(def.d, def.h, def.w * 0.85);
-          const dorsal = new THREE.Mesh(uCone, accMat); dorsal.scale.set(Math.max(0.03, def.d * 0.25), def.h * 0.75, def.w * 0.28);
-          dorsal.position.set(0, def.h * 0.52, -def.w * 0.04); dorsal.rotation.x = -0.35;
-          for (const side of [-1, 1]) {
-            const pec = new THREE.Mesh(uCone, accMat); pec.scale.set(def.h * 0.22, def.d * 0.8, def.w * 0.18);
-            pec.rotation.z = side * (Math.PI / 2.2); pec.position.set(side * def.d * 0.46, -def.h * 0.12, def.w * 0.12);
-            ag.add(pec);
-          }
-          const isMarineMammal = (def.kind === 'Whale' || def.kind === 'Dolphin');
-          tail = new THREE.Mesh(uCone, accMat); tail.rotation.x = Math.PI / 2;
-          tail.scale.set(isMarineMammal ? def.d * 1.45 : def.h * 0.52, def.w * 0.38, isMarineMammal ? def.h * 0.22 : def.d * 0.25);
-          tail.position.set(0, 0, -def.w * 0.48);
-          ag.add(body, dorsal, tail);
-        }
         const initY = extraOpts.swimY ?? -0.55;
         ag.position.set(ax, initY, az);
         (def.zone === 'water' ? localWorldGroup : localLifeGroup).add(ag);
@@ -3757,10 +3661,6 @@
       }
 
       if (def.isButterfly) {
-        const bfMat = new THREE.MeshStandardMaterial({ color: def.col, roughness: 0.4, side: THREE.DoubleSide });
-        const wingL = new THREE.Mesh(new THREE.CircleGeometry(0.08, 8), bfMat); wingL.rotation.x = -Math.PI / 2; wingL.position.x = -0.06;
-        const wingR = new THREE.Mesh(new THREE.CircleGeometry(0.08, 8), bfMat); wingR.rotation.x = -Math.PI / 2; wingR.position.x = 0.06;
-        ag.add(wingL, wingR);
         ag.position.set(ax, Math.max(0.06, localHeight(ax, az)) + 0.9, az);
         localLifeGroup.add(ag);
         cityAnimals.push({
@@ -3772,31 +3672,6 @@
       }
 
       if (def.kind === 'Penguin' || def.kind === 'SeaLion') {
-        if (def.kind === 'Penguin') {
-          const body = new THREE.Mesh(uSph, coatMat); body.scale.set(0.32, 0.54, 0.28); body.position.y = 0.32;
-          const belly = new THREE.Mesh(uSph, accMat); belly.scale.set(0.24, 0.42, 0.16); belly.position.set(0, 0.30, 0.10);
-          const head = new THREE.Mesh(uSph, coatMat); head.scale.set(0.22, 0.22, 0.22); head.position.set(0, 0.64, 0.03);
-          const beakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 });
-          const beak = new THREE.Mesh(uCone, beakMat); beak.rotation.x = Math.PI / 2; beak.scale.set(0.08, 0.14, 0.08); beak.position.set(0, 0.62, 0.18);
-          [-1, 1].forEach(s => {
-            const flp = new THREE.Mesh(uCone, coatMat); flp.scale.set(0.07, 0.26, 0.11); flp.rotation.z = s * 0.45; flp.position.set(s * 0.19, 0.34, 0);
-            const ft = new THREE.Mesh(uSph, beakMat); ft.scale.set(0.09, 0.04, 0.14); ft.position.set(s * 0.08, 0.03, 0.06);
-            const eye = new THREE.Mesh(uSph, darkMat); eye.scale.setScalar(0.035); eye.position.set(s * 0.06, 0.67, 0.12);
-            ag.add(flp, ft, eye);
-          });
-          ag.add(body, belly, head, beak);
-        } else {
-          const body = new THREE.Mesh(uSph, coatMat); body.scale.set(0.46, 0.38, 1.05); body.position.set(0, 0.22, -0.05);
-          const neck = new THREE.Mesh(uCyl, coatMat); neck.scale.set(0.24, 0.42, 0.24); neck.rotation.x = 0.48; neck.position.set(0, 0.40, 0.38);
-          const head = new THREE.Mesh(uSph, coatMat); head.scale.set(0.26, 0.24, 0.30); head.position.set(0, 0.58, 0.52);
-          const snout = new THREE.Mesh(uSph, accMat); snout.scale.set(0.16, 0.12, 0.18); snout.position.set(0, 0.54, 0.66);
-          [-1, 1].forEach(s => {
-            const flp = new THREE.Mesh(uCone, coatMat); flp.scale.set(0.14, 0.34, 0.08); flp.rotation.z = s * 1.15; flp.position.set(s * 0.26, 0.12, 0.22);
-            const eye = new THREE.Mesh(uSph, darkMat); eye.scale.setScalar(0.04); eye.position.set(s * 0.07, 0.62, 0.63);
-            ag.add(flp, eye);
-          });
-          ag.add(body, neck, head, snout);
-        }
         ag.position.set(ax, Math.max(0.06, localHeight(ax, az)), az);
         localWorldGroup.add(ag);
         cityAnimals.push({
@@ -3807,187 +3682,6 @@
         return;
       }
 
-      const isGiraffe = def.kind === 'Giraffe';
-      const isOstrich = def.kind === 'Ostrich';
-      const isRhino = def.kind === 'Rhinoceros';
-      const isRabbit = def.kind === 'Rabbit';
-      const isGroundBird = (def.kind === 'Duck' || def.kind === 'Peacock' || isOstrich);
-      const isAnyBird = def.isBird || isGroundBird;
-      const torsoH = isGiraffe ? def.d * 1.15 : (isRhino ? def.h * 0.60 : (isOstrich ? def.d * 0.85 : def.h * 0.48));
-      const bodyY = def.isBird ? 0.06 : (isGiraffe ? def.h * 0.48 : (isRhino ? def.h * 0.50 : (isOstrich ? def.h * 0.54 : def.h * 0.55)));
-
-      const isSleek = /Lion|Tiger|Cheetah|Snow Leopard|Wolf|Fox|Deer|Mountain Goat|Dog|Cat|Zebra|Giraffe/.test(def.kind);
-      // Sleek Athletic Torso for Felines/Canines/Ungulates vs Heavy Torso for Bears/Rhinos/Elephants!
-      const body = new THREE.Mesh(isSleek ? window._sleekTorsoGeo : window._bioTorsoGeo, coatMat);
-      body.rotation.x = Math.PI / 2;
-      body.scale.set(def.d * (isRhino ? 1.04 : (isSleek ? 0.84 : 0.92)), def.w * (isRabbit ? 0.78 : 0.95), torsoH * (isRabbit ? 1.25 : (isSleek ? 0.94 : 1.15)));
-      body.position.y = bodyY;
-      ag.add(body);
-
-      if (def.kind === 'Sheep') {
-        const wool = new THREE.Mesh(uSph, whiteMat);
-        wool.scale.set(def.d * 1.12, torsoH * 1.15, def.w * 0.82); wool.position.y = bodyY + 0.01;
-        ag.add(wool);
-      } else if (isRhino) {
-        const hump = new THREE.Mesh(uSph, coatMat);
-        hump.scale.set(def.d * 0.88, torsoH * 0.82, def.w * 0.42); hump.position.set(0, bodyY + torsoH * 0.24, def.w * 0.20);
-        ag.add(hump);
-      }
-
-      const neckH = (isGiraffe || isOstrich) ? def.h * 0.54 : (isAnyBird ? def.h * 0.34 : (isRhino ? def.d * 0.42 : def.d * 0.58));
-      const neckMat = isOstrich ? (window._ostrichSkinMat || (window._ostrichSkinMat = new THREE.MeshStandardMaterial({ color: 0xf4b6a4, roughness: 0.65 }))) : coatMat;
-      const neck = new THREE.Mesh(uTaperCyl, neckMat);
-      neck.scale.set(def.d * (isRhino ? 0.68 : (isOstrich ? 0.22 : 0.36)), neckH, def.d * (isRhino ? 0.68 : (isOstrich ? 0.22 : 0.36)));
-      neck.rotation.x = (isGiraffe || isOstrich) ? 0.16 : (isRhino ? 0.85 : 0.52);
-      neck.position.set(0, bodyY + (isRhino ? neckH * 0.10 : neckH * 0.42), def.w * (isRhino ? 0.42 : 0.35));
-
-      const headScale = def.d * (isRhino ? 0.36 : (isOstrich ? 0.24 : 0.32));
-      const headY = bodyY + ((isGiraffe || isOstrich) ? neckH * 0.92 : (isAnyBird ? neckH * 0.85 : (isRhino ? def.d * 0.14 : def.d * 0.56)));
-      const headZ = def.w * ((isGiraffe || isOstrich) ? 0.44 : (isRabbit ? 0.40 : (isRhino ? 0.54 : 0.48)));
-      const head = new THREE.Mesh(uSph, neckMat);
-      head.scale.set(headScale * 1.8, headScale * 1.65, headScale * 2.15);
-      head.position.set(0, headY, headZ);
-
-      // Smooth Organic Muzzle + Natural Recessed Eyes
-      const snout = new THREE.Mesh(isAnyBird ? uCone : uSph, isAnyBird ? beakMat : coatMat);
-      if (isAnyBird) snout.rotation.x = Math.PI / 2;
-      snout.scale.set(headScale * (isAnyBird ? 0.68 : 1.02), headScale * (isAnyBird ? 1.25 : 0.78), headScale * (isAnyBird ? 0.68 : 1.18));
-      snout.position.set(0, headY - headScale * 0.14, headZ + headScale * 0.96);
-      if (!isAnyBird) {
-        const noseTip = new THREE.Mesh(uSph, darkMat);
-        noseTip.scale.set(headScale * 0.36, headScale * 0.24, headScale * 0.26);
-        noseTip.position.set(0, headY - headScale * 0.08, headZ + headScale * 1.46);
-        ag.add(noseTip);
-      }
-      for (const side of [-1, 1]) {
-        const sclera = new THREE.Mesh(uSph, whiteMat);
-        sclera.scale.set(Math.max(0.024, headScale * 0.26), Math.max(0.022, headScale * 0.24), Math.max(0.018, headScale * 0.20));
-        sclera.position.set(side * headScale * 0.72, headY + headScale * 0.20, headZ + headScale * 0.72);
-        const pupil = new THREE.Mesh(uSph, darkMat);
-        pupil.scale.setScalar(Math.max(0.015, headScale * 0.16));
-        pupil.position.set(side * headScale * 0.78, headY + headScale * 0.20, headZ + headScale * 0.78);
-        ag.add(sclera, pupil);
-      }
-
-      tail = new THREE.Mesh(isRabbit ? uSph : uCone, isRabbit ? whiteMat : accMat);
-      if (isRabbit) {
-        tail.scale.setScalar(def.d * 0.34);
-        tail.position.set(0, bodyY, -def.w * 0.42);
-      } else {
-        tail.rotation.x = def.isBird ? -Math.PI / 2 : (def.kind === 'Deer' ? 0.5 : -Math.PI + 0.38);
-        tail.scale.set(def.d * 0.12, def.kind === 'Deer' ? def.w * 0.16 : def.w * 0.42, def.d * 0.12);
-        tail.position.set(0, bodyY - (def.isBird ? 0 : def.d * 0.10), -def.w * 0.46);
-      }
-      ag.add(neck, head, snout, tail);
-
-      // Species-Specific Sculpted Anatomy
-      if (def.kind === 'Lion') {
-        for (let m = 0; m < 6; m++) {
-          const ma = (m / 6) * Math.PI * 2;
-          const tuft = new THREE.Mesh(uSph, accMat);
-          tuft.scale.set(headScale * 1.35, headScale * 1.55, headScale * 0.95);
-          tuft.position.set(Math.cos(ma) * headScale * 0.62, headY + Math.sin(ma) * headScale * 0.62, headZ - headScale * 0.16);
-          ag.add(tuft);
-        }
-      } else if (isGiraffe) {
-        for (const side of [-1, 1]) {
-          const oss = new THREE.Mesh(uCyl, accMat); oss.scale.set(0.035, headScale * 0.9, 0.035);
-          oss.position.set(side * headScale * 0.35, headY + headScale * 0.9, headZ - headScale * 0.1);
-          ag.add(oss);
-        }
-      } else if (def.kind === 'Elephant') {
-        for (const side of [-1, 1]) {
-          const ear = new THREE.Mesh(uSph, coatMat); ear.scale.set(headScale * 1.6, headScale * 2.2, 0.07);
-          ear.rotation.y = side * 0.38; ear.position.set(side * headScale * 1.20, headY + 0.04, headZ - 0.10);
-          const tusk = new THREE.Mesh(uCone, whiteMat); tusk.scale.set(0.08, 0.58, 0.08);
-          tusk.rotation.x = Math.PI / 2.5; tusk.position.set(side * headScale * 0.52, headY - 0.18, headZ + headScale * 1.32);
-          ag.add(ear, tusk);
-        }
-        const trunk1 = new THREE.Mesh(uTaperCyl, coatMat); trunk1.scale.set(0.18, def.h * 0.34, 0.18);
-        trunk1.rotation.x = 0.52; trunk1.position.set(0, headY - def.h * 0.16, headZ + headScale * 1.18);
-        const trunk2 = new THREE.Mesh(uTaperCyl, coatMat); trunk2.scale.set(0.12, def.h * 0.32, 0.12);
-        trunk2.rotation.x = -0.18; trunk2.position.set(0, headY - def.h * 0.42, headZ + headScale * 1.46);
-        ag.add(trunk1, trunk2);
-      } else if (def.kind === 'Rhinoceros') {
-        const horn = new THREE.Mesh(uCone, whiteMat); horn.scale.set(0.11, 0.34, 0.11);
-        horn.rotation.x = 0.28; horn.position.set(0, headY + headScale * 0.16, headZ + headScale * 1.28);
-        const horn2 = new THREE.Mesh(uCone, whiteMat); horn2.scale.set(0.07, 0.18, 0.07);
-        horn2.rotation.x = 0.15; horn2.position.set(0, headY + headScale * 0.22, headZ + headScale * 0.98);
-        ag.add(horn, horn2);
-      } else if (def.kind === 'Deer' || def.kind === 'Mountain Goat') {
-        const hornMat = new THREE.MeshStandardMaterial({ color: def.kind === 'Deer' ? 0x78350f : 0xcbd5e1 });
-        for (const side of [-1, 1]) {
-          const antler = new THREE.Mesh(uCyl, hornMat); antler.scale.set(0.036, headScale * 1.35, 0.036);
-          antler.rotation.z = side * -0.42; antler.rotation.x = def.kind === 'Mountain Goat' ? -0.55 : -0.15;
-          antler.position.set(side * headScale * 0.45, headY + headScale * 0.95, headZ - headScale * 0.05);
-          ag.add(antler);
-          if (def.kind === 'Deer') {
-            const tine = new THREE.Mesh(uCyl, hornMat); tine.scale.set(0.024, headScale * 0.65, 0.024);
-            tine.rotation.z = side * -0.15; tine.rotation.x = 0.45;
-            tine.position.set(side * headScale * 0.58, headY + headScale * 1.15, headZ + headScale * 0.12);
-            ag.add(tine);
-          }
-        }
-      } else if (def.kind === 'Peacock') {
-        const fan = new THREE.Mesh(new THREE.CircleGeometry(def.w * 0.72, 10, 0, Math.PI), accMat);
-        fan.position.set(0, bodyY + def.d * 0.5, -def.w * 0.48);
-        ag.add(fan);
-      }
-
-      if (isAnyBird) {
-        for (const side of [-1, 1]) {
-          const wing = new THREE.Mesh(uCone, accMat);
-          wing.scale.set(def.isBird ? def.w * 0.45 : def.d * 0.35, def.isBird ? def.d * 0.95 : def.w * 0.5, 0.18);
-          wing.rotation.z = side * (Math.PI / 2 - 0.18);
-          wing.position.set(side * def.d * 0.50, bodyY + 0.04, 0);
-          ag.add(wing);
-        }
-      }
-      if (!def.isBird) {
-        // Sculpted Species-Accurate Ears for EVERY Mammal (never earless!)
-        if (!isGroundBird && def.kind !== 'Elephant') {
-          const isFloppy = (def.kind === 'Dog');
-          const isBovine = (def.kind === 'Cow' || def.kind === 'Sheep' || def.kind === 'Zebra' || def.kind === 'Giraffe');
-          const earH = isRabbit ? 1.55 : (isFloppy ? 0.95 : (def.hasLongEars ? 0.92 : (isBovine ? 0.62 : 0.52)));
-          const earW = isFloppy ? 0.42 : (isBovine ? 0.45 : 0.34);
-          const earAng = isRabbit ? -0.16 : (isFloppy ? 0.45 : (isBovine ? -0.85 : -0.45));
-          for (const side of [-1, 1]) {
-            const ear = new THREE.Mesh(uSph, isFloppy || def.kind === 'Sheep' ? accMat : coatMat);
-            ear.scale.set(headScale * earW, headScale * earH, headScale * 0.22);
-            ear.rotation.z = side * earAng;
-            ear.position.set(side * headScale * (isFloppy ? 0.76 : 0.62), headY + headScale * (isFloppy ? 0.18 : (isRabbit ? 0.98 : 0.68)), headZ - headScale * 0.12);
-            ag.add(ear);
-          }
-          if (def.kind === 'Zebra') {
-            const zMane = new THREE.Mesh(uSph, darkMat);
-            zMane.scale.set(def.d * 0.14, neckH * 0.92, def.d * 0.22);
-            zMane.rotation.x = 0.52; zMane.position.set(0, bodyY + neckH * 0.56, def.w * 0.30);
-            ag.add(zMane);
-          }
-        }
-        // 2-Segment Articulated Anatomical Legs (Muscular Thigh/Shoulder + Knee + Shin + Hoof/Paw)
-        const legCoords = isGroundBird
-          ? [[-def.d * 0.22, 0], [def.d * 0.22, 0]]
-          : [[-def.d * 0.28, def.w * 0.28], [def.d * 0.28, def.w * 0.28], [-def.d * 0.28, -def.w * 0.28], [def.d * 0.28, -def.w * 0.28]];
-        const legH = bodyY * 0.96;
-        const legMat = isOstrich ? neckMat : (isGroundBird ? beakMat : coatMat);
-        for (const [lx, lz] of legCoords) {
-          if (!isGroundBird) {
-            const haunch = new THREE.Mesh(uSph, coatMat); haunch.scale.set(def.d * 0.22, legH * 0.34, def.d * 0.26);
-            haunch.position.set(lx * 0.68, bodyY - torsoH * 0.20, lz);
-            ag.add(haunch);
-          }
-          const upper = new THREE.Mesh(uTaperCyl, legMat); upper.scale.set(def.d * 0.20, legH * 0.54, def.d * 0.20);
-          upper.position.set(lx, legH * 0.72, lz); upper.rotation.x = lz > 0 ? 0.08 : -0.10;
-          const knee = new THREE.Mesh(uSph, legMat); knee.scale.setScalar(def.d * 0.16);
-          knee.position.set(lx, legH * 0.46, lz);
-          const lower = new THREE.Mesh(uTaperCyl, legMat); lower.scale.set(def.d * 0.15, legH * 0.48, def.d * 0.15);
-          lower.position.set(lx, legH * 0.23, lz); lower.rotation.x = lz > 0 ? -0.06 : 0.08;
-          const paw = new THREE.Mesh(uSph, isGroundBird ? beakMat : darkMat); paw.scale.set(def.d * 0.20, 0.06, def.d * 0.25);
-          paw.position.set(lx, 0.025, lz + 0.015);
-          ag.add(upper, knee, lower, paw);
-        }
-      }
       const startY = def.isBird ? (def.flyY || 3.5) : Math.max(0.04, groundY(ax, az));
       ag.position.set(ax, startY, az);
       localLifeGroup.add(ag);
@@ -4018,7 +3712,7 @@
           const inDeepOcean = (def.kind === 'Whale' || def.kind === 'Shark' || def.kind === 'Dolphin' || spawned >= 2);
           const ang = Math.random() * Math.PI * 2;
           const rad = 127.0 + Math.random() * 46.0;
-          const wx = inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
+          const wx = def.kind === 'Whale' ? (-440 - Math.random() * 90) : inDeepOcean ? (-305 - Math.random() * 115) : Math.cos(ang) * rad;
           const wz = inDeepOcean ? (-220 + Math.random() * 440) : (-6 + Math.sin(ang) * rad);
           const hW = groundY(wx, wz);
           if (hW < -0.58 && groundY(wx + 2.5, wz) < -0.45 && groundY(wx - 2.5, wz) < -0.45) {
@@ -4042,7 +3736,7 @@
       } else if (def.zone === 'wild') {
         const isPredator = /Lion|Tiger|Cheetah|Wolf|Bear|Fox/.test(def.kind);
         let spawned = 0, tries = 0;
-        const targetCount = isPredator ? 1 : 2;
+        const targetCount = def.evo ? 4 : isPredator ? 1 : 2;
         while (spawned < targetCount && tries < 280) {
           tries++;
           let wx, wz;
@@ -4082,11 +3776,13 @@
       { kind: 'Elephant', count: 3, spread: 6.5 },
       { kind: 'Giraffe', count: 3, spread: 5.5 },
       { kind: 'Rabbit', count: 4, spread: 3.0 },
-      { kind: 'Ostrich', count: 4, spread: 4.8 }
+      { kind: 'Ostrich', count: 4, spread: 4.8 },
+      { kind: 'Zebra', count: 5, spread: 6.5, groups: 3 },
+      { kind: 'Asian Elephant', count: 3, spread: 9, groups: 3 }
     ].forEach((herdSpec) => {
       const def = ANIMAL_DEFS.find(d => d.kind === herdSpec.kind && d.zone === 'wild');
       if (!def) return;
-      for (let g = 0; g < 4; g++) {
+      for (let g = 0; g < (herdSpec.groups || 4); g++) {
         let hx = 0, hz = 0, found = false;
         for (let tries = 0; tries < 220 && !found; tries++) {
           const ang = Math.random() * Math.PI * 2;
@@ -4125,6 +3821,7 @@
       { kind: 'Sheep', count: 4, spread: 4.5, groups: 4 },
       { kind: 'Rabbit', count: 4, spread: 3.4, groups: 4 },
       { kind: 'Ostrich', count: 4, spread: 6.0, groups: 4 },
+      { kind: 'Zebra', count: 5, spread: 7.5, groups: 2 },
       { kind: 'Peacock', count: 1, spread: 0, groups: 3 },
       { kind: 'Bear', count: 1, spread: 0, groups: 3 },
       { kind: 'Fox', count: 1, spread: 0, groups: 3 }
@@ -4152,6 +3849,7 @@
         }
       }
     });
+    window._vySpawn = spawnAnimal; // for the newborn ones
     window.VyomaWall.fauna(spawnAnimal, ANIMAL_DEFS); // crocodiles, hippos and fish in the river around the wall
     // Populate Outer Plains Watering-Hole Ponds with Crocodiles, Hippos & Fish (animals come here to drink!)
     _outerPonds.forEach((p, pIdx) => {
@@ -4185,7 +3883,7 @@
       const def = ANIMAL_DEFS.find(d => d.kind === ms.kind);
       if (!def) return;
       for (let i = 0; i < ms.count; i++) {
-        const wx = -302 - Math.random() * 110, wz = -210 + Math.random() * 420;
+        const wx = ms.kind === 'Whale' ? -440 - Math.random() * 90 : -302 - Math.random() * 110, wz = -210 + Math.random() * 420;
         if (localHeight(wx, wz) < -0.5) spawnAnimal(def, wx, wz, { swimY: ms.y });
       }
     });
@@ -4200,25 +3898,14 @@
     // GPU-Instanced Outer Plains Herds matching sleek inner animal geometry (zero Bear-barrel look, 2.4m spacing!)
     const _outerHerds = [];
     const _herdDummy = new THREE.Object3D();
-    const _herdSph = window._uSphGeo || new THREE.SphereGeometry(0.5, 10, 8);
-    const _herdCyl = window._uTaperCylGeo || new THREE.CylinderGeometry(0.54, 0.32, 1, 8);
-    const _herdCone = window._uConeGeo || new THREE.ConeGeometry(0.5, 1, 8);
-    const _herdWhite = window._sharedWhiteMat || new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
-    const _herdDark = window._sharedDarkMat || new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
+    const _herdBare = new THREE.BufferGeometry(); // graphics.js gives the herds their bodies
     [
       { name: 'Wildebeest', count: 60, herds: 4, col: 0x475569, accent: 0x1e293b, w: 1.38, h: 1.05, d: 0.52, hasHorns: true },
       { name: 'Deer', count: 48, herds: 4, col: 0xb45309, accent: 0x78350f, w: 1.18, h: 0.94, d: 0.44, hasHorns: true },
       { name: 'Gazelle', count: 36, herds: 3, col: 0xb45309, accent: 0x78350f, w: 1.08, h: 0.88, d: 0.36, hasHorns: true }
     ].forEach((sp) => {
-      const bMat = _getAnimalCoatMat({ kind: sp.name, col: sp.col, accent: sp.accent });
-      const accM = new THREE.MeshStandardMaterial({ color: sp.accent, roughness: 0.65 });
-      const bInst = new THREE.InstancedMesh(window._sleekTorsoGeo, bMat, sp.count);
-      const hInst = new THREE.InstancedMesh(_herdSph, bMat, sp.count * 4); // head + muzzle + 2 ears
-      const nInst = new THREE.InstancedMesh(_herdCyl, bMat, sp.count * 5); // 1 neck + 4 tapered legs
-      const wInst = new THREE.InstancedMesh(_herdSph, _herdWhite, sp.count * 2); // 2 eye sclerae
-      const dInst = new THREE.InstancedMesh(_herdSph, _herdDark, sp.count * 7); // 2 pupils + 1 nose + 4 hooves
-      const eInst = new THREE.InstancedMesh(_herdCone, accM, sp.count * (sp.hasHorns ? 3 : 1)); // tail (+ 2 horns)
-      bInst.frustumCulled = hInst.frustumCulled = nInst.frustumCulled = wInst.frustumCulled = dInst.frustumCulled = eInst.frustumCulled = false;
+      const bInst = new THREE.InstancedMesh(_herdBare, new THREE.MeshBasicMaterial(), sp.count);
+      bInst.frustumCulled = false; bInst.raycast = () => {};
       const perHerd = Math.floor(sp.count / sp.herds);
       const members = [];
       for (let h = 0; h < sp.herds; h++) {
@@ -4235,14 +3922,14 @@
           });
         }
       }
-      localWorldGroup.add(bInst, hInst, nInst, wInst, dInst, eInst);
-      _outerHerds.push({ sp, bInst, hInst, nInst, wInst, dInst, eInst, members });
+      localWorldGroup.add(bInst);
+      _outerHerds.push({ sp, bInst, members });
     });
     window.updateOuterHerds = function (tick) {
       _herdDummy.rotation.order = 'YXZ';
       for (let hi = 0; hi < _outerHerds.length; hi++) {
-        const { sp, bInst, hInst, nInst, wInst, dInst, eInst, members } = _outerHerds[hi];
-        const torsoH = sp.h * 0.48, legH = sp.h * 0.52, neckH = sp.d * 0.72, headSc = sp.d * 0.32;
+        const { sp, bInst, members } = _outerHerds[hi];
+        const torsoH = sp.h * 0.48, legH = sp.h * 0.52;
         for (let i = 0; i < members.length; i++) {
           const m = members[i];
           const yaw = m.yaw ?? Math.atan2(m.vx, m.vz), sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -4254,86 +3941,8 @@
           _herdDummy.scale.set(sp.d * 0.92, sp.w * 0.95, torsoH * 1.15);
           _herdDummy.updateMatrix();
           bInst.setMatrixAt(i, _herdDummy.matrix);
-          // Neck + 4 Tapered Legs (nInst)
-          let ni = i * 5;
-          _herdDummy.position.set(m.x + sinY * sp.w * 0.34, yBody + neckH * 0.36, m.z + cosY * sp.w * 0.34);
-          _herdDummy.rotation.set(0.55, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.38, neckH, sp.d * 0.38);
-          _herdDummy.updateMatrix();
-          nInst.setMatrixAt(ni++, _herdDummy.matrix);
-          // Head + Muzzle + 2 Sculpted Ears (hInst) + Eyes (wInst) + Pupils/Nose/Hooves (dInst)
-          const hx = m.x + sinY * sp.w * 0.45, hz = m.z + cosY * sp.w * 0.45, hy = yBody + sp.d * 0.52;
-          let hIdx = i * 4, wi = i * 2, di = i * 7, ei = i * (sp.hasHorns ? 3 : 1);
-          _herdDummy.position.set(hx, hy, hz);
-          _herdDummy.rotation.set(0, yaw, 0);
-          _herdDummy.scale.set(headSc * 1.8, headSc * 1.65, headSc * 2.15);
-          _herdDummy.updateMatrix();
-          hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
-          // Muzzle
-          _herdDummy.position.set(hx + sinY * headSc * 0.96, hy - headSc * 0.14, hz + cosY * headSc * 0.96);
-          _herdDummy.scale.set(headSc * 1.02, headSc * 0.78, headSc * 1.18);
-          _herdDummy.updateMatrix();
-          hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
-          // Nose tip
-          _herdDummy.position.set(hx + sinY * headSc * 1.46, hy - headSc * 0.08, hz + cosY * headSc * 1.46);
-          _herdDummy.scale.set(headSc * 0.36, headSc * 0.24, headSc * 0.26);
-          _herdDummy.updateMatrix();
-          dInst.setMatrixAt(di++, _herdDummy.matrix);
-          for (const side of [-1, 1]) {
-            // Ears
-            _herdDummy.position.set(hx + side * headSc * 0.62 * cosY - sinY * headSc * 0.12, hy + headSc * 0.68, hz - side * headSc * 0.62 * sinY - cosY * headSc * 0.12);
-            _herdDummy.rotation.set(0, yaw, side * -0.75);
-            _herdDummy.scale.set(headSc * 0.42, headSc * 0.68, headSc * 0.22);
-            _herdDummy.updateMatrix();
-            hInst.setMatrixAt(hIdx++, _herdDummy.matrix);
-            // Eye Sclera + Pupil
-            const ex = hx + side * headSc * 0.72 * cosY + sinY * headSc * 0.72;
-            const ez = hz - side * headSc * 0.72 * sinY + cosY * headSc * 0.72;
-            _herdDummy.position.set(ex, hy + headSc * 0.20, ez);
-            _herdDummy.rotation.set(0, yaw, 0);
-            _herdDummy.scale.set(headSc * 0.26, headSc * 0.24, headSc * 0.20);
-            _herdDummy.updateMatrix();
-            wInst.setMatrixAt(wi++, _herdDummy.matrix);
-            _herdDummy.position.set(hx + side * headSc * 0.78 * cosY + sinY * headSc * 0.78, hy + headSc * 0.20, hz - side * headSc * 0.78 * sinY + cosY * headSc * 0.78);
-            _herdDummy.scale.setScalar(headSc * 0.16);
-            _herdDummy.updateMatrix();
-            dInst.setMatrixAt(di++, _herdDummy.matrix);
-            if (sp.hasHorns) {
-              _herdDummy.position.set(hx + side * headSc * 0.42 * cosY, hy + headSc * 0.85, hz - side * headSc * 0.42 * sinY);
-              _herdDummy.rotation.set(0, yaw, side * -0.45);
-              _herdDummy.scale.set(headSc * 0.14, headSc * 0.75, headSc * 0.14);
-              _herdDummy.updateMatrix();
-              eInst.setMatrixAt(ei++, _herdDummy.matrix);
-            }
-          }
-          // Tail hanging downward naturally behind rump
-          _herdDummy.position.set(m.x - sinY * sp.w * 0.46, yBody - sp.d * 0.12, m.z - cosY * sp.w * 0.46);
-          _herdDummy.rotation.set(Math.PI - 0.45, yaw, 0);
-          _herdDummy.scale.set(sp.d * 0.12, sp.w * 0.36, sp.d * 0.12);
-          _herdDummy.updateMatrix();
-          eInst.setMatrixAt(ei++, _herdDummy.matrix);
-          // 4 Tapered Legs + Hooves
-          const lxOff = sp.d * 0.28, lzOff = sp.w * 0.28;
-          for (const [sx, sz] of [[-lxOff, lzOff], [lxOff, lzOff], [-lxOff, -lzOff], [lxOff, -lzOff]]) {
-            const wx = m.x + sx * cosY + sz * sinY;
-            const wz = m.z - sx * sinY + sz * cosY;
-            _herdDummy.position.set(wx, gFloor + legH * 0.5, wz);
-            _herdDummy.rotation.set(0, yaw, 0);
-            _herdDummy.scale.set(sp.d * 0.20, legH, sp.d * 0.20);
-            _herdDummy.updateMatrix();
-            nInst.setMatrixAt(ni++, _herdDummy.matrix);
-            _herdDummy.position.set(wx, gFloor + 0.025, wz);
-            _herdDummy.scale.set(sp.d * 0.20, 0.06, sp.d * 0.25);
-            _herdDummy.updateMatrix();
-            dInst.setMatrixAt(di++, _herdDummy.matrix);
-          }
         }
         bInst.instanceMatrix.needsUpdate = true;
-        hInst.instanceMatrix.needsUpdate = true;
-        nInst.instanceMatrix.needsUpdate = true;
-        wInst.instanceMatrix.needsUpdate = true;
-        dInst.instanceMatrix.needsUpdate = true;
-        eInst.instanceMatrix.needsUpdate = true;
       }
     };
     window.updateOuterHerds(0);
@@ -4566,5 +4175,6 @@
       check(); setInterval(check, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     }
   </script>
+<script src="tracker.js?v=1"></script>
 </body>
 </html>

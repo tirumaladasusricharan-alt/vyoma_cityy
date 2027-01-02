@@ -397,6 +397,21 @@ window.VyomaPeople = function (kit) {
     if (pattern && t.slots.includes('shirt')) { const a = t.g.attributes.aSurf.array.slice(); t.slots.forEach((s, i) => { if (s === 'shirt') a[i * 4 + 2] = pattern; }); geo.setAttribute('aSurf', new THREE.BufferAttribute(a, 4)); }
     const m = new THREE.Mesh(geo, mat || matActor); m.receiveShadow = true; if (t.neck) m.userData.neck = t.neck; return m;
   }
+  // A hand can close: how every point of it moves when [first and middle finger, ring and little finger, thumb, wrist] bend
+  function knuckles(t, s, F) {
+    if (t.bends) return t.bends; const p = t.g.attributes.position, n = p.count, out = [0, 1, 2, 3].map(() => new Float32Array(n * 3)), x0 = s * .004, LEN = [.0245, .0275, .0260, .0205];
+    const turn = (a, b, a0, b0, q) => { const A = a - a0, B = b - b0, c = Math.cos(q), d = Math.sin(q); return [a0 + A * c - B * d, b0 + B * c + A * d]; };
+    for (let i = 0; i < n; i++) {
+      const a = s * (p.getX(i) - x0) / F, b = (-.100 - p.getY(i)) / F, c = (p.getZ(i) - .0145) / F; if (b < -.006) continue; const put = (k, A, B, C) => { out[k][i * 3] = s * (A - a) * F; out[k][i * 3 + 1] = -(B - b) * F; out[k][i * 3 + 2] = (C - c) * F; };
+      if (t.slots[i] === 'skin') {
+        const thumb = c > .0158 - .010 * step(.022, .008, b) && b > .006, f = clamp((.0115 - c) / .0074, 0, 3), l = LEN[Math.round(f)], j = .029 + l * .5;
+        if (thumb) { const w = step(.006, .030, b); put(2, a - .013 * w, b - .002 * w, c - .009 * w); }
+        else if (b > .024) { let A = a, B = b; const u = step(j - .003, j + .003, b), v = step(.025, .032, b); if (u > 0) [A, B] = turn(A, B, -.001, j, 1.15 * u); [A, B] = turn(A, B, 0, .028, 1.0 * v); const g = step(1.25, 1.75, f); put(0, mix(A, a, g), mix(B, b, g), c); put(1, mix(a, A, g), mix(b, B, g), c); }
+      }
+      const q = step(-.006, .010, b), [A, B] = turn(a, b, 0, 0, .7 * q); put(3, A, B, c);
+    }
+    return t.bends = out.map((v) => { const g = new THREE.BufferAttribute(v, 3); const P = p.array; for (let i = 0; i < v.length; i++) v[i] += P[i]; return g; });
+  }
   const NM = new THREE.Matrix4(), NV = new THREE.Matrix4();
   function bendNeck(r) { // the skin of the neck stays on the shoulders below and goes with the head above
     const h = r.head.quaternion, b = r.body.quaternion, key = [h.x - b.x, h.y - b.y, h.z - b.z, r.head.position.z - r.body.position.z], o = r.neckAt; if (o && key.every((v, i) => Math.abs(v - o[i]) < .002)) return; r.neckAt = key;
@@ -417,7 +432,7 @@ window.VyomaPeople = function (kit) {
     const kid = age === 'baby' ? 1.42 : age === 'child' ? 1.2 : 1, build = 1 + (rnd() - .5) * (female ? .09 : .13) + (['Satish', 'Ravi', 'Punith'].includes(name) ? .06 : 0);
     const rec = { g, o, name, legs: [], knees: [], elbows: [], last: g.position.clone(), amp: 0, hi: [], lo: [], sit: .33, swing: 0, blink: rnd() * 4, seed: rnd() * 9, open: 0, F, look, C, base };
     const joint = (p, x, y, z) => { const j = new THREE.Group(); j.position.set(x, y, z); p.add(j); return j; };
-    const wear = (far, at, t, set) => { if (!t) return; const m = meshOf(t, C, look.pattern); m.visible = far; at.add(m); (far ? rec.lo : rec.hi).push(m); if (set) (rec[set] = rec[set] || []).push(m); };
+    const wear = (far, at, t, set) => { if (!t) return; const m = meshOf(t, C, look.pattern); m.visible = far; at.add(m); if (!far && rec.elbows.includes(at) && t.slots.includes('skin')) { m.geometry.morphAttributes.position = knuckles(t, at === rec.elbows[0] ? -1 : 1, female ? .90 : 1); m.updateMorphTargets(); (rec.palms = rec.palms || [])[at === rec.elbows[0] ? 0 : 1] = m; } (far ? rec.lo : rec.hi).push(m); if (set) (rec[set] = rec[set] || []).push(m); };
     const sh = (female ? .0790 : .0915) * build, spots = [];
     for (const n of ['armL', 'armR', 'legL', 'legR']) { // the simulation turns the first two children: the arms
       const isArm = n[0] === 'a', s = n.endsWith('L') ? -1 : 1, up = joint(g, s * (isArm ? sh : (female ? .037 : .040) * build), isArm ? .625 : HIP, 0), low = joint(up, isArm ? s * .010 : 0, isArm ? ELBOW : KNEE, isArm ? -.004 : .005);
@@ -523,7 +538,10 @@ window.VyomaPeople = function (kit) {
     look: (t) => [-.55, -1.05, -1.0, -1.35, .16, .16, .10, -.06, S(t * .2) * .05],
     row: (t) => { const p = S(t * 2.6), q = Math.cos(t * 2.6); return [-1.0 - .28 * p, -1.0 - .28 * p, -.75 + .6 * p, -.75 + .6 * p, .1, .1, .10 + .24 * p, -.10 - .1 * p, S(t * .3) * .16 + q * .02]; },
     drive: (t) => [-.86, -.86, -.52, -.52, .02, .02, .02, .02, S(t * .33) * .2], ride: (t) => [-1.02, -1.02, -.30, -.30, .12, .12, .16, -.10, S(t * .3) * .16], pedal: (t) => [-1.0, -1.0, -.24, -.24, .08, .08, .20, -.14, S(t * .3) * .16],
-    sit: (t) => [-.42, -.42, -.62, -.62, .20, .20, .02, .02 + S(t * .4) * .04, S(t * .33) * .22],
+    sit: (t) => { // hands on the lap; now and then they fold, one goes to the chin or the hair, or points something out
+      const n = Math.floor(t / 8), u = t - n * 8, e = Math.min(1, u / .9, (8 - u) / .9), k = e * e * (3 - 2 * e), h = Math.abs(S(n * 12.9898) * 43758.5) % 1, lap = [-.16, -.18, -.80, -.84, .04, .05, .02, .02 + S(t * .4) * .04, S(t * .33) * .26];
+      const to = h < .42 ? lap : h < .62 ? [-.26, -.28, -.98, -1.0, .44, .46, .04, .10, S(t * .3) * .12] : h < .76 ? [-.24, -.62, -.90, -1.98, .30, .30, .06, .06, .14 + S(t * .3) * .12] : h < .88 ? [-.16, -.55 - S(t * 2.2) * .05, -.80, -1.05 + S(t * 1.7) * .22, .04, -.10, 0, 0, .42] : [-.16, -1.15, -.80, -1.95 + S(t * 3.1) * .05, .04, .26, .02, .12, -.10];
+      return lap.map((v, i) => v + (to[i] - v) * k); },
     sip: (t) => { const k = Math.min(1, up(S(t * .55)) * 2.2) ** 2; return [-.45, -.55 - k * .28, -.75, -.70 - k * 1.25, .16, .12 + k * .16, .05, .10 - k * .16, S(t * .3) * .25]; },
     play: (t) => [-.95, -.95, -.62, -.62, .10 + up(S(t * 6)) * .24, .10 + up(S(t * 6)) * .24, 0, .04, S(t * 1.5) * .20]
   };
@@ -580,6 +598,19 @@ window.VyomaPeople = function (kit) {
     if (g.userData.chair) { r.legs.forEach((l, i) => { l.rotation.set(-1.46, (i ? 1 : -1) * .07, 0); r.knees[i].rotation.set(1.40, 0, 0); if (job === 'ride') { l.rotation.set(-1.12, (i ? 1 : -1) * .1, (i ? 1 : -1) * .22); r.knees[i].rotation.x = 1.5; } else if (job === 'pedal') { const p = t * 5.5 * (r.amp > .1 ? 1 : 0) + i * Math.PI; l.rotation.set(-1.0 + S(p) * .34, 0, (i ? 1 : -1) * .1); r.knees[i].rotation.x = 1.15 - Math.cos(p) * .32; } }); r.hips.rotation.set(0, 0, 0); if (r.cloth) r.cloth.forEach((m) => { m.visible = false; }); }
     else { const w = job === 'dance' ? S(t * 4 + r.seed) : 0; r.legs[0].rotation.set(-.05 - up(w) * .5, 0, -.05); r.legs[1].rotation.set(.04 - up(-w) * .5, 0, .05); r.knees[0].rotation.set(.05 + up(w) * .8, 0, 0); r.knees[1].rotation.set(.04 + up(-w) * .8, 0, 0); r.hips.rotation.set(0, 0, job === 'dance' ? S(t * 2 + r.seed) * .08 : S(t * .37 + r.seed) * .035); }
   }
+  // The hands themselves: [fingers closed, taps per second, forearm turned palm down, wrist] for the left and the right
+  const FIST = { type: [[.30, 9, 1.35, -.25], [.30, 11, 1.35, -.25]], piano: [[.25, 7, 1.35, -.2], [.25, 8, 1.35, -.2]], write: [[.15, 0, 1.2, 0], [.72, 0, 0, .15]], note: [[.55, 0, 0, 0], [.72, 0, 0, .15]], read: [[.55, 0, 0, 0], [.35, 0, .3, 0]], sit: [[.20, 0, 1.25, .1], [.20, 0, 1.25, .1]], drive: [[.90, 0, .35, 0], [.90, 0, .35, 0]], ride: [[.92, 0, 1.0, -.2], [.92, 0, 1.0, -.2]], pedal: [[.92, 0, 1.0, -.2], [.92, 0, 1.0, -.2]], pray: [[0, 0, 0, -.25], [0, 0, 0, -.25]], guitar: [[.70, 5, 0, 0], [.35, 7, .5, .2]], dance: [[.10, 1.3, .6, -.4], [.10, 1.1, .6, -.4]], act: [[.10, .8, .4, -.3], [.10, .7, .4, -.3]], guide: [[.35, 0, .4, 0], [.06, 0, .2, -.25]], play: [[.1, 3, .2, -.1], [.1, 3, .2, -.1]], look: [[.3, 0, .2, 0], [.1, 0, .9, 0]], arrange: [[.5, 1.5, .4, 0], [.5, 1.7, .4, 0]], lift: [[.7, 0, 0, 0], [.7, 0, 0, 0]], examine: [[.35, 2, .4, 0], [.6, 0, 0, 0]], sip: [[.25, 0, 1.2, 0], [.80, 0, 0, 0]] }, HELD = [[.60, 0, 0, 0], [.90, 0, 0, 0]];
+  function fingers(r, t, dt, job, sitting, talk) {
+    const P = r.palms; if (!P) return; r.fists = r.fists || [[.2, .2, .2, 0, 0], [.2, .2, .2, 0, 0]]; const K = Math.min(1, dt * 7), sd = r.seed;
+    for (const i of [0, 1]) {
+      if (!P[i]) continue; const s = i ? 1 : -1, slow = S(t * .47 + sd + i * 2.1) * .5 + S(t * .29 + sd * 2 + i) * .5, f = job ? (FIST[job] || HELD)[i] : sitting ? FIST.sit[i] : null; let c, tap = 0, tw, w;
+      if (f) { [c, tap, tw, w] = f; c += slow * .06; w += slow * .05; if ((job === 'sit' || sitting) && S(t * .21 + sd * 1.7 + i * 3) > .72) tap = 2.6; } // the fingers drum for a while
+      else { const a = r.amp; c = .24 + slow * .09 + a * .10; tw = .22 + a * .12; w = S((r.way || 0) * 6.2832 + i * Math.PI) * .22 * a + slow * .07; if (!a && S(t * .17 + sd + i * 1.3) > .8) tap = .55; }
+      if (talk && !(job && HOLD[job])) { const g = S(t * 2.3 + sd + i) * .5 + S(t * 3.7 + i * 2) * .5; c = .14 + .20 * up(g); w = -.25 * g; tw = .45; tap = 0; }
+      const one = tap ? up(S(t * tap * 3.1 + i * 1.4)) * .22 : 0, two = tap ? up(S(t * tap * 3.1 - 1.2 + i * 1.4)) * .22 : 0, H = r.fists[i], to = [c * .92 - one + (tap ? .1 : 0), c * 1.05 - two + (tap ? .1 : 0), c * .9, w, tw];
+      for (let k = 0; k < 5; k++) H[k] += (to[k] - H[k]) * (k < 2 && tap ? Math.min(1, dt * 16) : K); for (let k = 0; k < 4; k++) P[i].morphTargetInfluences[k] = H[k]; r.elbows[i].rotation.y = -s * H[4];
+    }
+  }
   function rest(r) { if (!r.eased) return; r.eased = 0; bend(r, 0); hold(r, null); r.nod = r.look2 = 0; r.g.children[0].rotation.z = -.075; r.g.children[1].rotation.z = .075; }
 
   // Lying down as people really do: one arm on the belly, one beside the head or the body, a knee bent, the head turned to a side, slow breath, a blanket
@@ -609,11 +640,14 @@ window.VyomaPeople = function (kit) {
     if ((flat || sitting || job) && r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a); });
     if (flat || job || sitting) { if (r.dy) carry(r, 0); r.body.rotation.y = r.body.rotation.z = 0; r.hips.rotation.y = 0; }
     if (flat) asleepPose(r, t, near); else if (job) { atWork(r, job, t); hold(r, near ? job : null); }
-    else if (sitting) r.legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
+    else if (sitting) r.onMat = true, r.legs.forEach((l, i) => { const A = g.children[i].rotation; A.set(-.34 + S(t * .5 + r.seed + i) * .02, 0, (i ? 1 : -1) * .26); const s = i ? 1 : -1; l.rotation.set(-1.46, s * .80, 0); r.knees[i].rotation.set(0, 0, s * -2.05); });
     else {
       const long = r.look.wear === 'saree' || r.look.wear === 'lungi' ? .45 : r.cloth && r.cloth.length || r.skirt ? .7 : 1, k = stride(r, t, moved, long); const open = 1 + Math.abs(k) * 1.25; if (r.cloth) r.cloth.forEach((m) => { const a = r.skirt ? 1.15 : 1.06; m.scale.set(a, 1, a * open); }); if (r.skirt) r.skirt.scale.set(1.10, 1, .80 * open);
     }
-    if (!job && !flat) r.elbows.forEach((e, i) => { const a = g.children[i].rotation.x; e.rotation.x = -.16 - Math.max(0, -a) * .9 - r.amp * .18; });
+    if (r.onMat && !sitting) { r.onMat = false; g.children[0].rotation.z = -.075; g.children[1].rotation.z = .075; }
+    const says = g.userData.talking && !flat; r.says = (r.says || 0) + ((says && !job ? 1 : 0) - (r.says || 0)) * Math.min(1, dt * 4);
+    if (!job && !flat) r.elbows.forEach((e, i) => { const q = g.children[i].rotation, a = q.x, v = r.says * (.35 + .65 * up(S(t * .9 + i * 2.4 + r.seed))); if (v > .01) q.x = a * (1 - v) + (-.34 + S(t * 2.1 + i * 1.9) * .10) * v; e.rotation.x = -.16 - Math.max(0, -q.x) * .9 - r.amp * .18 - v * (.72 + S(t * 2.7 + i * 2.2 + r.seed) * .26); if (sitting && v < .5) e.rotation.x = -.62; });
+    if (near && !flat) fingers(r, t, dt, job, sitting, says); else if (flat) r.elbows.forEach((e) => { e.rotation.y = 0; });
     if (!near || !r.lids) return;
     const asleep = r.o && r.o.asleep, talk = g.userData.talking && !asleep, b = (t + r.blink) % 3.9, shut = asleep || r.o && r.o.lying && S(t * .11 + r.seed) > -.2 ? 1 : b < .16 ? Math.sin(b / .16 * Math.PI) : 0; r.lids.rotation.x = shut * .66; const squint = r.mus && r.face ? feelings(r, t, talk, asleep) : null, open = talk ? clamp((window.VyomaVoiceLevel ? window.VyomaVoiceLevel(t) : 0), 0, 1) : 0; if (squint) wear(r, open, Math.max(shut, .20 + squint[0] * .16 - squint[2] * .18), squint); else if (r.lidPts && r.face) blink(r, shut);
     { const e = r.o && r.o.glance; let to = 0; if (e && !job && performance.now() < e.until && r.o.worldMesh) { to = Math.atan2(e.of.x - r.o.x, e.of.z - r.o.z) - r.o.worldMesh.rotation.y; to = clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.05, 1.05); } r.turned = (r.turned || 0) + (to - (r.turned || 0)) * .08; } // they turn the head to what has caught their eye

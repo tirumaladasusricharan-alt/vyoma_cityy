@@ -217,6 +217,17 @@
         D.y = o * sin(T * 11.0 + here.x * 2.0 + here.z) * 0.85;
       } else D.x = q.x * 0.028 * sin(T * mix(1.7, 5.0, run) + who * 2.4) * smoothstep(0.35, 0.7, high); // breath
       if (aSurf.y < -0.5 && aSurf.z > 0.0) D.x += aSurf.z * aSurf.z * big * (0.16 * sin(T * 1.9 + who * 3.1) * (0.4 + 0.6 * sin(T * 0.37 + who)) + 0.10 * amp * sin(cyc * 6.28318)); // a living tail
+      float vyBend = 0.0; if (aSurf.y < -0.5 && aSurf.z < -0.01) {
+        if (aSurf.z > -1.5) { // the trunk: two soft joints. It swings with the stride; at rest it reaches for grass, curls to the mouth, hangs, or is raised to smell the wind
+          float t = -aSurf.z, s = aFuv.x, k = T / 7.5 + who * 0.37, u = fract(k), turn = fract(floor(k) * 0.381 + who * 0.17), idle = (1.0 - amp) * (1.0 - run);
+          float reach = smoothstep(0.02, 0.20, u) - smoothstep(0.34, 0.50, u), mouth = smoothstep(0.38, 0.54, u) - smoothstep(0.76, 0.95, u), smell = smoothstep(0.05, 0.30, u) - smoothstep(0.62, 0.92, u), eats = step(turn, 0.68), sniffs = step(0.86, turn);
+          float a1 = idle * (eats * (-0.10 * reach - 0.28 * mouth) - sniffs * 1.05 * smell + 0.05 * sin(T * 0.9 + who)) + amp * 0.10 * sin(cyc * 12.56637 + 0.9);
+          float a2 = idle * (eats * (-0.95 * reach + 0.85 * mouth + 0.16 * reach * sin(T * 3.1 + who)) - sniffs * (0.75 + 0.18 * sin(T * 1.7)) * smell + 0.14 * sin(T * 0.7 + who * 1.9)) + amp * 0.17 * sin(cyc * 12.56637 + 0.1);
+          float side = (idle * (0.16 * sin(T * 0.53 + who * 2.3) * (1.0 - eats * mouth) + 0.07 * sin(T * 1.3 + who)) + amp * 0.13 * sin(cyc * 6.28318 - 0.5)) * t * t;
+          float w1 = smoothstep(0.0, 0.42, t), w2 = smoothstep(0.30, 0.95, t); vec2 B = aHead.xy + vec2(-0.15, 0.21) * s, M = B + vec2(-0.30, 0.02) * s, g = vyTurn(q.yz - M, a2 * w2) + M; g = vyTurn(g - B, a1 * w1) + B;
+          vec3 to = vec3(q.x + side * s, g.x, g.y); D += to - q; q = to; vyBend = a1 * w1 + a2 * w2;
+        } else { float e = -aSurf.z - 2.0, f = max(0.0, sin(T * 0.31 + who * 2.1)) * (1.0 - run); D.z -= e * big * (0.10 * sin(T * 2.6 + who) * f + 0.05 * sin(T * 0.8 + who)); D.x += sign(q.x) * e * big * 0.05 * f * sin(T * 2.6 + who + 0.9); } // ears fan the heat away
+      }
       D.y -= cos(cyc * 12.56637) * amp * big * mix(0.012, 0.0, run) * high; D.x += sin(cyc * 6.28318) * amp * big * mix(0.022, 0.0, run) * high;
       if (aNeck.z > 0.001) {
         float w = min(aNeck.z, 1.0), h = max(aNeck.z - 1.0, 0.0), idle = 1.0 - amp, down = aNeck.w > 0.0 ? smoothstep(-0.45, 0.15, sin(T * 0.21 + who * 1.9)) * idle * idle : 0.0; down = max(down, eat); float deep = abs(aNeck.w), back = h * down * aHead.z;
@@ -224,7 +235,7 @@
         vec2 r = vyTurn(q.yz - aHead.xy, -back) + aHead.xy - aNeck.xy; r = vyTurn(r, w * a) + vyTurn(aHead.xy - aNeck.xy, w * a) * (aHead.w - 1.0) * down * w; float cy = cos(yaw), sy = sin(yaw);
         vec3 to = vec3(q.x * cy + r.y * sy, r.x + aNeck.x, r.y * cy - q.x * sy + aNeck.y); D += to - q;
         #ifdef STANDARD
-          float na = w * a - back;
+          float na = w * a - back + vyBend;
           #ifdef USE_INSTANCING
             vec3 li = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), an = vec3(objectNormal.x / li.x, -objectNormal.z / li.z, objectNormal.y / li.y);
           #else
@@ -239,7 +250,7 @@
         #endif
       }
       #ifdef USE_INSTANCING
-        float hs = fract(sin(who * 12.9898) * 43758.5453), size = hs < 0.14 ? 0.62 : 0.90 + 0.16 * hs; D += (q + D) * (size - 1.0); // calves, cows and bulls
+        float hs = fract(sin(who * 12.9898) * 43758.5453), size = hs < 0.14 ? 0.62 : 0.90 + 0.16 * hs; if (abs(aFuv.y - 1.0) < 1e-4) { float age = (length(instanceMatrix[1].xyz) - 1.0) * 1000.0; if (age > 0.5) size = 0.40 + 0.03 * floor(age + 0.5); } D += (vec3(position.x * length(instanceMatrix[0].xyz), -position.z * length(instanceMatrix[2].xyz), position.y * length(instanceMatrix[1].xyz)) + D) * (size - 1.0); // the hair shrinks with its owner: calves, cows and bulls
         #ifdef STANDARD
           vColor.rgb *= vec3(0.80, 0.78, 0.76) + vec3(0.36, 0.36, 0.34) * fract(hs * 7.31);
         #endif
@@ -1367,38 +1378,51 @@ ${ANIMAL_MOVE}
   }
   // Real bodies: animals scanned and modelled by artists (beasts.js, credits.html), standing in the same frame and marked with the same
   // legs, neck and tail, so they walk, graze, breathe and hunt exactly like the built ones.
-  const REAL = window.VyomaBeasts || {}, WHO = [[/^Dog/, 'dog'], [/^Cat$/, 'cat'], [/^Rabbit/, 'rabbitb'], [/^Cow/, 'cow'], [/^Irish/, 'elk'], [/^Giant Panda/, 'panda'], [/^Red Panda/, 'redpanda'], [/^Giant Ground/, 'sloth'], [/^Deer|^Chital/, 'deer'], [/^Reindeer/, 'reindeer'], [/^Arctic Fox/, 'arctic'], [/^Fennec/, 'fennec'], [/^Fox/, 'fox'], [/^Wolf/, 'wolf'], [/^Dire/, 'direwolf'], [/^Polar/, 'polar'], [/^(Short-faced )?Bear/, 'bear'], [/^Tiger/, 'tiger'], [/^(Cave )?Lion/, 'lion'], [/^Puma/, 'puma'], [/^Snow Leopard/, 'snow'], [/^Cheetah/, 'cheetah'], [/^Elephant/, 'elephant'], [/^Rhinoceros/, 'rhino'], [/^Giraffe/, 'giraffe'], [/^Mountain Goat/, 'goat'], [/^Bighorn/, 'ibex'], [/^Hippo/, 'hippob'], [/^Gazelle/, 'gazelle'], [/^Oryx/, 'oryx'], [/^Wildebeest/, 'wilde'], [/^Bison/, 'bison'], [/^Woolly Mammoth/, 'mammoth'], [/^Mastodon/, 'mastodon'], [/^Woolly Rhino/, 'woolly'], [/^Sabre/, 'sabre']];
-  const EARS = { mammoth: .28, mastodon: .55 };
+  const REAL = window.VyomaBeasts || {}, WHO = [[/^Dog/, 'dog'], [/^Cat$/, 'cat'], [/^Rabbit/, 'rabbitb'], [/^Cow/, 'cow'], [/^Irish/, 'elk'], [/^Giant Panda/, 'panda'], [/^Red Panda/, 'redpanda'], [/^Giant Ground/, 'sloth'], [/^Deer|^Chital/, 'deer'], [/^Reindeer/, 'reindeer'], [/^Arctic Fox/, 'arctic'], [/^Fennec/, 'fennec'], [/^Fox/, 'fox'], [/^Wolf/, 'wolf'], [/^Dire/, 'direwolf'], [/^Polar/, 'polar'], [/^(Short-faced )?Bear/, 'bear'], [/^Tiger/, 'tiger'], [/^(Cave )?Lion/, 'lion'], [/^Puma/, 'puma'], [/^Snow Leopard/, 'snow'], [/^Cheetah/, 'cheetah'], [/^Asian Elephant/, 'asian'], [/^Zebra/, 'zebra'], [/^Elephant/, 'elephant'], [/^Rhinoceros/, 'rhino'], [/^Giraffe/, 'giraffe'], [/^Mountain Goat/, 'goat'], [/^Bighorn/, 'ibex'], [/^Hippo/, 'hippob'], [/^Gazelle/, 'gazelle'], [/^Oryx/, 'oryx'], [/^Wildebeest/, 'wilde'], [/^Bison/, 'bison'], [/^Woolly Mammoth/, 'mammoth'], [/^Mastodon/, 'mastodon'], [/^Woolly Rhino/, 'woolly'], [/^Sabre/, 'sabre']];
+  const DYE = { mammoth: [.34, .45, .66], mastodon: [.44, .54, .70] }, EARS = {}, TINT = { asian: [.86, .79, .74] }; // mammoth, mastodon and Asian elephant have skulls and backs of their own (v in beasts.js)
   const TUSK = [1, 1, 1], HORN = [.50, .37, .25]; // tusks, fangs and antlers: thickness, how flat, colour, then the line they follow
-  const IVORY = { mammoth: [[.040, 1, TUSK, [.10, .58, .96], [.17, .40, 1.10], [.25, .27, 1.30], [.24, .31, 1.50], [.13, .46, 1.60]]], mastodon: [[.038, 1, TUSK, [.10, .56, .96], [.15, .47, 1.15], [.18, .44, 1.36], [.16, .50, 1.56]]], sabre: [[.015, 1, TUSK, [.034, .78, 1.005], [.037, .69, 1.03], [.034, .60, 1.005]]],
+  const IVORY = { mammoth: [[.040, 1, TUSK, [.075, .64, .72], [.10, .57, .92], [.17, .40, 1.10], [.25, .27, 1.30], [.24, .31, 1.50], [.13, .46, 1.60]]], mastodon: [[.038, 1, TUSK, [.075, .58, .80], [.10, .51, 1.02], [.15, .41, 1.30], [.18, .38, 1.50], [.16, .44, 1.68]]], sabre: [[.015, 1, TUSK, [.034, .78, 1.005], [.037, .69, 1.03], [.034, .60, 1.005]]],
     elk: [[.032, 1, HORN, [.05, 1.34, .57], [.20, 1.46, .55], [.38, 1.52, .56], [.56, 1.62, .58]], [.135, .16, HORN, [.34, 1.50, .55], [.52, 1.60, .58], [.70, 1.76, .58], [.80, 1.96, .55]], ...[[.40, 1.56, .40, 1.86], [.52, 1.66, .55, 2.02], [.64, 1.78, .70, 2.14], [.76, 1.90, .88, 2.20], [.80, 1.84, 1.06, 2.06], [.70, 1.68, .98, 1.80]].map(([a, b, c, d]) => [.024, 1, HORN, [a, b, .58], [(a + c) / 2 + .02, (b + d) / 2, .61], [c, d, .58]])] };
   const DARK = { // black legs, shoulders, ears and eyes of the giant panda; the dark legs and belly of the red one
     panda: (x, y, z, leg, J) => leg || z > J[0][1] - .30 && z < J[0][1] + .02 && y < 1.1 || y > .94 && Math.abs(x) > .07 && z > J[1][1] - .10 || Math.hypot(Math.abs(x) - .075, (y - J[1][0] + .01) * .8, z - J[1][1] - .12) < .045, redpanda: (x, y, z, leg) => leg || y < .52 && z > -.5 };
   const realOf = (d) => { const w = WHO.find(([r]) => r.test(d.kind || '')); let k = w && w[1]; if (k === 'cow') k = new THREE.Color(d.col).getHSL({}).l > .6 ? 'cowc' : 'cowb'; return k && REAL[k] ? k : null; };
-  if (window.VyomaAnimals && !window.VyomaAnimals.real) { const plan = window.VyomaAnimals; window.VyomaAnimals = (d, M) => { const o = plan(d, M), k = o && realOf(d); if (k) { o.real = k; o.maned = d.kind === 'Lion'; o.tail = null; } return o; }; window.VyomaAnimals.real = true; }
+  if (window.VyomaAnimals && !window.VyomaAnimals.real) { const plan = window.VyomaAnimals; const LIKE = { Zebra: 'Deer', 'Asian Elephant': 'Elephant' }; window.VyomaAnimals = (d, M) => { const e = window.VyomaEvolve && window.VyomaEvolve.of(d.kind), o = plan(e ? { ...d, kind: e.base } : LIKE[d.kind] ? { ...d, kind: LIKE[d.kind] } : d, M), k = o && realOf(e ? { kind: e.base, col: 0x451a03 } : d); if (k) { o.real = k; o.evo = e; o.maned = d.kind === 'Lion' && !d.young; o.young = !!d.young; o.tail = null; } return o; }; window.VyomaAnimals.real = true; }
   const coats = {}, bytes = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < a.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
   function coatOf(k) {
     if (coats[k]) return coats[k]; const t = new THREE.Texture(), im = new Image(); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = PHONE ? 2 : 8;
     const m = surfaceMaterial({ side: THREE.DoubleSide, map: blank }); im.onload = () => { t.image = im; t.needsUpdate = true; m.map = t; }; im.src = 'data:image/webp;base64,' + REAL[k].tex; return coats[k] = m;
   }
   function realBody(o, div, far) {
-    const R = REAL[o.real], D = R.of ? REAL[R.of] : R, E = D.lod[far ? 2 : div > 30 ? 0 : 1] || D.lod[1], p = bytes(E.p, Int16Array), m = bytes(E.m, Int8Array), u = bytes(E.u, Uint16Array), f = bytes(E.f, Uint8Array), n = E.n, F = (k) => new Float32Array(n * k);
-    const s = Math.max(...o.body.filter(q => !q.leg).map(q => q.t === 0 ? q.y + q.b : q.y + q.r0)), P = F(3), N = F(3), U = F(2), C = F(3).fill(1), S = F(4), M = F(4), A = F(2), G = D.G * s, J = D.nk;
-    const cs = R.of ? R.c && R.c[D.lod.indexOf(E)] : E.c, c = cs ? bytes(cs, Uint8Array) : null, sink = o.real === 'hippob' ? .40 * s : 0, coat = c ? F(3) : null, q = new THREE.Color();
+    const R = REAL[o.real], D = R.of ? REAL[R.of] : R, E = D.lod[far ? 2 : div > 30 ? 0 : 1] || D.lod[1], own = R.v && R.v[D.lod.indexOf(E)] || E; let p = bytes(own.p, Int16Array); const m = bytes(own.m, Int8Array), u = bytes(E.u, Uint16Array), f = bytes(E.f, Uint8Array), n = E.n, F = (k) => new Float32Array(n * k);
+    const s = Math.max(...o.body.filter(q => !q.leg).map(q => q.t === 0 ? q.y + q.b : q.y + q.r0)), P = F(3), N = F(3), U = F(2), C = F(3).fill(1), S = F(4), M = F(4), A = F(2), J0 = R.nk || D.nk, W = o.evo && window.VyomaEvolve.shape(o.evo, J0, D.G), G = (W ? W.G : D.G) * s, J = W ? W.J : J0, tint = TINT[o.real];
+    const cs = R.of ? R.c && R.c[D.lod.indexOf(E)] : E.c, c = cs ? bytes(cs, Uint8Array) : null, sink = o.real === 'hippob' ? .40 * s : 0, coat = c ? F(3) : null, coatOwn = c, q = new THREE.Color();
+    if (o.young || W) p = p.slice();
+    function infant(i) { // the young have no antlers or tusks yet, a bigger head and shorter snout
+      let x = p[i * 3] / 8000, y = p[i * 3 + 1] / 8000, z = p[i * 3 + 2] / 8000; const leg = f[i] & 7, body = R.of || o.real;
+      if (!leg && body === 'deer' && y > 1.335) { x *= .1; y = 1.28; z = .60; }
+      if (!leg && body === 'elephant' && Math.abs(x) > .088 && y < .66 && z > .80) { x = Math.sign(x) * .088; y = Math.max(.52, Math.min(.62, y)); z = .80; }
+      if (!leg && !(f[i] >> 3)) { const k = Math.max(0, Math.min(1, (z - J0[1][1] + .12) / .2)) * .16; x *= 1 + k; y += (y - J0[1][0]) * k; z += (z - J0[1][1]) * k * .5; }
+      p[i * 3] = x * 8000; p[i * 3 + 1] = y * 8000; p[i * 3 + 2] = z * 8000;
+    }
+    const nose = (D === REAL.elephant) && bytes(E.p, Int16Array), LINE = [[.74, .80], [.58, .84], [.42, .82], [.28, .75], [.22, .64], [.30, .52], [.36, .46]]; // the middle of the trunk, from the brow to the tip
+    const trunkAt = (x, y, z) => { if (Math.abs(x) > .088 || z < .40) return 0; let best = .115, at = 0; for (let k = 0; k < 6; k++) { const [a, b] = LINE[k], c = LINE[k + 1][0] - a, d = LINE[k + 1][1] - b, t = Math.max(0, Math.min(1, ((y - a) * c + (z - b) * d) / (c * c + d * d))), q = Math.hypot(y - a - c * t, z - b - d * t); if (q < best) { best = q; at = (k + t) / 6; } } return at; };
+    if (DYE[o.real] && nose) for (const side of [-1, 1]) { const own = [], root = [0, 0, 0]; let c0 = 0; for (let i = 0; i < n; i++) if (!(f[i] & 7) && nose[i * 3 + 1] < 5280 && nose[i * 3 + 2] > 6450 && nose[i * 3] * side > (nose[i * 3 + 2] > 7300 ? 0 : 720)) { own.push(i); if (nose[i * 3 + 2] < 6850) { c0++; for (let k = 0; k < 3; k++) root[k] += p[i * 3 + k]; } } if (c0) for (const i of own) { p[i * 3] = root[0] / c0 * .9; p[i * 3 + 1] = root[1] / c0 + 160; p[i * 3 + 2] = root[2] / c0 - 300; } } // the scan's own small tusks go: these two carry great ones
     for (let i = 0; i < n; i++) {
+      if (o.young) infant(i); else if (W && o.evo.bare && !(f[i] & 7) && p[i * 3 + 1] > 10680) { p[i * 3] *= .1; p[i * 3 + 1] = 10240; p[i * 3 + 2] = 4800; } // no antlers
+      let hue = null; if (W) { const a = p[i * 3] / 8000, b = p[i * 3 + 1] / 8000, c = p[i * 3 + 2] / 8000, l = f[i] & 7, v = W.move(a, b, c, l, f[i] >> 3); if (cs) q.setRGB(coatOwn[i * 3] / 255, coatOwn[i * 3 + 1] / 255, coatOwn[i * 3 + 2] / 255, THREE.SRGBColorSpace); else q.setRGB(.3, .2, .12); hue = W.paint(a, b, c, l, [q.r, q.g, q.b]); for (let k = 0; k < 3; k++) p[i * 3 + k] = v[k] * 8000; C.set(hue, i * 3); }
       for (let k = 0; k < 3; k++) { P[i * 3 + k] = p[i * 3 + k] / 8000 * s; N[i * 3 + k] = m[i * 3 + k] / 127; } U[i * 2] = u[i * 2] / 65535; U[i * 2 + 1] = u[i * 2 + 1] / 65535;
       if (EARS[o.real]) { // mammoths had small ears: the cold north would freeze big ones
         const X = P[i * 3] / s, Y = P[i * 3 + 1] / s, Z = P[i * 3 + 2] / s, out = Math.abs(X) - (Y > .99 ? .13 : .19 + Math.max(0, .607 - Z) * .2), w = Z > .25 && Z < .66 && Y > .62 ? Math.min(1, Math.max(0, out / .035)) * (1 - EARS[o.real]) : 0;
         if (w > 0) { P[i * 3] += (Math.sign(X) * .19 - X) * w * s; P[i * 3 + 1] += (.90 - Y) * w * s; P[i * 3 + 2] += (.58 - Z) * w * s; } }
-      const leg = f[i] & 7, tail = (f[i] >> 3) / 31, y = P[i * 3 + 1] / s, z = P[i * 3 + 2] / s;
-      S.set([.9, -1, tail, K.FUR], i * 4); M.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], leg ? G : 0], i * 4); A[i * 2] = leg ? (leg % 2 ? 0 : .5) + (leg < 3 ? .25 : 0) : 0;
-      if (coat) { q.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); coat.set([q.r, q.g, q.b], i * 3); }
+      if (tint) C.set(tint, i * 3); const leg = f[i] & 7, tail = (f[i] >> 3) / 31, y = P[i * 3 + 1] / s, z = P[i * 3 + 2] / s;
+      let part = tail; if (nose && !leg && !tail) { const X = nose[i * 3] / 8000, Y = nose[i * 3 + 1] / 8000, Z = nose[i * 3 + 2] / 8000, t = trunkAt(X, Y, Z), e = Math.abs(X) > .19 && Y > .6 && Z > .25 && Z < .66 ? Math.min(1, (Math.abs(X) - .19) / .2) : 0; part = t > .02 ? -t : e ? -2 - e : 0; } S.set([.9, -1, part, K.FUR], i * 4); M.set([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], leg ? G : 0], i * 4); A[i * 2] = leg ? (leg % 2 ? 0 : .5) + (leg < 3 ? .25 : 0) : part < 0 && part > -1.5 ? s : 0;
+      if (coat) { q.setRGB(c[i * 3] / 255, c[i * 3 + 1] / 255, c[i * 3 + 2] / 255, THREE.SRGBColorSpace); const y0 = DYE[o.real]; if (y0) { q.r *= y0[0]; q.g *= y0[1]; q.b *= y0[2]; C.set(y0, i * 3); } coat.set(hue ? [q.r * hue[0], q.g * hue[1], q.b * hue[2]] : [q.r, q.g, q.b], i * 3); }
       if (DARK[o.real] && DARK[o.real](P[i * 3] / s, y, z, leg, J)) { C[i * 3] = .05; C[i * 3 + 1] = C[i * 3 + 2] = .045; if (coat) coat.set([.014, .012, .011], i * 3); }
       P[i * 3 + 1] -= sink; if (o.maned && !leg) { const d = Math.hypot(y - J[1][0] + .10, (z - J[1][1] + .10) * 1.05), w = z > J[1][1] + .07 && y > J[2][0] - .16 || d > .46 || z < J[0][1] - .22 ? 0 : Math.min(1, (.46 - d) * 9); if (w > 0) { const v = [.30, .17, .10]; for (let k = 0; k < 3; k++) C[i * 3 + k] = 1 + (v[k] - 1) * w; if (w > .35 && coat) coat.set([.085, .040, .018], i * 3); } }
     }
     const g = new THREE.BufferGeometry(), set = (k, a, e) => g.setAttribute(k, new THREE.BufferAttribute(a, e)); set('position', P, 3); set('normal', N, 3); set('uv', U, 2); set('color', C, 3); set('aSurf', S, 4); set('aMisc', M, 4); set('aFuv', A, 2); g.setIndex(new THREE.BufferAttribute(bytes(E.i, Uint16Array), 1));
-    for (const h of IVORY[o.real] || []) { horns(g, h, s, g.userData.coat ? g.userData.coat.array : coat); } g.userData.woolly = /^(mammoth|mastodon|woolly|sloth)$/.test(o.real);
-    bend(g, { p: J[0].map(v => v * s), j: J[1].map(v => v * s), m: J[2].map(v => v * s), r: D.r * s, graze: D.z === 1 ? true : D.z || false }); g.userData.mat = coatOf(o.real); g.userData.coat = g.userData.coat || coat && new THREE.BufferAttribute(coat, 3); return g;
+    for (const h of !o.young && IVORY[o.real] || []) { horns(g, h, s, g.userData.coat ? g.userData.coat.array : coat); } g.userData.woolly = !!(o.evo && o.evo.wool) || /^(mammoth|mastodon|woolly|sloth)$/.test(o.real);
+    bend(g, { p: J[0].map(v => v * s), j: J[1].map(v => v * s), m: J[2].map(v => v * s), r: D.r * s, graze: o.real === 'giraffe' ? .35 : D.z === 1 ? true : D.z || false }); g.userData.mat = coatOf(o.real); g.userData.coat = g.userData.coat || coat && new THREE.BufferAttribute(coat, 3); return g;
   }
   function horns(g, [r, flat, tint, ...line], s, coat) {
     const n0 = g.attributes.position.count, add = { position: [], normal: [], uv: [], color: [], aSurf: [], aMisc: [], aFuv: [] }, ix = [...g.index.array]; let n = n0;
@@ -1413,7 +1437,7 @@ ${ANIMAL_MOVE}
     if (n) {
       const ly = n.j[0] - n.p[0], lz = n.j[1] - n.p[1], ll = ly * ly + lz * lz; const nl = Math.sqrt(ll), my = n.m[0] - n.j[0], mz = n.m[1] - n.j[1], sn = Math.hypot(my, mz), droop = Math.atan2(-my, mz), want = n.graze ? 1.2 : .95, floor = n.p[0] * (n.graze ? .05 : .16);
       let b = .6, long = 1; for (; b < 1.3; b += .05) { long = (n.p[0] - floor - sn * Math.sin(want)) / (nl * Math.sin(b)); if (long < 1.35) break; } long = Math.max(1, Math.min(1.6, long)); // the neck reaches ahead and down, a little stretched, until the mouth is at the grass
-      let deep = Math.atan2(ly, lz) + b; const turnBack = deep - (want - droop); if (n.graze === .35) deep = .35; if (!n.graze) deep = -deep;
+      let deep = Math.atan2(ly, lz) + b, turnBack = deep - (want - droop); if (n.graze === .35) { deep = .30; turnBack = .12; long = 1; } // elephants and giraffes only bow: the trunk and the tongue do the rest if (!n.graze) deep = -deep;
       for (let i = 0; i < M.count; i++) {
         const y = M.getY(i), z = M.getZ(i), leg = M.getW(i) > .001, t = ((y - n.p[0]) * ly + (z - n.p[1]) * lz) / ll, fwd = Math.max(0, Math.min(1, (z - n.p[1] + n.r) / (n.r * 1.6))), u = Math.max(0, Math.min(1, (t + .05) / .95)), w = leg ? 0 : u * u * (3 - 2 * u) * fwd, h = w > .8 ? Math.max(0, Math.min(1, (t - .85) / .35)) : 0;
         N[i * 4] = n.p[0]; N[i * 4 + 1] = n.p[1]; N[i * 4 + 2] = h > 0 ? 1 + h : w; N[i * 4 + 3] = deep; J.set([n.j[0], n.j[1], turnBack, long], i * 4);
@@ -1468,7 +1492,7 @@ ${ANIMAL_MOVE}
     if (n) { // how far every point is along the neck, and how deep this animal has to bend to reach the grass
       const ly = n.j[0] - n.p[0], lz = n.j[1] - n.p[1], ll = ly * ly + lz * lz; const nl = Math.sqrt(ll), my = n.m[0] - n.j[0], mz = n.m[1] - n.j[1], sn = Math.hypot(my, mz), droop = Math.atan2(-my, mz), want = n.graze ? 1.2 : .95, floor = n.p[0] * (n.graze ? .05 : .16);
       let b = .6, long = 1; for (; b < 1.3; b += .05) { long = (n.p[0] - floor - sn * Math.sin(want)) / (nl * Math.sin(b)); if (long < 1.35) break; } long = Math.max(1, Math.min(1.6, long)); // the neck reaches ahead and down, a little stretched, until the mouth is at the grass
-      let deep = Math.atan2(ly, lz) + b; const turnBack = deep - (want - droop); if (n.graze === .35) deep = .35; if (!n.graze) deep = -deep;
+      let deep = Math.atan2(ly, lz) + b, turnBack = deep - (want - droop); if (n.graze === .35) { deep = .30; turnBack = .12; long = 1; } // elephants and giraffes only bow: the trunk and the tongue do the rest if (!n.graze) deep = -deep;
       for (let i = 0; i < M.count; i++) {
         const y = M.getY(i), z = M.getZ(i), leg = M.getW(i) > .001, t = ((y - n.p[0]) * ly + (z - n.p[1]) * lz) / ll, fwd = Math.max(0, Math.min(1, (z - n.p[1] + n.r) / (n.r * 1.6))), u = Math.max(0, Math.min(1, (t + .05) / .95)), w = leg ? 0 : u * u * (3 - 2 * u) * fwd, h = w > .8 ? Math.max(0, Math.min(1, (t - .85) / .35)) : 0;
         N[i * 4] = n.p[0]; N[i * 4 + 1] = n.p[1]; N[i * 4 + 2] = h > 0 ? 1 + h : w; N[i * 4 + 3] = deep; J.set([n.j[0], n.j[1], turnBack, long], i * 4);
@@ -1480,18 +1504,20 @@ ${ANIMAL_MOVE}
   const animalShade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); // the shadow walks and grazes with the animal
   animalShade.onBeforeCompile = (s) => { s.uniforms.vyHor = U.vyHor; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aSurf; attribute vec4 aMisc; attribute vec2 aFuv; uniform vec4 vyHor;' + ANIMAL_PARS).replace('#include <begin_vertex>', '#include <begin_vertex>' + ANIMAL_MOVE); };
   const animalCache = new Map(), MAKERS = { ball, limb };
+  const seaShape = {};
   function dressAnimal(a) {
     if (a.dressed || !window.VyomaAnimals) return; a.dressed = true;
-    const g = a.mesh, coat = g.children.find(c => c.isMesh && c.material.map), hex = a.isButterfly ? g.children[0].material.color.getHex() : coat && coat.material.emissive.getHex();
-    const def = ANIMAL_DEFS.find(d => d.kind === a.kind && d.col === hex) || ANIMAL_DEFS.find(d => d.kind === a.kind); if (!def) return;
-    const key = def.kind + def.col + '/' + def.w; let e = animalCache.get(key);
+    const g = a.mesh, def = g.userData.def; if (!def) return;
+    const sea = { Whale: 'bluewhale', Shark: 'greatwhite', Dolphin: 'dolphin' }[def.kind], skin = sea && window.VyomaDeep && window.VyomaUnder.skin(); // seen from above, the same bodies as under water
+    if (skin) { const m = new THREE.Mesh(seaShape[sea] = seaShape[sea] || window.VyomaDeep.shape(sea), skin); m.scale.setScalar(def.w); m.castShadow = false; m.receiveShadow = true; m.raycast = () => {}; g.add(m); return; }
+    const key = def.kind + def.col + '/' + def.w + (def.young ? 'y' : ''); let e = animalCache.get(key);
     if (!e) {
       const o = window.VyomaAnimals(def, MAKERS); if (!o) return;
       const make = (div, far) => beastGeometry(o, div, far, false);
       e = [null, make(TINY ? 11 : LITE ? 13 : PHONE ? 15 : 18, false), make(TINY ? 9 : PHONE || LITE ? 12 : 13, true)]; e.detail = () => e[0] || (e[0] = make(LITE ? 14 : PHONE ? 24 : 38, false)); // close-up body is built on first approach
       e.kind = def.kind; e.h = def.h; e.tail = o.tail ? { geo: tailGeometry(o), at: o.tail.at } : null; animalCache.set(key, e);
     }
-    const tail = a.tail; g.children.filter(c => c.isMesh && c !== tail).forEach(c => g.remove(c));
+    const tail = a.tail;
     const lod = e.map((geo, i) => { const m = new THREE.Mesh(geo || e[1], e[1].userData.mat || matActor); m.receiveShadow = true; m.customDepthMaterial = animalShade; m.visible = i === 1; g.add(m); return m; });
     if (e.tail) { const t = tail || new THREE.Mesh(); t.geometry = e.tail.geo; t.material = matActor; t.position.set(...e.tail.at); t.rotation.set(0, 0, 0); t.scale.set(1, 1, 1); t.receiveShadow = true; if (!tail) { g.add(t); if (!a.isBird) a.tail = t; } }
     else if (tail) { g.remove(tail); a.tail = null; }
@@ -1515,7 +1541,6 @@ ${ANIMAL_MOVE}
         return geo;
       });
       h.bInst.geometry = h.vy[1]; h.bInst.material = h.vy[1].userData.mat || matActor; h.bInst.customDepthMaterial = animalShade; h.bInst.receiveShadow = true;
-      for (const i of [h.hInst, h.nInst, h.wInst, h.dInst, h.eInst]) i.visible = false; // now part of the fused body
     });
   }
 
@@ -1607,6 +1632,9 @@ ${ANIMAL_MOVE}
   }
   const woods = []; let woodsAt = null;
   function nearer(far, geo) { const o = new THREE.InstancedMesh(geo, far.material, 70); o.count = 0; o.frustumCulled = false; o.receiveShadow = o.castShadow = true; o.name = 'vyNear'; woods.push({ far, near: o, all: far.instanceMatrix.array.slice(0, far.count * 16), n: far.count }); localWorldGroup.add(o); seen.add(o); }
+  window.VyomaLeaves = (all) => { // every leafy tree: where it stands, how low and high its leaves hang, how wide they spread
+    const l = [], m = new THREE.Matrix4(); for (const o of forest) { if (!o.isInstancedMesh || !all && (o.material === matPine || o.material === matFrond)) continue; const w = woods.find((q) => q.far === o), A = w ? w.all : o.instanceMatrix.array, n = w ? w.n : o.count; o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox; for (let i = 0; i < n; i++) { m.fromArray(A, i * 16); const e = m.elements, s = Math.hypot(e[4], e[5], e[6]); l.push({ pine: o.material === matPine, x: e[12], z: e[14], lo: e[13] + b.min.y * s, hi: e[13] + b.max.y * s, r: Math.min(b.max.x, -b.min.x) * Math.hypot(e[0], e[1], e[2]) }); } } return l;
+  };
   function sortWoods(x, z) {
     if (woodsAt && Math.hypot(x - woodsAt[0], z - woodsAt[1]) < 4) return; woodsAt = [x, z]; const R = PHONE ? 26 : 42;
     for (const w of woods) { let a = 0, b = 0; w.near.material = w.far.material; for (let i = 0; i < w.n; i++) { const e = i * 16, close = a < 70 && Math.hypot(w.all[e + 12] - x, w.all[e + 14] - z) < R, t = close ? w.near : w.far, k = (close ? a++ : b++) * 16; for (let j = 0; j < 16; j++) t.instanceMatrix.array[k + j] = w.all[e + j]; } w.near.count = a; w.far.count = b; w.near.instanceMatrix.needsUpdate = w.far.instanceMatrix.needsUpdate = true; }
