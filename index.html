@@ -13,25 +13,25 @@
     window.VyomaHoliday = () => new Date().getDay() === 0; // every Sunday nobody works, in both cities
     window.VyomaSize = (() => { const OLD = [0, 60, 84, 101, 138, 166, 268], NEW = [0, 60, 108, 125, 176, 206, 268], map = (A, B) => (r) => { if (r >= 268) return r; let i = 1; while (r > A[i]) i++; return B[i - 1] + (r - A[i - 1]) * (B[i] - B[i - 1]) / (A[i] - A[i - 1]); }; return { D: 24, now: map(OLD, NEW), was: map(NEW, OLD) }; })();
   </script>
-  <script src="animals.js?v=6"></script>
+  <script src="animals.js?v=7"></script>
   <script src="facades.js?v=4"></script>
   <script src="statue.js?v=2"></script>
   <script src="deep.js?v=1"></script>
   <script src="evolve.js?v=1"></script>
-  <script src="wild.js?v=11"></script>
+  <script src="wild.js?v=12"></script>
   <script src="journeys.js?v=13"></script>
   <script src="work.js?v=3"></script>
   <script src="sea.js?v=2"></script>
-  <script src="under.js?v=3"></script>
+  <script src="under.js?v=4"></script>
   <script src="wall.js?v=10"></script>
   <script src="temple.js?v=2"></script>
   <script src="homes.js?v=7"></script>
   <script src="farm.js?v=5"></script>
   <script src="growth.js?v=6"></script>
-  <script src="flora.js?v=4"></script>
+  <script src="flora.js?v=5"></script>
   <script>document.write('<script src="beasts' + (window.VYOMA_PHONE ? '_lite' : '') + '.js?v=6"><\/script>')</script>
   <script src="people.js?v=13"></script>
-  <script src="graphics.js?v=35"></script>
+  <script src="graphics.js?v=36"></script>
   <script src="rooms.js?v=8"></script>
   <script src="brain.js?v=5"></script>
   <script src="heart.js?v=2"></script>
@@ -44,7 +44,7 @@
   <script src="api.js?v=2"></script>
   <script src="indraprastha.js?v=7"></script>
   <script src="nagara.js?v=4"></script>
-  <script src="mayuri.js?v=14"></script>
+  <script src="mayuri.js?v=15"></script>
   <script src="mind.js?v=42"></script>
   <style>
     :root {
@@ -327,6 +327,7 @@
       </div>
       <div class="section-title" style="margin-top:12px;color:#67e8f9;border-left:4px solid #67e8f9;padding-left:8px;">🚣 Boat rides</div>
       <div class="btn-row" style="margin-bottom:4px;">
+        <button onclick="VyomaUnder.go('sub')">🛥️ Submarine ride</button>
         <button onclick="VyomaUnder.go('sail','reef')">⛵ Sail the sea</button>
         <button onclick="VyomaUnder.go('boat','reef')">🚣 Row on the sea</button>
         <button onclick="VyomaUnder.go('boat','lagoon')">🚣 Lagoon</button>
@@ -467,6 +468,13 @@
       </details>
     </div>
 
+    <div class="section">
+      <details id="evoDetails" open>
+        <summary class="section-title" style="cursor:pointer;">🧬 Newly Evolved Species <span id="evoCount" style="float:right;text-transform:none;letter-spacing:0;font-weight:600;"></span></summary>
+        <div id="evoList"></div>
+      </details>
+    </div>
+
     <!-- 5. Live Citizen Roster -->
     <div class="section">
       <div class="section-title">Citizens · Jobs &amp; Live Activity</div>
@@ -479,7 +487,7 @@
     <div id="topLeftControls" style="position:absolute;top:14px;left:14px;z-index:30;display:flex;align-items:center;gap:6px;">
       <button id="btnExpandSidebar" onclick="toggleSidebar()" title="Collapse or expand left panel" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 12px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">◀ Hide Panel</button>
       <button id="btnFloatMic" onclick="document.getElementById('btnVoice').click()" title="Speak to Vyoma City agents" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 10px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">🎤</button>
-      <button id="btnSea" onclick="VyomaUnder.choose()" title="Sail, row or scuba dive now" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 10px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">🌊 Sea</button>
+      <button id="btnSea" onclick="VyomaUnder.choose()" title="Submarine, sail, row or scuba dive now" style="background:rgba(15,23,42,0.92);border:1.5px solid #38bdf8;color:#38bdf8;padding:6px 10px;border-radius:8px;font-weight:700;box-shadow:0 2px 10px rgba(0,0,0,0.45);">🌊 Sea</button>
     </div>
     <div id="microOverlay"><div id="microScale">10 µm · Phase-Contrast Lens</div></div>
     <div id="hud">
@@ -3597,7 +3605,7 @@
       { kind: 'Fox', zone: 'wild', hasLongEars: true, col: 0xea580c, accent: 0xf8fafc, w: 0.68, h: 0.42, d: 0.26 },
       { kind: 'Rabbit', zone: 'wild', isHopper: true, hasLongEars: true, col: 0xa8a29e, w: 0.32, h: 0.24, d: 0.19 },
       { kind: 'Peacock', zone: 'wild', col: 0x0284c7, accent: 0x10b981, w: 0.72, h: 0.54, d: 0.34 },
-      { kind: 'Ostrich', zone: 'wild', col: 0x0f172a, accent: 0xf8fafc, w: 0.92, h: 1.85, d: 0.56 },
+      { kind: 'Ostrich', zone: 'wild', col: 0x0f172a, accent: 0xf8fafc, w: 0.92, h: 1.42, d: 0.56 },
       { kind: 'Wolf', zone: 'wild', hasLongEars: true, col: 0x64748b, accent: 0xe2e8f0, w: 0.98, h: 0.64, d: 0.36 },
       { kind: 'Bear', zone: 'wild', col: 0x451a03, accent: 0x78350f, w: 1.48, h: 1.08, d: 0.74 },
       { kind: 'Tiger', zone: 'wild', col: 0xf97316, accent: 0x1e293b, w: 1.42, h: 0.86, d: 0.50 },
@@ -4175,6 +4183,7 @@
       check(); setInterval(check, 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     }
   </script>
-<script src="tracker.js?v=1"></script>
+<script src="facts.js?v=1"></script>
+<script src="tracker.js?v=3"></script>
 </body>
 </html>

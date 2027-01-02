@@ -312,7 +312,7 @@
   }
 
   function groundBird(def, K, o) {
-    const duck = def.kind === 'Duck', pea = def.kind === 'Peacock', ost = def.kind === 'Ostrich', u = duck ? def.h * 1.25 : pea ? def.h * 1.05 : def.h;
+    const duck = def.kind === 'Duck', pea = def.kind === 'Peacock', ost = /Ostrich/.test(def.kind), u = duck ? def.h * 1.25 : pea ? def.h * 1.05 : def.h;
     const [bc, hc, wc, lc] = (duck ? [0x8d8678, 0x1d5138, 0x6a6052, 0xb8702c] : pea ? [0x1d4f7c, 0x1b4a86, 0x6b6250, 0x5f564a] : [0x1a1816, 0x9a7a6c, 0x141211, 0xa07c6c]).map(C), M = bc;
     const ball = (to, x, y, z, a, b, c, color = M, p = {}) => to.push({ ...K.ball(0, x * u, y * u, z * u, a * u, b * u, c * u), color, amt: 1, ...p }), limb = (to, A, B, r0, r1, color = M, p = {}) => to.push({ ...K.limb(0, A.map(v => v * u), B.map(v => v * u), r0 * u, r1 * u), color, amt: 1, ...p });
     const crisp = (geo, pos, scale, color, kind, p = {}) => o.crisp.push({ geo, pos: pos.map(v => v * u), scale: scale.map(v => v * u), color: o.color(color), kind, ...p }), B = o.body, leg = { leg: 1 };
@@ -330,6 +330,12 @@
       const T = o.tail = { at: [0, .62 * u, -.26 * u], parts: [], crisp: [] }, tilt = -.16; // the long train, with its eyes
       T.crisp.push({ geo: level([[-.08, .02], [-.26, -.50], [-.36, -1.05], [-.26, -1.42], [0, -1.55], [.26, -1.42], [.36, -1.05], [.26, -.50], [.08, .02]]), pos: [0, 0, 0], rot: [tilt, 0, 0], scale: [u, 1, u], color: C(0x3f5c26), kind: 'FEATHER' });
       for (let r = 0; r < 5; r++) for (let i = 0; i < 4 + r; i++) { const wide = [.17, .25, .31, .30, .22][r], x = wide * (2 * (i + .5) / (4 + r) - 1), z = -.46 - r * .235 + x * x * 2.2 + (i % 2 ? .05 : -.04), y = -Math.sin(-tilt) * -z + .012; [[.046, 0x8a6a2a], [.030, 0x1f7a7c], [.016, 0x141f52]].forEach(([q, c], j) => T.crisp.push({ geo: SPH, pos: [x * u, (y + j * .004) * u, z * u], scale: [q * .8 * u, .006 * u, q * u], rot: [tilt, 0, 0], color: C(c), kind: 'FEATHER', fine: 1 })); }
+    } else if (/Moa|Vorombe/.test(def.kind)) { // the great flightless birds that are gone: no wings at all on a moa, legs like pillars, a shaggy coat
+      const egg = def.kind === 'Vorombe', stout = def.kind === 'Heavy-footed Moa', b = egg ? 1.32 : stout ? 1.38 : 1.06, g = egg ? 1.55 : stout ? 1.75 : 1.15, F = C(egg ? 0x54443a : stout ? 0x86694a : 0x6a4c34), F2 = C(egg ? 0x3c302a : stout ? 0x664d36 : 0x4c3626), N = C(egg ? 0x8c7466 : stout ? 0x8a6e50 : 0x75583e), L = C(egg ? 0x7c7266 : 0x8f8060), top = stout ? .93 : 1.06, fz = stout ? .40 : .36;
+      o.coat = 'FUR'; o.gait = u * .46; ball(B, 0, .60, -.05, .150 * b, .145 * b, .25 * Math.sqrt(b), F); ball(B, 0, .63, -.14, .140 * b, .125 * b, .19, F2); ball(B, 0, .55, -.27, .095 * b, .11 * b, .11, F2); ball(B, 0, .58, .12, .105 * b, .115 * b, .13, F);
+      limb(B, [0, .60, .16], [0, .655, .27], .078 * b, .050 * b, F); limb(B, [0, .655, .27], [0, .80, .315], .050 * b, .036 * b, N); limb(B, [0, .80, .315], [0, top - .07, .30], .036 * b, .030 * b, N); limb(B, [0, top - .07, .30], [0, top, fz - .03], .030 * b, .030 * b, N);
+      X = [0, top + .012, fz]; s = egg ? .050 : .043; hc.copy(N); beak(o, egg ? 'cone' : 'flat', [0, (top + .002) * u, (fz + .028) * u], s * u * (egg ? 1.5 : 1.0), egg ? 0xa89a80 : 0x6e6250);
+      for (const e of [-1, 1]) { const x = e * .082 * Math.sqrt(b); ball(B, x, .50, -.02, .070 * g ** .5, .12, .085 * g ** .5, F); limb(B, [x, .52, 0], [x, .32, .045], .062 * g ** .6, .036 * g ** .8, L, leg); limb(B, [x, .33, .045], [x, .22, -.005], .034 * g ** .8, .029 * g ** .8, L, leg); limb(B, [x, .23, -.005], [x, .035, .015], .027 * g ** .8, .026 * g ** .8, L, leg); for (const t of [-1, 0, 1]) limb(B, [x, .020, .02], [x + t * .045 * g ** .5, .012, .115 - Math.abs(t) * .02], .020 * g ** .5, .010 * g ** .5, L, leg); if (egg) ball(B, x * 1.75, .60, .02, .012, .03, .04, F2); }
     } else {
       o.gait = u * .46; ball(B, 0, .60, -.03, .145, .135, .23); ball(B, 0, .64, -.10, .125, .11, .18); for (const [x, y, z] of [[0, .65, -.25], [.05, .60, -.26], [-.05, .60, -.26], [0, .56, -.24]]) ball(B, x, y, z, .055, .075, .06, C(0xcfc9bc));
       limb(B, [0, .62, .14], [0, .72, .22], .062, .036, hc); limb(B, [0, .72, .22], [0, .92, .21], .034, .028, hc); limb(B, [0, .92, .21], [0, 1.06, .25], .028, .026, hc); X = [0, 1.075, .275]; s = .036; beak(o, 'flat', [0, 1.068 * u, .30 * u], s * u * 1.05, 0x8a6f5c);
@@ -421,7 +427,7 @@
     if (LEGS4[def.kind]) return fourLegs(def, K, o, LEGS4[def.kind]);
     if (def.isButterfly) return butterfly(def, K, o);
     if (def.kind === 'Rabbit') return rabbit(def, K, o);
-    if (/Duck|Peacock|Ostrich/.test(def.kind)) return groundBird(def, K, o);
+    if (/Duck|Peacock|Ostrich|Moa|Vorombe/.test(def.kind)) return groundBird(def, K, o);
     if (/Crocodile|Turtle/.test(def.kind)) return reptile(def, K, o);
     if (/Penguin|SeaLion/.test(def.kind)) return shore(def, K, o);
     if (/Fish|Koi|Dolphin|Shark|Whale/.test(def.kind)) return swimmer(def, K, o);
